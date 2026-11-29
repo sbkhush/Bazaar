@@ -8,6 +8,8 @@ import { useWishlist } from '../../context/WishlistContext';
 import { useTenant } from '../../context/TenantContext';
 import { useToast } from './Toast';
 import { SafeImage } from './SafeImage';
+import { getStorefrontTheme, resolveThemeColors } from '../../config/storefrontThemes';
+import { getAccessibleContrastText } from '../../utils/storefrontHero';
 
 interface ProductCardProps {
   product: Product;
@@ -17,9 +19,13 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }) => {
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
-  const { storeBasePath } = useTenant();
+  const { shop, settings, storeBasePath } = useTenant();
   const { showToast } = useToast();
   const [isHovered, setIsHovered] = useState(false);
+
+  const theme = getStorefrontTheme(shop?.businessType);
+  const { primaryColor: brandColor } = resolveThemeColors(theme, settings);
+  const brandContrast = getAccessibleContrastText(brandColor);
 
   const price = product.salePrice ?? product.regularPrice;
   const hasDiscount = Boolean(product.salePrice && product.salePrice < product.regularPrice);
@@ -56,10 +62,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative bg-white rounded-2xl border border-slate-100 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden"
+      className={`group relative ${theme.surfaceClass} ${theme.cardRadiusClass} border ${theme.borderClass} shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden`}
     >
       {/* Image container */}
-      <div className="relative aspect-square w-full overflow-hidden bg-slate-50">
+      <div className={`relative ${theme.cardAspectClass} w-full overflow-hidden ${theme.surfaceMutedClass}`}>
         <Link to={productUrl} className="block w-full h-full">
           <SafeImage
             src={product.images[0] || FALLBACK_PRODUCT_IMAGE}
@@ -98,7 +104,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }
             </span>
           )}
           {product.isFeatured && (
-            <span className="bg-emerald-700 text-white font-semibold text-[9px] sm:text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md shadow-sm">
+            <span
+              className="font-semibold text-[9px] sm:text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-md shadow-sm"
+              style={{ backgroundColor: brandColor, color: brandContrast }}
+            >
               Featured
             </span>
           )}
@@ -131,7 +140,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }
                 e.stopPropagation();
                 onQuickView(product);
               }}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/90 backdrop-blur-xs text-slate-600 hover:text-emerald-700 hover:bg-white flex items-center justify-center shadow-md transition md:opacity-0 md:group-hover:opacity-100"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/90 backdrop-blur-xs text-slate-600 hover:text-slate-950 hover:bg-white flex items-center justify-center shadow-md transition md:opacity-0 md:group-hover:opacity-100"
               title="Quick View"
               aria-label="Quick View"
             >
@@ -145,7 +154,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }
           <button
             onClick={handleQuickAdd}
             disabled={product.stock <= 0}
-            className="w-full py-2.5 px-3 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-semibold shadow-lg flex items-center justify-center gap-2 transition disabled:bg-slate-400"
+            className="w-full py-2.5 px-3 rounded-xl text-xs font-semibold shadow-lg flex items-center justify-center gap-2 transition hover:brightness-110 disabled:opacity-50"
+            style={
+              product.stock <= 0
+                ? { backgroundColor: '#94a3b8', color: '#ffffff' }
+                : { backgroundColor: brandColor, color: brandContrast }
+            }
           >
             <ShoppingBag className="w-3.5 h-3.5" />
             {product.stock <= 0 ? 'Out of Stock' : product.variants?.length ? 'Choose Options' : 'Quick Add to Cart'}
@@ -157,7 +171,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }
       <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between gap-2">
         <div>
           <div className="flex items-center justify-between text-xs text-slate-400 mb-1 gap-1">
-            <span className="uppercase tracking-wider font-semibold text-[10px] text-emerald-800 truncate">
+            <span className="uppercase tracking-wider font-semibold text-[10px] truncate" style={{ color: brandColor }}>
               {product.brand}
             </span>
             <div className="flex items-center gap-0.5 text-amber-500 font-semibold text-[11px] shrink-0 tabular-nums">
@@ -168,7 +182,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }
           </div>
 
           <Link to={productUrl} className="block">
-            <h3 className="font-semibold text-slate-800 text-xs sm:text-sm line-clamp-2 hover:text-emerald-700 transition leading-snug">
+            <h3 className={`${theme.headingFontClass} ${theme.headingTextClass} text-xs sm:text-sm line-clamp-2 hover:opacity-80 transition leading-snug`}>
               {product.title}
             </h3>
           </Link>
@@ -186,15 +200,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }
                 </span>
               )}
             </div>
-            <span className="hidden sm:inline-block text-[10px] text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded-md">
-              Verified
+            <span className="hidden sm:inline-block text-[10px] text-slate-500 font-medium">
+              {product.unit || 'pcs'}
             </span>
           </div>
 
           <button
             onClick={handleQuickAdd}
             disabled={product.stock <= 0}
-            className="md:hidden w-full py-2 px-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition disabled:bg-slate-300"
+            className="md:hidden w-full py-2 px-2.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+            style={
+              product.stock <= 0
+                ? { backgroundColor: '#cbd5e1', color: '#475569' }
+                : { backgroundColor: brandColor, color: brandContrast }
+            }
           >
             <ShoppingBag className="w-3.5 h-3.5" />
             {product.stock <= 0 ? 'Out of Stock' : product.variants?.length ? 'Options' : 'Add to Cart'}

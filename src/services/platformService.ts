@@ -12,6 +12,7 @@ import {
   orderBy,
   limit,
   runTransaction,
+  deleteField,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import {
@@ -23,6 +24,7 @@ import {
 } from '../firebase/config';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { apiFetch } from '../utils/apiClient';
+import { deleteShopStoragePrefix } from './storageService';
 import {
   DUPLICATE_CNIC_ERROR_MESSAGE,
   CNIC_AUDIT_BLOCK_MESSAGE,
@@ -46,6 +48,7 @@ import {
 import {
   DEFAULT_SUBSCRIPTION_PLANS,
   DEFAULT_PLATFORM_SETTINGS,
+  DEFAULT_FREE_TRIAL_CONFIG,
   INITIAL_SETTINGS,
   getDefaultCategoriesForBusinessType,
   sanitizeShopSlug,
@@ -53,6 +56,7 @@ import {
 } from '../data/seedData';
 import {
   BusinessType,
+  FreeTrialConfig,
   IndustryCategoryConfig,
   SupportTicket,
 } from '../types';
@@ -212,32 +216,75 @@ export function getShopSubscriptionStatus(shop?: Shop | null, gracePeriodDays = 
       isSuspended: false,
       isExpired: false,
       inGracePeriod: false,
+      isTrial: false,
+      isTrialExpired: false,
+      isFreePlan: false,
+      reminderStage: null as 7 | 3 | 1 | null,
       daysRemaining: 0,
       effectiveStatus: 'unknown' as const,
     };
   }
   const now = new Date();
-  const isSuspended = shop.status === 'suspended' || shop.status === 'inactive';
-  const expiryTime = shop.subscription?.expiryDate ? new Date(shop.subscription.expiryDate).getTime() : 0;
-  const isFreeStarter = shop.subscription?.planId === 'free-starter' && shop.subscription?.status === 'active';
-  const graceMs = Math.max(0, gracePeriodDays) * 86400000;
+  const nowMs = now.getTime();
+  const sub = shop.subscription;
+  const isSuspended = shop.status === 'suspended' || shop.status === 'inactive' || sub?.status === 'suspended';
+  const isTrial = Boolean(sub?.status === 'trial' || sub?.isTrial || sub?.planId === 'free-trial');
+  const expiryIso = sub?.trialEndDate && isTrial ? sub.trialEndDate : sub?.expiryDate;
+  const expiryTime = expiryIso ? new Date(expiryIso).getTime() : 0;
+  const isFreeStarter =
+    sub?.planId === 'free-starter' && (sub?.status === 'active' || sub?.status === 'free');
+  const graceMs = isTrial ? 0 : Math.max(0, gracePeriodDays) * 86400000;
 
-  const pastExpiry = !isFreeStarter && expiryTime > 0 && expiryTime < now.getTime();
-  const inGracePeriod = Boolean(pastExpiry && graceMs > 0 && now.getTime() <= expiryTime + graceMs && shop.subscription?.status !== 'expired' && shop.subscription?.status !== 'cancelled');
+  const pastExpiry = !isFreeStarter && expiryTime > 0 && expiryTime < nowMs;
+  const inGracePeriod = Boolean(
+    pastExpiry &&
+      graceMs > 0 &&
+      nowMs <= expiryTime + graceMs &&
+      sub?.status !== 'expired' &&
+      sub?.status !== 'cancelled' &&
+      sub?.status !== 'suspended'
+  );
   const isExpired =
     !isFreeStarter &&
-    (shop.subscription?.status === 'expired' ||
-      shop.subscription?.status === 'cancelled' ||
-      (expiryTime > 0 && now.getTime() > expiryTime + graceMs));
+    (sub?.status === 'expired' ||
+      sub?.status === 'cancelled' ||
+      (expiryTime > 0 && nowMs > expiryTime + graceMs));
+  const isTrialExpired = Boolean(isTrial && isExpired);
 
-  const daysRemaining = expiryTime > now.getTime() ? Math.ceil((expiryTime - now.getTime()) / 86400000) : 0;
+  const daysRemaining = expiryTime > nowMs ? Math.ceil((expiryTime - nowMs) / 86400000) : 0;
+  const reminderStage: 7 | 3 | 1 | null =
+    isTrial && !isExpired && daysRemaining > 0
+      ? daysRemaining <= 1
+        ? 1
+        : daysRemaining <= 3
+        ? 3
+        : daysRemaining <= 7
+        ? 7
+        : null
+      : null;
+
+  const effectiveStatus = isSuspended
+    ? shop.status === 'inactive'
+      ? 'inactive'
+      : 'suspended'
+    : isExpired
+    ? 'expired'
+    : isFreeStarter
+    ? 'free'
+    : isTrial
+    ? 'trial'
+    : sub?.status || 'active';
 
   return {
     isSuspended,
     isExpired,
     inGracePeriod,
+    isTrial,
+    isTrialExpired,
+    isFreePlan: isFreeStarter,
+    reminderStage,
     daysRemaining,
-    effectiveStatus: isSuspended ? shop.status : isExpired ? 'expired' : shop.subscription?.status || 'active',
+    effectiveStatus,
   };
 }
 
@@ -331,6 +378,28 @@ export async function deleteSubscriptionPlan(planId: string): Promise<void> {
   }
 }
 
+export function normalizeFreeTrialConfig(raw?: Partial<FreeTrialConfig> | null): FreeTrialConfig {
+  const durationDays = Math.max(1, Math.min(90, Number(raw?.durationDays ?? DEFAULT_FREE_TRIAL_CONFIG.durationDays) || 14));
+  return {
+    ...DEFAULT_FREE_TRIAL_CONFIG,
+    ...(raw || {}),
+    enabled: raw?.enabled !== undefined ? Boolean(raw.enabled) : DEFAULT_FREE_TRIAL_CONFIG.enabled,
+    planId: 'free-trial',
+    planName: (raw?.planName || DEFAULT_FREE_TRIAL_CONFIG.planName).trim() || 'Free Trial',
+    durationDays,
+    maxProducts: raw?.maxProducts !== undefined ? Number(raw.maxProducts) : DEFAULT_FREE_TRIAL_CONFIG.maxProducts,
+    maxRecords: raw?.maxRecords !== undefined ? Number(raw.maxRecords) : DEFAULT_FREE_TRIAL_CONFIG.maxRecords,
+    maxStorageMB: Math.max(10, Number(raw?.maxStorageMB ?? DEFAULT_FREE_TRIAL_CONFIG.maxStorageMB) || 150),
+    maxStaff: Math.max(1, Number(raw?.maxStaff ?? DEFAULT_FREE_TRIAL_CONFIG.maxStaff) || 2),
+    allowImageUploads: raw?.allowImageUploads !== false,
+    allowCategoryFeatures: raw?.allowCategoryFeatures !== false,
+    allowCustomerManagement: raw?.allowCustomerManagement !== false,
+    allowBasicReports: raw?.allowBasicReports !== false,
+    allowPos: raw?.allowPos !== false,
+    allowCustomBranding: raw?.allowCustomBranding !== false,
+  };
+}
+
 export async function getPlatformSettings(): Promise<PlatformSettings> {
   try {
     const snap = await getDoc(doc(db, 'platform_settings', 'general'));
@@ -355,6 +424,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
           ...DEFAULT_PLATFORM_SETTINGS.bankDetails,
           ...(data.bankDetails || {}),
         },
+        freeTrialConfig: normalizeFreeTrialConfig(data.freeTrialConfig),
       };
     }
     return DEFAULT_PLATFORM_SETTINGS;
@@ -390,6 +460,7 @@ export async function getPlatformSettingsStrict(): Promise<{ settings: PlatformS
             ...DEFAULT_PLATFORM_SETTINGS.bankDetails,
             ...(data.bankDetails || {}),
           },
+          freeTrialConfig: normalizeFreeTrialConfig(data.freeTrialConfig),
         },
       };
     }
@@ -411,6 +482,12 @@ export async function updatePlatformSettings(settings: Partial<PlatformSettings>
   if (settings.websiteUrl !== undefined) {
     normalizedPayload.websiteUrl = normalizeOptionalHttpUrl(settings.websiteUrl, 'Platform Website URL');
   }
+  if (settings.freeTrialConfig !== undefined) {
+    normalizedPayload.freeTrialConfig = {
+      ...normalizeFreeTrialConfig(settings.freeTrialConfig),
+      updatedAt: new Date().toISOString(),
+    };
+  }
 
   try {
     const existing = await getPlatformSettings();
@@ -420,7 +497,7 @@ export async function updatePlatformSettings(settings: Partial<PlatformSettings>
       stripUndefined({ ...normalizedPayload, updatedAt }),
       { merge: true }
     );
-    await logPlatformActivity('Updated Platform Settings', 'settings', 'general', 'Updated Super Admin billing & platform info');
+    await logPlatformActivity('Updated Platform Settings', 'settings', 'general', 'Updated Super Admin billing, trial & platform settings');
     return {
       ...existing,
       ...normalizedPayload,
@@ -437,6 +514,7 @@ export async function updatePlatformSettings(settings: Partial<PlatformSettings>
         ...existing.bankDetails,
         ...(normalizedPayload.bankDetails || {}),
       },
+      freeTrialConfig: normalizedPayload.freeTrialConfig ?? existing.freeTrialConfig,
       updatedAt,
     };
   } catch (err) {
@@ -770,13 +848,19 @@ export async function registerNewShop(input: {
       const shopId = cleanSlug;
       const now = new Date();
       const nowIso = now.toISOString();
+      const platformSettings = await getPlatformSettings().catch(() => DEFAULT_PLATFORM_SETTINGS);
+      const trialCfg = normalizeFreeTrialConfig(platformSettings.freeTrialConfig);
       const freePlan =
-        plans.find((p) => p.id === 'free-starter') || DEFAULT_SUBSCRIPTION_PLANS[0];
+        plans.find((p) => p.id === 'free-starter') ||
+        DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'free-starter') ||
+        DEFAULT_SUBSCRIPTION_PLANS[0];
+      const useAutoTrial = Boolean(trialCfg.enabled);
+      const trialDays = trialCfg.durationDays || 14;
       const expiryDate = new Date(
-        now.getTime() + (freePlan.durationDays || 36500) * 24 * 60 * 60 * 1000
+        now.getTime() + (useAutoTrial ? trialDays : freePlan.durationDays || 36500) * 24 * 60 * 60 * 1000
       ).toISOString();
       const ownerEmailLower = payload.ownerEmail.toLowerCase();
-      const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer'].includes(businessType);
+      const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop'].includes(businessType);
 
       const newShop = stripUndefined<Shop>({
         id: shopId,
@@ -797,16 +881,32 @@ export async function registerNewShop(input: {
         cnicUpdatedAt: nowIso,
         logoUrl: '',
         status: 'active',
-        subscription: {
-          planId: 'free-starter',
-          planName: freePlan.name || 'Free Plan',
-          status: 'active',
-          billingCycle: 'monthly',
-          pricePaid: 0,
-          startDate: nowIso,
-          expiryDate,
-          autoRenew: false,
-        },
+        subscription: useAutoTrial
+          ? {
+              planId: 'free-trial',
+              planName: trialCfg.planName || 'Free Trial',
+              status: 'trial',
+              billingCycle: 'monthly',
+              pricePaid: 0,
+              startDate: nowIso,
+              expiryDate,
+              autoRenew: false,
+              isTrial: true,
+              trialStartDate: nowIso,
+              trialEndDate: expiryDate,
+              trialDurationDays: trialDays,
+              isTrialUsed: true,
+            }
+          : {
+              planId: 'free-starter',
+              planName: freePlan.name || 'Free Plan',
+              status: 'active',
+              billingCycle: 'monthly',
+              pricePaid: 0,
+              startDate: nowIso,
+              expiryDate,
+              autoRenew: false,
+            },
         usage: {
           productsCount: 0,
           ordersCount: 0,
@@ -842,6 +942,9 @@ export async function registerNewShop(input: {
         shopName: payload.shopName,
         ownerId: input.ownerId,
         status: 'active',
+        freeTrialUsed: useAutoTrial,
+        freeTrialUsedAt: useAutoTrial ? nowIso : undefined,
+        freeTrialShopId: useAutoTrial ? shopId : undefined,
         createdAt: nowIso,
         updatedAt: nowIso,
       };
@@ -928,6 +1031,13 @@ export async function registerNewShop(input: {
           'dealer_private_pricing',
           'dealer_leads',
           'dealer_deals',
+          'barber_services',
+          'barber_staff',
+          'barber_appointments',
+          'barber_customers',
+          'dairy_subscriptions',
+          'dairy_deliveries',
+          'dairy_ledger',
         ],
         status: 'active',
         createdAt: nowIso,
@@ -1275,16 +1385,225 @@ export async function extendShopSubscription(shopId: string, extraDays: number):
       const baseDate = currentExpiry > now ? currentExpiry : now;
       const nextExpiry = new Date(baseDate.getTime() + extraDays * 24 * 60 * 60 * 1000).toISOString();
       const nowIso = now.toISOString();
+      const keepTrialStatus = shop.subscription?.isTrial || shop.subscription?.planId === 'free-trial';
 
       tx.update(shopRef, {
         'subscription.expiryDate': nextExpiry,
-        'subscription.status': 'active',
+        ...(keepTrialStatus ? { 'subscription.trialEndDate': nextExpiry } : {}),
+        'subscription.status': keepTrialStatus ? 'trial' : 'active',
         updatedAt: nowIso,
       });
     });
     await logPlatformActivity('Extended Subscription', 'shop', shopId, `Extended shop ${shopId} by ${extraDays} days`);
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `shops/${shopId}`);
+  }
+}
+
+export async function manageShopTrial(params: {
+  shopId: string;
+  action: 'extend' | 'activate' | 'terminate';
+  extraDays?: number;
+  allowOverrideDuplicateCnic?: boolean;
+}): Promise<{ ok: boolean; status: string; expiryDate?: string }> {
+  if (!auth.currentUser) {
+    throw new Error('Super Admin authentication required.');
+  }
+  const cleanShopId = String(params.shopId || '').trim();
+  const extraDays = Math.max(1, Math.min(90, Math.floor(Number(params.extraDays) || 7)));
+
+  if (!isCloudFunctionsUnavailable()) {
+    try {
+      const fn = httpsCallable<
+        typeof params,
+        { ok: boolean; status: string; expiryDate?: string }
+      >(functions, 'manageShopTrialAdmin');
+      const res = await fn({ ...params, shopId: cleanShopId, extraDays });
+      if (res?.data?.ok) {
+        return res.data;
+      }
+    } catch (cfErr: any) {
+      const code = String(cfErr?.code || '');
+      if (
+        code.includes('invalid-argument') ||
+        code.includes('permission-denied') ||
+        code.includes('already-exists') ||
+        code.includes('failed-precondition') ||
+        code.includes('not-found')
+      ) {
+        throw new Error(cfErr?.message || 'Trial update rejected.');
+      }
+      if (isCloudFunctionReachabilityError(cfErr)) {
+        markCloudFunctionsUnavailable();
+      }
+    }
+  }
+
+  try {
+    const token = await auth.currentUser.getIdToken().catch(() => '');
+    const apiRes = await apiFetch(`/api/super-admin/shops/${encodeURIComponent(cleanShopId)}/trial`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ ...params, extraDays }),
+    });
+    const ct = apiRes.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      const json = await apiRes.json();
+      if (!apiRes.ok) {
+        throw new Error(json?.error || 'Failed to update shop trial.');
+      }
+      return json;
+    }
+  } catch (apiErr: any) {
+    if (apiErr?.status === 400 || apiErr?.status === 403 || apiErr?.status === 404 || apiErr?.status === 409) {
+      throw apiErr;
+    }
+  }
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const shopRef = doc(db, 'shops', cleanShopId);
+  const shopSnap = await getDoc(shopRef);
+  if (!shopSnap.exists()) {
+    throw new Error(`Shop "${cleanShopId}" not found.`);
+  }
+  const shop = { ...(shopSnap.data() as Shop), id: cleanShopId };
+  const sub = shop.subscription;
+
+  if (params.action === 'activate') {
+    if (shop.cnicHash && !params.allowOverrideDuplicateCnic) {
+      const cnicSnap = await getDoc(doc(db, 'cnic_registry', shop.cnicHash)).catch(() => null);
+      if (cnicSnap?.exists() && cnicSnap.data()?.freeTrialUsed === true && !sub?.isTrial) {
+        throw new Error(
+          'This CNIC has already claimed its one-time Free Trial. Enable admin override to force a manual trial.'
+        );
+      }
+    }
+    const trialEnd = new Date(now.getTime() + extraDays * 86400000).toISOString();
+    const settings = await getPlatformSettings();
+    const trialCfg = normalizeFreeTrialConfig(settings.freeTrialConfig);
+    await updateDoc(shopRef, {
+      status: 'active',
+      subscription: stripUndefined({
+        planId: 'free-trial',
+        planName: trialCfg.planName || 'Free Trial',
+        status: 'trial',
+        billingCycle: 'monthly',
+        pricePaid: 0,
+        startDate: nowIso,
+        expiryDate: trialEnd,
+        autoRenew: false,
+        isTrial: true,
+        trialStartDate: nowIso,
+        trialEndDate: trialEnd,
+        trialDurationDays: extraDays,
+        isTrialUsed: true,
+        convertedFromTrial: false,
+      }),
+      updatedAt: nowIso,
+    });
+    if (shop.cnicHash) {
+      await setDoc(
+        doc(db, 'cnic_registry', shop.cnicHash),
+        { freeTrialUsed: true, freeTrialUsedAt: nowIso, freeTrialShopId: cleanShopId, updatedAt: nowIso },
+        { merge: true }
+      ).catch(() => {});
+    }
+    await logPlatformActivity('Activated Free Trial', 'shop', cleanShopId, `Manually activated ${extraDays}-day Free Trial`);
+    return { ok: true, status: 'trial', expiryDate: trialEnd };
+  }
+
+  if (params.action === 'extend') {
+    const baseMs = sub?.expiryDate && new Date(sub.expiryDate).getTime() > now.getTime()
+      ? new Date(sub.expiryDate).getTime()
+      : now.getTime();
+    const nextExpiry = new Date(baseMs + extraDays * 86400000).toISOString();
+    await updateDoc(shopRef, {
+      status: 'active',
+      'subscription.status': 'trial',
+      'subscription.isTrial': true,
+      'subscription.expiryDate': nextExpiry,
+      'subscription.trialEndDate': nextExpiry,
+      'subscription.trialDurationDays': (Number(sub?.trialDurationDays) || 14) + extraDays,
+      updatedAt: nowIso,
+    });
+    await logPlatformActivity('Extended Free Trial', 'shop', cleanShopId, `Extended Free Trial by ${extraDays} days until ${nextExpiry.slice(0, 10)}`);
+    return { ok: true, status: 'trial', expiryDate: nextExpiry };
+  }
+
+  // Terminate trial -> expired (preserving all shop data)
+  await updateDoc(shopRef, {
+    'subscription.status': 'expired',
+    'subscription.expiryDate': nowIso,
+    'subscription.trialEndDate': nowIso,
+    'subscription.trialEndedReason': 'terminated',
+    updatedAt: nowIso,
+  });
+  await logPlatformActivity('Terminated Free Trial', 'shop', cleanShopId, `Terminated Free Trial for ${cleanShopId}`);
+  return { ok: true, status: 'expired', expiryDate: nowIso };
+}
+
+/**
+ * Syncs deduplicated 7-day, 3-day, 1-day, and expiry notifications into shops/{shopId}/notifications
+ * when a merchant opens the dashboard (without requiring write access to shops/{shopId}.subscription).
+ */
+export async function syncShopTrialNotifications(shop: Shop | null | undefined): Promise<void> {
+  if (!shop || !shop.id) return;
+  const statusInfo = getShopSubscriptionStatus(shop);
+  if (!statusInfo.isTrial) return;
+
+  const trialKey = String(shop.subscription?.trialStartDate || shop.subscription?.startDate || 'v1')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .slice(0, 14);
+  const nowIso = new Date().toISOString();
+
+  let notifId: string | null = null;
+  let title = '';
+  let message = '';
+
+  if (statusInfo.isTrialExpired) {
+    notifId = `trial_expired_${trialKey}`;
+    title = 'Free Trial Expired — Upgrade to Resume Editing';
+    message =
+      'Your Free Trial has ended. All products, orders, customers, and store settings are safely preserved. Upgrade your plan to resume full access.';
+  } else if (statusInfo.reminderStage === 1) {
+    notifId = `trial_rem_1d_${trialKey}`;
+    title = 'Final Day: Free Trial Ends Tomorrow';
+    message =
+      'Only 1 day left on your SB Khush Free Trial. Upgrade via EasyPaisa, JazzCash, or Bank Transfer to avoid dashboard interruption.';
+  } else if (statusInfo.reminderStage === 3) {
+    notifId = `trial_rem_3d_${trialKey}`;
+    title = `3 Days Left in Your Free Trial (${statusInfo.daysRemaining}d remaining)`;
+    message =
+      'Your SB Khush Free Trial ends soon. Choose Starter, Business, or Professional to keep orders, products, and reports running uninterrupted.';
+  } else if (statusInfo.reminderStage === 7) {
+    notifId = `trial_rem_7d_${trialKey}`;
+    title = `7-Day Trial Reminder (${statusInfo.daysRemaining} days left)`;
+    message =
+      'You are halfway through your Free Trial! Review paid subscription options anytime from the Subscription page.';
+  }
+
+  if (!notifId) return;
+
+  try {
+    const notifRef = doc(db, 'shops', shop.id, 'notifications', notifId);
+    const existing = await getDoc(notifRef);
+    if (existing.exists()) return;
+
+    await setDoc(notifRef, {
+      id: notifId,
+      title,
+      message,
+      type: 'subscription',
+      isRead: false,
+      link: '/dashboard/subscription',
+      createdAt: nowIso,
+    });
+  } catch {
+    // Non-blocking notification helper
   }
 }
 
@@ -1346,23 +1665,280 @@ export async function manageShopCnic(params: {
   }
 }
 
-export async function deleteShopComplete(shopId: string): Promise<void> {
+const TENANT_SUBCOLLECTIONS_FOR_DELETE = [
+  'products',
+  'categories',
+  'banners',
+  'settings',
+  'pages',
+  'coupons',
+  'carts',
+  'wishlists',
+  'pickup_slots',
+  'newsletter_subscribers',
+  'payment_receipts',
+  'suppliers',
+  'purchases',
+  'pos_sales',
+  'stock_movements',
+  'khata_ledger',
+  'expenses',
+  'orders',
+  'order_tracking',
+  'reviews',
+  'inventory_logs',
+  'contact_messages',
+  'customers',
+  'staff',
+  'notifications',
+  'activity_logs',
+  'audit_logs',
+  'public_offerings',
+  'payments',
+  'gym_plans',
+  'gym_members',
+  'gym_attendance',
+  'gym_trainers',
+  'gym_workouts',
+  'clinic_doctors',
+  'clinic_patients',
+  'clinic_appointments',
+  'clinic_notes',
+  'carwash_packages',
+  'carwash_customers',
+  'carwash_vehicles',
+  'carwash_jobs',
+  'dealer_vehicles',
+  'publicVehicles',
+  'dealer_inquiries',
+  'dealer_leads',
+  'dealer_deals',
+  'barber_services',
+  'barber_staff',
+  'barber_appointments',
+  'milk_subscription_plans',
+  'milk_subscriptions',
+  'milk_deliveries',
+  'dairy_payments',
+];
+
+async function deleteShopCompleteViaFirestore(
+  shopId: string
+): Promise<{ clearedStaffCount: number; preservedOrdersCount: number }> {
+  const actorEmail = auth.currentUser?.email || 'Super Admin';
+  const shopRef = doc(db, 'shops', shopId);
+  const shopSnap = await getDoc(shopRef);
+  if (!shopSnap.exists()) {
+    throw new Error(`Shop "${shopId}" was not found or has already been deleted.`);
+  }
+
+  const shopData = shopSnap.data() as Shop;
+  const nowIso = new Date().toISOString();
+
+  const [staffSnap, ordersSnap, invitesSnap, leadsSnap, attrSnap] = await Promise.all([
+    getDocs(collection(db, 'shops', shopId, 'staff')).catch(() => null),
+    getDocs(collection(db, 'shops', shopId, 'orders')).catch(() => null),
+    getDocs(query(collection(db, 'shop_invites'), where('shopId', '==', shopId))).catch(() => null),
+    getDocs(query(collection(db, 'salesLeads'), where('convertedShopId', '==', shopId))).catch(() => null),
+    getDoc(doc(db, 'referralAttributions', shopId)).catch(() => null),
+  ]);
+
+  const affectedUids = new Set<string>();
+  if (shopData.ownerId) affectedUids.add(String(shopData.ownerId));
+  staffSnap?.forEach((d) => {
+    affectedUids.add(d.id);
+    const uid = d.data()?.uid;
+    if (uid) affectedUids.add(String(uid));
+  });
+
+  // Preserve legally/operationally important order ledger records before deleting subcollections
+  const preservableOrders = (ordersSnap?.docs || []).filter(
+    (d) => String(d.data()?.orderStatus || '') !== 'Cancelled'
+  );
+  await setDoc(
+    doc(db, 'archived_shops', shopId),
+    stripUndefined({
+      shopId,
+      slug: shopData.slug || shopId,
+      name: shopData.name || shopId,
+      businessType: shopData.businessType || 'general_store',
+      city: shopData.city || '',
+      cnicHash: shopData.cnicHash || null,
+      cnicMasked: shopData.cnicMasked || null,
+      preservedOrdersCount: preservableOrders.length,
+      deletedBy: actorEmail,
+      deletedAt: nowIso,
+    })
+  );
+
+  for (let i = 0; i < preservableOrders.length; i += 400) {
+    const batch = writeBatch(db);
+    preservableOrders.slice(i, i + 400).forEach((oSnap) => {
+      const oData = oSnap.data() || {};
+      batch.set(
+        doc(db, 'archived_shops', shopId, 'orders', oSnap.id),
+        stripUndefined({
+          id: oSnap.id,
+          shopId,
+          orderNumber: oData.orderNumber || oSnap.id,
+          orderStatus: oData.orderStatus || 'Completed',
+          paymentMethod: oData.paymentMethod || 'cod',
+          paymentStatus: oData.paymentStatus || 'pending',
+          fulfillmentMethod: oData.fulfillmentMethod || 'delivery',
+          subtotal: Number(oData.subtotal || 0),
+          shippingFee: Number(oData.shippingFee || 0),
+          discount: Number(oData.discount || 0),
+          total: Number(oData.total || 0),
+          customerName: oData.customer?.name || '',
+          customerCity: oData.customer?.city || '',
+          createdAt: oData.createdAt || nowIso,
+          archivedAt: nowIso,
+        })
+      );
+    });
+    await batch.commit();
+  }
+
+  if (shopData.cnicHash) {
+    await setDoc(
+      doc(db, 'cnic_registry', String(shopData.cnicHash)),
+      {
+        status: 'retained_after_shop_delete',
+        shopDeletedAt: nowIso,
+        updatedAt: nowIso,
+      },
+      { merge: true }
+    );
+  }
+
+  // Delete all subcollections in chunks
+  const refsToDelete: ReturnType<typeof doc>[] = [];
+  for (const sub of TENANT_SUBCOLLECTIONS_FOR_DELETE) {
+    const subSnap = await getDocs(collection(db, 'shops', shopId, sub)).catch(() => null);
+    subSnap?.forEach((d) => refsToDelete.push(d.ref));
+  }
+  invitesSnap?.forEach((d) => refsToDelete.push(d.ref));
+  refsToDelete.push(doc(db, 'shops_public', shopId));
+  if (shopData.slug) {
+    refsToDelete.push(doc(db, 'shop_slugs', shopData.slug));
+  }
+  affectedUids.forEach((uid) => {
+    refsToDelete.push(doc(db, 'users', uid, 'shopMemberships', shopId));
+  });
+  refsToDelete.push(shopRef);
+
+  for (let i = 0; i < refsToDelete.length; i += 400) {
+    const batch = writeBatch(db);
+    refsToDelete.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+
+  // Unlink sales leads & update referral attribution safely
+  if ((leadsSnap && !leadsSnap.empty) || attrSnap?.exists()) {
+    const refBatch = writeBatch(db);
+    leadsSnap?.forEach((d) => {
+      refBatch.update(d.ref, {
+        convertedShopId: deleteField(),
+        convertedShopName: deleteField(),
+        leadStatus: 'shop_deleted',
+        updatedAt: nowIso,
+      });
+    });
+    if (attrSnap?.exists()) {
+      refBatch.set(
+        attrSnap.ref,
+        {
+          attributionStatus: 'shop_deleted',
+          shopDeletedAt: nowIso,
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
+    }
+    await refBatch.commit().catch(() => {});
+  }
+
+  await deleteShopStoragePrefix(shopId).catch(() => 0);
+
+  await logPlatformActivity(
+    'Deleted Shop Permanently',
+    'shop',
+    shopId,
+    `Deleted shop "${shopData.name || shopId}", preserved ${preservableOrders.length} order ledger record(s), cleared ${affectedUids.size} staff membership(s), cleaned invites & sales associations`
+  );
+
+  return {
+    clearedStaffCount: affectedUids.size,
+    preservedOrdersCount: preservableOrders.length,
+  };
+}
+
+export async function deleteShopComplete(
+  shopId: string
+): Promise<{ ok: boolean; clearedStaffCount?: number; preservedOrdersCount?: number }> {
   if (!auth.currentUser) {
     throw new Error('Super Admin authentication required to delete a shop.');
   }
-  try {
-    const deleteFn = httpsCallable<{ shopId: string }, { ok: boolean }>(
-      functions,
-      'deleteShopCompleteAdmin'
-    );
-    await deleteFn({ shopId });
-  } catch (err: any) {
-    const msg = String(err?.message || '');
-    throw new Error(
-      msg ||
-        'Complete shop deletion requires the deployed Super Admin Cloud Function (deleteShopCompleteAdmin).'
-    );
+  const cleanShopId = String(shopId || '').trim();
+  if (!cleanShopId) {
+    throw new Error('Valid shop ID is required for deletion.');
   }
+
+  // 1. Primary path: Deployed Cloud Function
+  if (!isCloudFunctionsUnavailable()) {
+    try {
+      const deleteFn = httpsCallable<
+        { shopId: string },
+        { ok: boolean; clearedStaffCount?: number; preservedOrdersCount?: number }
+      >(functions, 'deleteShopCompleteAdmin');
+      const res = await deleteFn({ shopId: cleanShopId });
+      return res.data;
+    } catch (cfErr: any) {
+      const code = String(cfErr?.code || '').toLowerCase();
+      const msg = String(cfErr?.message || '');
+      if (code.includes('permission-denied') || code.includes('not-found') || code.includes('invalid-argument')) {
+        throw new Error(msg || 'Shop deletion denied or shop not found.');
+      }
+      if (
+        code.includes('internal') ||
+        code.includes('unavailable') ||
+        code.includes('unimplemented') ||
+        !code ||
+        /fetch|cors|network/i.test(msg)
+      ) {
+        markCloudFunctionsUnavailable();
+      }
+    }
+  }
+
+  // 2. Secondary path: Express Backend Admin API (when Node server is hosting)
+  try {
+    const token = await auth.currentUser.getIdToken().catch(() => '');
+    const res = await apiFetch(`/api/super-admin/shops/${encodeURIComponent(cleanShopId)}`, {
+      method: 'DELETE',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.error || `Shop deletion failed (${res.status}).`);
+      }
+      await deleteShopStoragePrefix(cleanShopId).catch(() => 0);
+      return json;
+    }
+  } catch (apiErr: any) {
+    const msg = String(apiErr?.message || '');
+    if (/Forbidden|not found/i.test(msg)) {
+      throw apiErr;
+    }
+  }
+
+  // 3. Authoritative Super Admin Firestore Cascade Cleanup (Static Hosting / GitHub Pages)
+  const fallbackRes = await deleteShopCompleteViaFirestore(cleanShopId);
+  return { ok: true, ...fallbackRes };
 }
 
 // ====================================================
@@ -1475,6 +2051,13 @@ export async function approvePlatformPayment(paymentId: string): Promise<void> {
         reviewedAt: nowIso,
       });
 
+      const wasTrial = Boolean(
+        currentSub?.status === 'trial' ||
+          currentSub?.isTrial ||
+          currentSub?.planId === 'free-trial' ||
+          currentSub?.convertedFromTrial
+      );
+
       tx.update(shopRef, {
         status: 'active',
         subscription: stripUndefined({
@@ -1486,6 +2069,14 @@ export async function approvePlatformPayment(paymentId: string): Promise<void> {
           startDate: isRenewSamePlan && currentSub?.startDate ? currentSub.startDate : nowIso,
           expiryDate: nextExpiryIso,
           isFreeOverride: false,
+          isTrial: false,
+          isTrialUsed: currentSub?.isTrialUsed ?? wasTrial,
+          trialStartDate: currentSub?.trialStartDate,
+          trialEndDate: currentSub?.trialEndDate,
+          trialDurationDays: currentSub?.trialDurationDays,
+          convertedFromTrial: wasTrial || undefined,
+          convertedAt: currentSub?.convertedAt || (wasTrial ? nowIso : undefined),
+          trialEndedReason: wasTrial ? 'converted' : currentSub?.trialEndedReason,
         }),
         updatedAt: nowIso,
       });
@@ -1574,6 +2165,10 @@ export interface PlatformAnalyticsSummary {
   freeShops: number;
   paidShops: number;
   trialShops: number;
+  activeTrials: number;
+  expiredTrials: number;
+  convertedTrials: number;
+  trialConversionRate: number;
   expiredSubscriptions: number;
   pendingPaymentsCount: number;
   totalSubscriptionRevenue: number;
@@ -1587,6 +2182,8 @@ export interface PlatformAnalyticsSummary {
   totalClinics: number;
   totalCarWashes: number;
   totalCarDealers: number;
+  totalBarberShops: number;
+  totalDairyShops: number;
   industryBreakdown: { id: BusinessType; label: string; count: number }[];
   monthlyRegistrationsChart: { label: string; count: number }[];
   planBreakdown: { planName: string; count: number }[];
@@ -1609,6 +2206,9 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
   let freeShops = 0;
   let paidShops = 0;
   let trialShops = 0;
+  let activeTrials = 0;
+  let expiredTrials = 0;
+  let convertedTrials = 0;
   let expiredSubscriptions = 0;
   let monthlyRecurringRevenue = 0;
   let shopsRegisteredThisMonth = 0;
@@ -1619,6 +2219,8 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
   let totalClinics = 0;
   let totalCarWashes = 0;
   let totalCarDealers = 0;
+  let totalBarberShops = 0;
+  let totalDairyShops = 0;
   const uniqueOwners = new Set<string>();
   const planCounts = new Map<string, number>();
   const industryCounts = new Map<BusinessType, number>();
@@ -1636,16 +2238,27 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
     else if (group === 'clinic') totalClinics++;
     else if (group === 'carwash') totalCarWashes++;
     else if (group === 'car_dealer') totalCarDealers++;
+    else if (group === 'barber') totalBarberShops++;
+    else if (group === 'milk_shop') totalDairyShops++;
     else totalRetailShops++;
 
     const sub = s.subscription;
     const plan = planMap.get(sub?.planId || '');
-    const { isExpired } = getShopSubscriptionStatus(s);
+    const subStatus = getShopSubscriptionStatus(s);
+    const { isExpired } = subStatus;
 
     if (isExpired) expiredSubscriptions++;
-    if (sub?.status === 'trial') trialShops++;
+    if (sub?.convertedFromTrial) convertedTrials++;
+    if (subStatus.isTrial) {
+      trialShops++;
+      if (subStatus.isTrialExpired) {
+        expiredTrials++;
+      } else {
+        activeTrials++;
+      }
+    }
 
-    if (!plan || plan.monthlyPrice === 0 || sub?.isFreeOverride) {
+    if (!plan || plan.monthlyPrice === 0 || sub?.isFreeOverride || subStatus.isTrial) {
       freeShops++;
     } else {
       paidShops++;
@@ -1664,6 +2277,10 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
     totalProductsAcrossShops += Number(s.usage?.productsCount || 0);
     totalOrdersAcrossShops += Number(s.usage?.ordersCount || 0);
   }
+
+  const totalTrialCohort = trialShops + convertedTrials;
+  const trialConversionRate =
+    totalTrialCohort > 0 ? Math.round((convertedTrials / totalTrialCohort) * 100) : 0;
 
   const approvedPayments = payments.filter((p) => p.status === 'approved');
   const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
@@ -1697,6 +2314,10 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
     freeShops,
     paidShops,
     trialShops,
+    activeTrials,
+    expiredTrials,
+    convertedTrials,
+    trialConversionRate,
     expiredSubscriptions,
     pendingPaymentsCount,
     totalSubscriptionRevenue,
@@ -1710,6 +2331,8 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
     totalClinics,
     totalCarWashes,
     totalCarDealers,
+    totalBarberShops,
+    totalDairyShops,
     industryBreakdown,
     monthlyRegistrationsChart,
     planBreakdown,
@@ -1962,6 +2585,13 @@ async function executeDirectSuperAdminClientPurge(): Promise<PurgePlatformDataRe
     'dealer_inquiries',
     'dealer_leads',
     'dealer_deals',
+    'barber_services',
+    'barber_staff',
+    'barber_appointments',
+    'milk_subscription_plans',
+    'milk_subscriptions',
+    'milk_deliveries',
+    'dairy_payments',
     'industry_payments',
     'auditLogs',
     'public_offerings',

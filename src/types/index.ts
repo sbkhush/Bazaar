@@ -31,6 +31,8 @@ export type BusinessType =
   | 'clinic'
   | 'carwash'
   | 'car_dealer'
+  | 'barber_shop'
+  | 'milk_shop'
   | 'other_retail';
 
 export type StaffPermission =
@@ -66,7 +68,14 @@ export type StaffPermission =
   | 'dealer_vehicles'
   | 'dealer_private_pricing'
   | 'dealer_leads'
-  | 'dealer_deals';
+  | 'dealer_deals'
+  | 'barber_services'
+  | 'barber_staff'
+  | 'barber_appointments'
+  | 'barber_customers'
+  | 'dairy_subscriptions'
+  | 'dairy_deliveries'
+  | 'dairy_ledger';
 
 export interface UserAddress {
   id: string;
@@ -101,7 +110,7 @@ export interface UserProfile {
 }
 
 export type ShopStatus = 'active' | 'inactive' | 'suspended';
-export type SubscriptionStatus = 'active' | 'trial' | 'expired' | 'cancelled';
+export type SubscriptionStatus = 'trial' | 'free' | 'active' | 'expired' | 'suspended' | 'cancelled';
 export type BillingCycle = 'monthly' | 'yearly';
 
 export interface PlanFeatures {
@@ -124,8 +133,28 @@ export interface PlanFeatures {
   clinicModule?: boolean;
   carwashModule?: boolean;
   dealerModule?: boolean;
+  barberModule?: boolean;
+  milkModule?: boolean;
   qrAttendance?: boolean;
   automatedReminders?: boolean;
+}
+
+export interface FreeTrialConfig {
+  enabled: boolean;
+  planId: string;
+  planName: string;
+  durationDays: number;
+  maxProducts: number;
+  maxRecords: number;
+  maxStorageMB: number;
+  maxStaff: number;
+  allowImageUploads: boolean;
+  allowCategoryFeatures: boolean;
+  allowCustomerManagement: boolean;
+  allowBasicReports: boolean;
+  allowPos: boolean;
+  allowCustomBranding: boolean;
+  updatedAt?: string;
 }
 
 export interface SubscriptionPlan {
@@ -158,6 +187,20 @@ export interface ShopSubscription {
   expiryDate: string;
   autoRenew?: boolean;
   isFreeOverride?: boolean;
+  isTrial?: boolean;
+  trialStartDate?: string;
+  trialEndDate?: string;
+  trialDurationDays?: number;
+  isTrialUsed?: boolean;
+  convertedFromTrial?: boolean;
+  convertedAt?: string;
+  trialEndedReason?: 'expired' | 'converted' | 'terminated';
+  trialRemindersSent?: {
+    d7?: string;
+    d3?: string;
+    d1?: string;
+    expired?: string;
+  };
 }
 
 export interface ShopUsage {
@@ -327,6 +370,7 @@ export interface PlatformSettings {
     iban: string;
   };
   gracePeriodDays?: number;
+  freeTrialConfig?: FreeTrialConfig;
   privacyPolicyContent?: string;
   termsContent?: string;
   legalUpdatedAt?: string;
@@ -403,6 +447,7 @@ export type ProductUnit =
   | 'KG'
   | 'Gram'
   | 'Litre'
+  | 'Half-Litre'
   | 'Millilitre'
   | 'Packet'
   | 'Carton'

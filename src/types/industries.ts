@@ -1,4 +1,4 @@
-export type IndustryGroup = 'retail' | 'gym' | 'clinic' | 'carwash' | 'car_dealer';
+export type IndustryGroup = 'retail' | 'gym' | 'clinic' | 'carwash' | 'car_dealer' | 'barber' | 'milk_shop';
 
 export type ManualPaymentMethod =
   | 'cash'
@@ -12,7 +12,7 @@ export type IndustryPaymentRecordStatus = 'paid' | 'verified' | 'pending' | 'par
 export interface IndustryPaymentRecord {
   id: string;
   shopId: string;
-  module?: 'gym' | 'clinic' | 'carwash' | 'car_dealer';
+  module?: 'gym' | 'clinic' | 'carwash' | 'car_dealer' | 'barber' | 'milk_shop';
   businessType?: string;
   industry?: IndustryGroup;
   referenceType:
@@ -22,6 +22,10 @@ export interface IndustryPaymentRecord {
     | 'clinic_appointment'
     | 'carwash_job'
     | 'dealer_deal'
+    | 'barber_appointment'
+    | 'milk_subscription'
+    | 'milk_delivery'
+    | 'dairy_balance'
     | 'other';
   referenceId: string;
   customerName: string;
@@ -61,6 +65,10 @@ export interface ShopAuditLog {
     | 'dealer_vehicle'
     | 'dealer_deal'
     | 'carwash_job'
+    | 'barber_appointment'
+    | 'barber_service'
+    | 'milk_subscription'
+    | 'milk_delivery'
     | 'payment'
     | 'staff';
   entityId: string;
@@ -74,7 +82,7 @@ export interface PublicOfferingItem {
   id: string;
   shopId: string;
   businessType?: string;
-  category?: 'gym_plan' | 'clinic_doctor' | 'carwash_package' | 'service';
+  category?: 'gym_plan' | 'clinic_doctor' | 'carwash_package' | 'barber_service' | 'barber_staff' | 'milk_plan' | 'service';
   title: string;
   subtitle?: string;
   description?: string;
@@ -92,7 +100,7 @@ export interface IndustryCategoryConfig {
   name?: string;
   group: IndustryGroup;
   enabled: boolean;
-  publicPrefix: '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer';
+  publicPrefix: '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy';
   description?: string;
   defaultMaxRecords: number;
   maxFreeRecords?: number;
@@ -570,3 +578,174 @@ export interface DealerDeal {
   createdAt: string;
   updatedAt?: string;
 }
+
+// ====================================================
+// 5. BARBER SHOP / MEN'S SALON MODULE
+// ====================================================
+
+export type BarberAppointmentStatus =
+  | 'Pending'
+  | 'Confirmed'
+  | 'In Chair'
+  | 'Completed'
+  | 'Cancelled'
+  | 'No Show';
+
+export interface BarberService {
+  id: string;
+  shopId: string;
+  name: string;
+  category: 'Haircut' | 'Beard & Shave' | 'Facial & Skincare' | 'Hair Color & Styling' | 'Grooming Package' | 'Other';
+  price: number;
+  durationMinutes: number;
+  description?: string;
+  isActive: boolean;
+  order?: number;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface BarberStaffProfile {
+  id: string;
+  shopId: string;
+  name: string;
+  specialty: string;
+  experienceYears?: number;
+  phone?: string;
+  shiftTimings?: string;
+  availableDays?: string[];
+  bio?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface BarberAppointment {
+  id: string;
+  shopId: string;
+  appointmentNumber?: string;
+  customerName: string;
+  customerPhone: string;
+  serviceId?: string;
+  serviceName: string;
+  barberId?: string;
+  barberName?: string;
+  appointmentDate: string; // YYYY-MM-DD
+  timeSlot: string;
+  durationMinutes?: number;
+  status: BarberAppointmentStatus;
+  serviceFee: number;
+  paidAmount: number;
+  feeStatus: 'unpaid' | 'paid' | 'partial';
+  paymentMethod?: ManualPaymentMethod;
+  notes?: string;
+  source: 'dashboard' | 'walk_in' | 'public_booking';
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface BarberCustomerSummary {
+  id: string;
+  shopId: string;
+  name: string;
+  phone: string;
+  totalVisits: number;
+  totalSpent: number;
+  lastVisitAt: string;
+  favoriteBarber?: string;
+  favoriteService?: string;
+}
+
+// ====================================================
+// 6. MILK SHOP / DAIRY STORE MODULE
+// ====================================================
+
+export type MilkFrequency = 'daily' | 'weekly' | 'monthly';
+export type MilkShift = 'morning' | 'evening' | 'both';
+export type MilkSubscriptionStatus = 'Pending' | 'Active' | 'Paused' | 'Cancelled';
+export type MilkDeliveryStatus = 'Pending' | 'Delivered' | 'Skipped' | 'Missed';
+
+export interface MilkSubscriptionPlan {
+  id: string;
+  shopId: string;
+  name: string;
+  productName: string;
+  frequency: MilkFrequency;
+  unit: 'Litre' | 'Half-Litre' | 'KG' | 'Gram' | 'Piece';
+  quantityPerDelivery: number;
+  pricePerDelivery: number;
+  monthlyEstimate?: number;
+  shift: MilkShift;
+  deliveryArea?: string;
+  description?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface MilkCustomerSubscription {
+  id: string;
+  shopId: string;
+  subscriptionCode?: string;
+  planId?: string;
+  planName: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  deliveryArea?: string;
+  productName: string;
+  unit: 'Litre' | 'Half-Litre' | 'KG' | 'Gram' | 'Piece';
+  quantityPerDelivery: number;
+  unitPrice: number;
+  frequency: MilkFrequency;
+  shift: MilkShift;
+  startDate: string; // YYYY-MM-DD
+  status: MilkSubscriptionStatus;
+  outstandingBalance: number;
+  totalDeliveredQty?: number;
+  totalBilledAmount?: number;
+  totalPaidAmount?: number;
+  notes?: string;
+  source: 'dashboard' | 'public_subscription';
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface MilkDeliveryLog {
+  id: string;
+  shopId: string;
+  subscriptionId: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  deliveryArea?: string;
+  date: string; // YYYY-MM-DD
+  shift: 'morning' | 'evening';
+  productName: string;
+  unit: string;
+  plannedQuantity: number;
+  deliveredQuantity: number;
+  unitPrice: number;
+  totalAmount: number;
+  status: MilkDeliveryStatus;
+  paymentStatus: 'unpaid' | 'paid' | 'billed_to_ledger';
+  deliveredBy?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface DairyPaymentEntry {
+  id: string;
+  shopId: string;
+  subscriptionId: string;
+  customerName: string;
+  customerPhone: string;
+  amount: number;
+  method: ManualPaymentMethod;
+  reference?: string;
+  notes?: string;
+  recordedBy: string;
+  createdAt: string;
+}
+

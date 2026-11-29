@@ -30,9 +30,11 @@ import { useAuth } from '../context/AuthContext';
 import { SafeImage } from '../components/common/SafeImage';
 import { CitySelect } from '../components/common/CitySelect';
 import { buildIndustryPublicPath, getIndustryGroup } from '../config/industryConfig';
+import { useToast } from '../components/common/Toast';
 
 export const SuperAdminShopsPage: React.FC = () => {
   const { currentUser } = useAuth();
+  const { showToast } = useToast();
   const [shops, setShops] = useState<Shop[]>([]);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -215,15 +217,24 @@ export const SuperAdminShopsPage: React.FC = () => {
 
   const handleDeleteShop = async () => {
     if (!deleteTarget || deleteConfirmSlug !== deleteTarget.slug) return;
+    const deletedName = deleteTarget.name;
     setActionError(null);
     setActionBusy(true);
     try {
-      await deleteShopComplete(deleteTarget.id);
+      const res = await deleteShopComplete(deleteTarget.id);
       setDeleteTarget(null);
       setDeleteConfirmSlug('');
+      const preserved = res?.preservedOrdersCount
+        ? ` (${res.preservedOrdersCount} order ledger record(s) archived)`
+        : '';
+      showToast(`Deleted "${deletedName}" cleanly${preserved}.`, 'success');
       await loadShops();
     } catch (err: any) {
-      setActionError(err?.message || 'Failed to delete shop.');
+      const errMsg = err?.message || 'Failed to delete shop.';
+      setActionError(errMsg);
+      showToast(errMsg, 'error');
+      setDeleteTarget(null);
+      setDeleteConfirmSlug('');
     } finally {
       setActionBusy(false);
     }
@@ -339,13 +350,15 @@ export const SuperAdminShopsPage: React.FC = () => {
       )}
 
       {/* Industry Totals Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
         {[
           { label: 'Retail', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'retail').length },
           { label: 'Gyms', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'gym').length },
           { label: 'Clinics', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'clinic').length },
           { label: 'Car Wash', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'carwash').length },
           { label: 'Car Dealers', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'car_dealer').length },
+          { label: 'Barber', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'barber').length },
+          { label: 'Dairy', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'milk_shop').length },
         ].map((v) => (
           <div key={v.label} className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
             <span className="font-semibold text-slate-600">{v.label}</span>
@@ -505,10 +518,22 @@ export const SuperAdminShopsPage: React.FC = () => {
                       })()}
                     </td>
                     <td className="py-3.5 px-4">
-                      <p className="font-semibold text-slate-900">{s.subscription?.planName || 'Starter'}</p>
-                      <p className="text-[11px] text-slate-500">
-                        Exp: {s.subscription?.expiryDate ? new Date(s.subscription.expiryDate).toLocaleDateString() : 'N/A'}
-                      </p>
+                      {(() => {
+                        const st = getShopSubscriptionStatus(s);
+                        return (
+                          <>
+                            <p className="font-semibold text-slate-900">
+                              {s.subscription?.planName || 'Starter'}
+                              {st.isTrial && !st.isTrialExpired && ` · ${st.daysRemaining}d trial`}
+                              {st.isTrialExpired && ' · Trial Expired'}
+                              {s.subscription?.convertedFromTrial && ' · Converted'}
+                            </p>
+                            <p className="text-[11px] text-slate-500 tabular-nums">
+                              Exp: {s.subscription?.expiryDate ? new Date(s.subscription.expiryDate).toLocaleDateString('en-PK') : 'N/A'}
+                            </p>
+                          </>
+                        );
+                      })()}
                     </td>
                     <td className="py-3.5 px-4">
                       <span

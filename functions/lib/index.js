@@ -11,13 +11,23 @@ const params_1 = require("firebase-functions/params");
 const https_1 = require("firebase-functions/v2/https");
 const firestore_2 = require("firebase-functions/v2/firestore");
 const scheduler_1 = require("firebase-functions/v2/scheduler");
+const cors_1 = require("./cors");
 (0, v2_1.setGlobalOptions)({ region: 'us-central1' });
 const cnicHmacSecret = (0, params_1.defineSecret)('CNIC_HMAC_SECRET');
-const app = (0, app_1.initializeApp)();
+const PROJECT_ID = process.env.GCLOUD_PROJECT ||
+    process.env.GCP_PROJECT ||
+    process.env.GOOGLE_CLOUD_PROJECT ||
+    'primeval-objective-t8chg';
 const FIRESTORE_DB_ID = process.env.FIRESTORE_DATABASE_ID ||
     'ai-studio-bazaarpkecommerc-94c8ec32-7dba-4ff3-a6e4-6aa9072c863c';
 const STORAGE_BUCKET = process.env.FIREBASE_STORAGE_BUCKET ||
-    'primeval-objective-t8chg.firebasestorage.app';
+    `${PROJECT_ID}.firebasestorage.app`;
+const app = (0, app_1.getApps)().length
+    ? (0, app_1.getApp)()
+    : (0, app_1.initializeApp)({
+        projectId: PROJECT_ID,
+        storageBucket: STORAGE_BUCKET,
+    });
 const db = (0, firestore_1.getFirestore)(app, FIRESTORE_DB_ID);
 const auth = (0, auth_1.getAuth)(app);
 const storage = (0, storage_1.getStorage)(app);
@@ -290,7 +300,7 @@ exports.onSalesMemberWritten = (0, firestore_2.onDocumentWritten)({
         console.error('Failed syncing sales_role custom claims for member:', targetUid, err);
     }
 });
-exports.syncMyCustomClaims = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.syncMyCustomClaims = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIONS, async (request) => {
     if (!request.auth?.uid) {
         throw new https_1.HttpsError('unauthenticated', 'Must be signed in.');
     }
@@ -300,7 +310,7 @@ exports.syncMyCustomClaims = (0, https_1.onCall)({ cors: true }, async (request)
  * Idempotent Transactional Payment Approval:
  * Prevents duplicate concurrent approvals from double-extending expiry dates.
  */
-exports.approvePlatformPayment = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.approvePlatformPayment = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIONS, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const paymentId = String(request.data?.paymentId || '').trim();
     if (!paymentId)
@@ -374,7 +384,7 @@ exports.approvePlatformPayment = (0, https_1.onCall)({ cors: true }, async (requ
     });
     return result;
 });
-exports.rejectPlatformPayment = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.rejectPlatformPayment = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIONS, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const paymentId = String(request.data?.paymentId || '').trim();
     const reason = String(request.data?.reason || 'Payment verification failed or TID invalid.').trim();
@@ -410,7 +420,7 @@ exports.rejectPlatformPayment = (0, https_1.onCall)({ cors: true }, async (reque
     });
     return { ok: true };
 });
-exports.updateShopStatusAdmin = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.updateShopStatusAdmin = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIONS, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const shopId = String(request.data?.shopId || '').trim();
     const status = String(request.data?.status || '').trim();
@@ -431,7 +441,7 @@ exports.updateShopStatusAdmin = (0, https_1.onCall)({ cors: true }, async (reque
     await batch.commit();
     return { ok: true, status };
 });
-exports.assignShopSubscriptionAdmin = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.assignShopSubscriptionAdmin = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIONS, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const { shopId, planId, billingCycle, durationDays, isFreeOverride, status, pricePaid } = request.data || {};
     if (!shopId || !planId) {
@@ -471,7 +481,7 @@ exports.assignShopSubscriptionAdmin = (0, https_1.onCall)({ cors: true }, async 
     await batch.commit();
     return { ok: true, expiryDate: expiryIso };
 });
-exports.registerShopWithCnic = (0, https_1.onCall)({ cors: true, secrets: [cnicHmacSecret] }, async (request) => {
+exports.registerShopWithCnic = (0, https_1.onCall)((0, cors_1.withCallableCors)({ secrets: [cnicHmacSecret] }), async (request) => {
     const uid = request.auth?.uid;
     if (!uid) {
         throw new https_1.HttpsError('unauthenticated', 'Please sign in before registering a shop.');
@@ -705,7 +715,7 @@ exports.registerShopWithCnic = (0, https_1.onCall)({ cors: true, secrets: [cnicH
     await rebuildCustomClaimsForUser(uid).catch((e) => console.warn('Claim rebuild after register note:', e));
     return { shop: newShop };
 });
-exports.manageShopCnicAdmin = (0, https_1.onCall)({ secrets: [cnicHmacSecret] }, async (request) => {
+exports.manageShopCnicAdmin = (0, https_1.onCall)((0, cors_1.withCallableCors)({ secrets: [cnicHmacSecret] }), async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const shopId = String(request.data?.shopId || '').trim();
     const action = String(request.data?.action || 'assign').trim();
@@ -818,16 +828,18 @@ exports.manageShopCnicAdmin = (0, https_1.onCall)({ secrets: [cnicHmacSecret] },
     });
     return { ok: true, cnicMasked, cnicStatus: 'verified' };
 });
-exports.deleteShopCompleteAdmin = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.deleteShopCompleteAdmin = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIONS, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const shopId = String(request.data?.shopId || '').trim();
     if (!shopId)
         throw new https_1.HttpsError('invalid-argument', 'shopId is required.');
     const nowIso = new Date().toISOString();
+    const actorEmail = request.auth?.token?.email || 'Super Admin';
     const shopRef = db.collection('shops').doc(shopId);
-    const [shopSnap, staffSnap] = await Promise.all([
+    const [shopSnap, staffSnap, ordersSnap] = await Promise.all([
         shopRef.get(),
         shopRef.collection('staff').get(),
+        shopRef.collection('orders').get(),
     ]);
     if (!shopSnap.exists) {
         throw new https_1.HttpsError('not-found', `Shop ${shopId} not found.`);
@@ -844,17 +856,48 @@ exports.deleteShopCompleteAdmin = (0, https_1.onCall)({ cors: true }, async (req
         if (staffUid)
             affectedUids.add(String(staffUid));
     });
-    // Archive minimal non-PII retention metadata and preserve CNIC lock by default
-    await db.collection('archived_shops').doc(shopId).set({
+    // Preserve legally/operationally important order ledger records before deleting tenant collections
+    const preservableOrders = ordersSnap.docs.filter((o) => {
+        const st = String(o.data()?.orderStatus || '');
+        return st !== 'Cancelled';
+    });
+    const archivedShopRef = db.collection('archived_shops').doc(shopId);
+    await archivedShopRef.set({
         shopId,
         slug: shopData.slug || shopId,
         name: shopData.name || shopId,
+        businessType: shopData.businessType || 'general_store',
         city: shopData.city || '',
         cnicHash: shopData.cnicHash || null,
         cnicMasked: shopData.cnicMasked || null,
-        deletedBy: request.auth?.token?.email || 'Super Admin',
+        preservedOrdersCount: preservableOrders.length,
+        deletedBy: actorEmail,
         deletedAt: nowIso,
     });
+    for (let i = 0; i < preservableOrders.length; i += 400) {
+        const batch = db.batch();
+        preservableOrders.slice(i, i + 400).forEach((oSnap) => {
+            const oData = oSnap.data() || {};
+            batch.set(archivedShopRef.collection('orders').doc(oSnap.id), {
+                id: oSnap.id,
+                shopId,
+                orderNumber: oData.orderNumber || oSnap.id,
+                orderStatus: oData.orderStatus || 'Completed',
+                paymentMethod: oData.paymentMethod || 'cod',
+                paymentStatus: oData.paymentStatus || 'pending',
+                fulfillmentMethod: oData.fulfillmentMethod || 'delivery',
+                subtotal: Number(oData.subtotal || 0),
+                shippingFee: Number(oData.shippingFee || 0),
+                discount: Number(oData.discount || 0),
+                total: Number(oData.total || 0),
+                customerName: oData.customer?.name || '',
+                customerCity: oData.customer?.city || '',
+                createdAt: oData.createdAt || nowIso,
+                archivedAt: nowIso,
+            });
+        });
+        await batch.commit();
+    }
     if (shopData.cnicHash) {
         await db
             .collection('cnic_registry')
@@ -865,6 +908,7 @@ exports.deleteShopCompleteAdmin = (0, https_1.onCall)({ cors: true }, async (req
             updatedAt: nowIso,
         }, { merge: true });
     }
+    // Delete shop doc + all nested subcollections (products, categories, settings, banners, orders, staff, etc.)
     await db.recursiveDelete(shopRef);
     await db.collection('shops_public').doc(shopId).delete().catch((err) => {
         if (err?.code !== 5)
@@ -875,6 +919,53 @@ exports.deleteShopCompleteAdmin = (0, https_1.onCall)({ cors: true }, async (req
             if (err?.code !== 5)
                 warnings.push(`shop_slugs delete: ${err?.message || err}`);
         });
+    }
+    // Clean up pending/accepted staff invites tied to this shop
+    try {
+        const invitesSnap = await db.collection('shop_invites').where('shopId', '==', shopId).get();
+        if (!invitesSnap.empty) {
+            const invDocs = invitesSnap.docs;
+            for (let i = 0; i < invDocs.length; i += 400) {
+                const batch = db.batch();
+                invDocs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+                await batch.commit();
+            }
+        }
+    }
+    catch (err) {
+        warnings.push(`shop_invites cleanup: ${err?.message || err}`);
+    }
+    // Clean up / unlink sales team & referral associations cleanly while retaining commission ledger integrity
+    try {
+        const [leadsSnap, attrSnap] = await Promise.all([
+            db.collection('salesLeads').where('convertedShopId', '==', shopId).get(),
+            db.collection('referralAttributions').doc(shopId).get(),
+        ]);
+        const refBatch = db.batch();
+        let refWrites = 0;
+        leadsSnap.forEach((leadDoc) => {
+            refBatch.update(leadDoc.ref, {
+                convertedShopId: firestore_1.FieldValue.delete(),
+                convertedShopName: firestore_1.FieldValue.delete(),
+                leadStatus: 'shop_deleted',
+                updatedAt: nowIso,
+            });
+            refWrites += 1;
+        });
+        if (attrSnap.exists) {
+            refBatch.set(attrSnap.ref, {
+                attributionStatus: 'shop_deleted',
+                shopDeletedAt: nowIso,
+                updatedAt: nowIso,
+            }, { merge: true });
+            refWrites += 1;
+        }
+        if (refWrites > 0) {
+            await refBatch.commit();
+        }
+    }
+    catch (err) {
+        warnings.push(`sales referral cleanup: ${err?.message || err}`);
     }
     // Delete shop memberships & rebuild custom claims for owner + all staff
     await Promise.all(Array.from(affectedUids).map(async (uid) => {
@@ -903,14 +994,19 @@ exports.deleteShopCompleteAdmin = (0, https_1.onCall)({ cors: true }, async (req
     await db.collection('platform_activity_logs').doc(logId).set({
         id: logId,
         actorId: request.auth?.uid || 'super_admin',
-        actorEmail: request.auth?.token?.email || 'Super Admin',
+        actorEmail,
         action: 'Deleted Shop Permanently',
         targetType: 'shop',
         targetId: shopId,
-        details: `Deleted shop "${shopData.name || shopId}", cleared ${affectedUids.size} staff membership(s), retained CNIC registry lock`,
+        details: `Deleted shop "${shopData.name || shopId}", preserved ${preservableOrders.length} order ledger record(s), cleared ${affectedUids.size} staff membership(s), cleaned invites & sales associations`,
         createdAt: nowIso,
     });
-    return { ok: true, clearedStaffCount: affectedUids.size, warnings };
+    return {
+        ok: true,
+        clearedStaffCount: affectedUids.size,
+        preservedOrdersCount: preservableOrders.length,
+        warnings,
+    };
 });
 exports.incrementProductUsage = (0, firestore_2.onDocumentWritten)({
     document: 'shops/{shopId}/products/{productId}',
@@ -970,7 +1066,7 @@ async function deleteCollectionDocsChunked(collectionName) {
     }
     return refs.length;
 }
-exports.purgeAllPlatformDataAdmin = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.purgeAllPlatformDataAdmin = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIONS, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     if (request.data?.confirm !== 'PURGE ALL DATA') {
         throw new https_1.HttpsError('invalid-argument', 'Confirmation phrase "PURGE ALL DATA" is required.');
@@ -997,21 +1093,29 @@ exports.purgeAllPlatformDataAdmin = (0, https_1.onCall)({ cors: true }, async (r
     }
     deletedCounts.demo_env = demoEnvCount;
     deletedCounts.demo_admins = await deleteCollectionDocsChunked('demo_admins');
-    // 3. Recursively delete all shops and subcollections
-    const shopsSnap = await db.collection('shops').get();
+    // 3. Recursively delete all shops and archived_shops (including subcollections)
+    const [shopsSnap, archivedSnap] = await Promise.all([
+        db.collection('shops').get(),
+        db.collection('archived_shops').get(),
+    ]);
     let shopsDeleted = 0;
     for (const shopDoc of shopsSnap.docs) {
         await db.recursiveDelete(shopDoc.ref);
         shopsDeleted += 1;
     }
     deletedCounts.shops = shopsDeleted;
+    let archivedDeleted = 0;
+    for (const archDoc of archivedSnap.docs) {
+        await db.recursiveDelete(archDoc.ref);
+        archivedDeleted += 1;
+    }
+    deletedCounts.archived_shops = archivedDeleted;
     // 4. Delete all operational, sales, referral, payment, log, support, and legacy collections
     const flatCollections = [
         'shops_public',
         'shop_slugs',
         'shop_invites',
         'cnic_registry',
-        'archived_shops',
         'platform_payments',
         'platform_payment_receipts',
         'platform_activity_logs',

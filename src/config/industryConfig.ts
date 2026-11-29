@@ -11,7 +11,7 @@ export interface IndustryMetadata {
   label: string;
   shortLabel: string;
   group: IndustryGroup;
-  publicPrefix: '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer';
+  publicPrefix: '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy';
   description: string;
   recordNoun: string;
   recordPluralNoun: string;
@@ -119,6 +119,28 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     isServiceIndustry: true,
   },
   {
+    id: 'barber_shop',
+    label: 'Barber Shop / Men\'s Salon',
+    shortLabel: 'Barber & Salon',
+    group: 'barber',
+    publicPrefix: '/barber',
+    description: 'Salon services, barber profiles, online & walk-in appointments, customer history & revenue tracking.',
+    recordNoun: 'Appointment / Service',
+    recordPluralNoun: 'Services & Bookings',
+    isServiceIndustry: true,
+  },
+  {
+    id: 'milk_shop',
+    label: 'Milk Shop / Dairy Store',
+    shortLabel: 'Dairy & Milk Store',
+    group: 'milk_shop',
+    publicPrefix: '/dairy',
+    description: 'Fresh milk, yogurt, butter & desi ghee catalog, morning/evening deliveries, recurring plans & customer balances.',
+    recordNoun: 'Product / Subscription',
+    recordPluralNoun: 'Products & Plans',
+    isServiceIndustry: false,
+  },
+  {
     id: 'other_retail',
     label: 'Other Business',
     shortLabel: 'General Retail',
@@ -156,7 +178,7 @@ export function getIndustryGroup(businessType?: BusinessType | string | null): I
 
 export function getIndustryPublicPrefix(
   businessType?: BusinessType | string | null
-): '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' {
+): '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy' {
   return getIndustryMeta(businessType).publicPrefix;
 }
 
@@ -183,6 +205,10 @@ export function getRequiredPlanFeatureForIndustry(
       return 'carwashModule';
     case 'car_dealer':
       return 'dealerModule';
+    case 'barber':
+      return 'barberModule';
+    case 'milk_shop':
+      return 'milkModule';
     default:
       return null;
   }
@@ -279,6 +305,38 @@ export function getPermissionsForIndustry(
     ];
   }
 
+  if (group === 'barber') {
+    return [
+      { key: 'overview', label: 'Salon Overview' },
+      { key: 'barber_appointments', label: 'Appointments & Walk-In Queue' },
+      { key: 'barber_services', label: 'Grooming Services & Pricing' },
+      { key: 'barber_staff', label: 'Barbers & Shift Profiles' },
+      { key: 'barber_customers', label: 'Customers & Visit History' },
+      { key: 'payments_record', label: 'Service Payments & Collection' },
+      ...sharedTail,
+    ];
+  }
+
+  if (group === 'milk_shop') {
+    return [
+      { key: 'overview', label: 'Dairy Overview' },
+      { key: 'dairy_deliveries', label: 'Daily Morning/Evening Deliveries' },
+      { key: 'dairy_subscriptions', label: 'Milk Subscriptions & Plans' },
+      { key: 'dairy_ledger', label: 'Customer Balance & Payments' },
+      { key: 'pos', label: 'Counter POS Billing' },
+      { key: 'products', label: 'Dairy Products & Rates' },
+      { key: 'categories', label: 'Dairy Categories' },
+      { key: 'orders', label: 'Online Storefront Orders' },
+      { key: 'inventory', label: 'Milk & Stock Inventory' },
+      { key: 'purchases', label: 'Daily Farm Purchases' },
+      { key: 'suppliers', label: 'Farm Suppliers' },
+      { key: 'customers', label: 'Customers Directory' },
+      { key: 'khata', label: 'Customer Khata Ledger' },
+      { key: 'payments_record', label: 'Payment Recording' },
+      ...sharedTail,
+    ];
+  }
+
   return [
     { key: 'overview', label: 'Dashboard Overview' },
     { key: 'pos', label: 'POS & Counter Billing' },
@@ -331,7 +389,10 @@ export type NavIconKey =
   | 'vehicles'
   | 'packages'
   | 'deals'
-  | 'payments';
+  | 'payments'
+  | 'barber_services'
+  | 'milk_deliveries'
+  | 'milk_plans';
 
 export interface IndustryNavItem {
   to: string;
@@ -414,6 +475,47 @@ export function getSidebarNavForIndustry(
     ];
   }
 
+  if (group === 'barber') {
+    return [
+      { to: '/dashboard', label: 'Salon Overview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/barber/appointments', label: 'Appointments & Walk-ins', iconKey: 'appointments', perm: 'barber_appointments' },
+      { to: '/dashboard/barber/services', label: 'Services & Pricing', iconKey: 'barber_services', perm: 'barber_services' },
+      { to: '/dashboard/barber/staff', label: 'Barber Profiles', iconKey: 'trainers', perm: 'barber_staff' },
+      { to: '/dashboard/barber/customers', label: 'Customers & History', iconKey: 'customers', perm: 'barber_customers' },
+      { to: '/dashboard/payments', label: 'Payments & Collection', iconKey: 'payments', perm: 'payments_record' },
+      { to: '/dashboard/marketing', label: 'Salon Booking QR', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/appearance', label: 'Salon Appearance', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'Hours & Payment Info', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Staff & Access', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/industry-reports', label: 'Salon Reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support, Logs & Profile', iconKey: 'profile', perm: 'overview' },
+    ];
+  }
+
+  if (group === 'milk_shop') {
+    return [
+      { to: '/dashboard', label: 'Dairy Overview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/dairy/deliveries', label: 'Daily Deliveries', iconKey: 'milk_deliveries', perm: 'dairy_deliveries' },
+      { to: '/dashboard/dairy/subscriptions', label: 'Milk Subscriptions', iconKey: 'milk_plans', perm: 'dairy_subscriptions' },
+      { to: '/dashboard/dairy/ledger', label: 'Customer Ledger', iconKey: 'khata', perm: 'dairy_ledger' },
+      { to: '/dashboard/pos', label: 'Counter POS', iconKey: 'pos', perm: 'pos', feature: 'pos' },
+      { to: '/dashboard/products', label: 'Dairy Products & Rates', iconKey: 'products', perm: 'products' },
+      { to: '/dashboard/categories', label: 'Dairy Categories', iconKey: 'categories', perm: 'categories' },
+      { to: '/dashboard/orders', label: 'Online Orders', iconKey: 'orders', perm: 'orders' },
+      { to: '/dashboard/inventory', label: 'Milk Stock & Supply', iconKey: 'inventory', perm: 'inventory' },
+      { to: '/dashboard/purchases', label: 'Farm Purchases', iconKey: 'purchases', perm: 'purchases', feature: 'suppliersPurchases' },
+      { to: '/dashboard/suppliers', label: 'Farm Suppliers', iconKey: 'suppliers', perm: 'suppliers', feature: 'suppliersPurchases' },
+      { to: '/dashboard/marketing', label: 'Dairy Store QR', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/appearance', label: 'Dairy Page Setup', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'Delivery & Payments', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Staff & Riders', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/reports', label: 'Sales & Dairy Reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support, Logs & Profile', iconKey: 'profile', perm: 'overview' },
+    ];
+  }
+
   return [
     { to: '/dashboard', label: 'Overview', iconKey: 'overview', perm: 'overview', end: true },
     { to: '/dashboard/pos', label: 'POS & Billing', iconKey: 'pos', perm: 'pos', feature: 'pos' },
@@ -463,5 +565,7 @@ export function getDefaultPermissionsForRole(
   if (group === 'clinic') return ['overview', 'clinic_appointments', 'clinic_patients', 'payments_record'];
   if (group === 'carwash') return ['overview', 'carwash_queue', 'carwash_vehicles', 'payments_record'];
   if (group === 'car_dealer') return ['overview', 'dealer_vehicles', 'dealer_leads', 'payments_record'];
+  if (group === 'barber') return ['overview', 'barber_appointments', 'barber_services', 'barber_customers', 'payments_record'];
+  if (group === 'milk_shop') return ['overview', 'dairy_deliveries', 'dairy_subscriptions', 'dairy_ledger', 'orders', 'products'];
   return ['overview', 'orders', 'products'];
 }

@@ -38,7 +38,10 @@ export const ClinicOverviewPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!shopId) return;
+    if (!shopId || shop?.id !== shopId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     Promise.all([
       getClinicPatients(shopId).catch(() => []),
@@ -55,7 +58,7 @@ export const ClinicOverviewPage: React.FC = () => {
         setAuditLogs(aud);
       })
       .finally(() => setLoading(false));
-  }, [shopId]);
+  }, [shopId, shop?.id]);
 
   if (loading) {
     return (

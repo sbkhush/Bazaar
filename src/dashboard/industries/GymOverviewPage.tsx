@@ -35,7 +35,10 @@ export const GymOverviewPage: React.FC = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = async () => {
-    if (!shopId) return;
+    if (!shopId || shop?.id !== shopId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [m, a, p] = await Promise.all([
@@ -53,7 +56,7 @@ export const GymOverviewPage: React.FC = () => {
 
   useEffect(() => {
     load();
-  }, [shopId]);
+  }, [shopId, shop?.id]);
 
   if (loading) {
     return (

@@ -21,7 +21,8 @@ const PAYMENT_METHODS: ManualPaymentMethod[] = [
 ];
 
 export const IndustryPaymentsPage: React.FC = () => {
-  const { shopId, industryGroup, isReadOnly } = useDashboard();
+  const { shopId, industryGroup, isReadOnly, isExpired, isSuspended } = useDashboard();
+  const canEdit = !isReadOnly && !isExpired && !isSuspended;
   const [payments, setPayments] = useState<IndustryPaymentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +61,7 @@ export const IndustryPaymentsPage: React.FC = () => {
 
   const handleRecord = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!shopId || isReadOnly) return;
+    if (!shopId || !canEdit) return;
     const numericAmount = Number(amount);
     if (!customerName.trim() || !numericAmount || numericAmount <= 0) {
       setError('Customer name and valid PKR amount are required.');
@@ -69,22 +70,32 @@ export const IndustryPaymentsPage: React.FC = () => {
     setSaving(true);
     setError(null);
     try {
+      const resolvedModule: IndustryPaymentRecord['module'] =
+        industryGroup === 'gym' ||
+        industryGroup === 'clinic' ||
+        industryGroup === 'carwash' ||
+        industryGroup === 'car_dealer' ||
+        industryGroup === 'barber' ||
+        industryGroup === 'milk_shop'
+          ? industryGroup
+          : 'gym';
+
+      const resolvedRefType: IndustryPaymentRecord['referenceType'] =
+        industryGroup === 'gym'
+          ? 'membership'
+          : industryGroup === 'clinic'
+          ? 'consultation'
+          : industryGroup === 'carwash'
+          ? 'carwash_job'
+          : industryGroup === 'barber'
+          ? 'barber_appointment'
+          : industryGroup === 'milk_shop'
+          ? 'dairy_balance'
+          : 'dealer_deal';
+
       await recordIndustryPayment(shopId, {
-        module:
-          industryGroup === 'gym' ||
-          industryGroup === 'clinic' ||
-          industryGroup === 'carwash' ||
-          industryGroup === 'car_dealer'
-            ? industryGroup
-            : 'gym',
-        referenceType:
-          industryGroup === 'gym'
-            ? 'membership'
-            : industryGroup === 'clinic'
-            ? 'consultation'
-            : industryGroup === 'carwash'
-            ? 'carwash_job'
-            : 'dealer_deal',
+        module: resolvedModule,
+        referenceType: resolvedRefType,
         referenceId: `manual_${Date.now()}`,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim() || undefined,
@@ -110,7 +121,7 @@ export const IndustryPaymentsPage: React.FC = () => {
   };
 
   const handleVerify = async (paymentId: string, nextStatus: IndustryPaymentRecord['status']) => {
-    if (!shopId || isReadOnly) return;
+    if (!shopId || !canEdit) return;
     try {
       await updateIndustryPaymentStatus(shopId, paymentId, nextStatus);
       await load();

@@ -39,7 +39,7 @@ service cloud.firestore {
         slug.matches('^[a-z0-9\\-]+$') &&
         !(slug in [
           'admin', 'super-admin', 'dashboard', 'login', 'merchant', 'register', 'api',
-          's', 'shop', 'gym', 'clinic', 'carwash', 'dealer',
+          's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk',
           'cart', 'checkout', 'account', 'tracking',
           'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
           'privacy-policy', 'terms-and-conditions', 'contact',
@@ -385,6 +385,10 @@ service cloud.firestore {
 
     match /archived_shops/{shopId} {
       allow read, write: if isValidId(shopId) && isSuperAdmin();
+
+      match /orders/{orderId} {
+        allow read, write: if isValidId(shopId) && isValidId(orderId) && isSuperAdmin();
+      }
     }
 
     // ====================================================
@@ -443,7 +447,9 @@ service cloud.firestore {
           incoming().slug == shopId &&
           incoming().status == 'active' &&
           incoming().subscription is map &&
-          (incoming().subscription.planId == 'free-starter' || incoming().subscription.status == 'trial') &&
+          (incoming().subscription.planId in ['free-starter', 'free-trial']) &&
+          incoming().subscription.status in ['active', 'trial', 'free'] &&
+          incoming().subscription.pricePaid == 0 &&
           incoming().cnicHash is string &&
           incoming().cnicHash.matches('^[a-f0-9]{64}$') &&
           incoming().cnicVerified == true &&
@@ -970,6 +976,79 @@ service cloud.firestore {
         allow get: if isValidId(dealId) && isShopMember(shopId);
         allow list: if isShopMember(shopId);
         allow create, update, delete: if isValidId(dealId) && (hasShopPermission(shopId, 'dealer_deals') || isShopAdmin(shopId));
+      }
+
+      // 5. Barber Shop & Men's Salon
+      match /barber_services/{serviceId} {
+        allow get: if isValidId(serviceId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(serviceId) && (hasShopPermission(shopId, 'barber_services') || isShopAdmin(shopId));
+      }
+
+      match /barber_staff/{staffId} {
+        allow get: if isValidId(staffId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(staffId) && (hasShopPermission(shopId, 'barber_staff') || isShopAdmin(shopId));
+      }
+
+      match /barber_appointments/{appointmentId} {
+        allow get: if isValidId(appointmentId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(appointmentId) && (
+          hasShopPermission(shopId, 'barber_appointments') ||
+          isShopMember(shopId) || (
+            incoming().source == 'public_booking' &&
+            incoming().status == 'Pending' &&
+            incoming().feeStatus == 'unpaid' &&
+            incoming().paidAmount == 0 &&
+            incoming().shopId == shopId &&
+            incoming().customerName is string && incoming().customerName.size() >= 1 && incoming().customerName.size() <= 120 &&
+            incoming().customerPhone is string && incoming().customerPhone.size() >= 5 && incoming().customerPhone.size() <= 30 &&
+            incoming().appointmentDate is string && incoming().appointmentDate.size() >= 8 && incoming().appointmentDate.size() <= 20
+          )
+        );
+        allow update, delete: if isValidId(appointmentId) && (hasShopPermission(shopId, 'barber_appointments') || isShopAdmin(shopId));
+      }
+
+      // 6. Milk Shop & Dairy Store
+      match /milk_subscription_plans/{planId} {
+        allow get: if isValidId(planId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(planId) && (hasShopPermission(shopId, 'dairy_subscriptions') || isShopAdmin(shopId));
+      }
+
+      match /milk_subscriptions/{subId} {
+        allow get: if isValidId(subId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(subId) && (
+          hasShopPermission(shopId, 'dairy_subscriptions') ||
+          isShopMember(shopId) || (
+            incoming().source == 'public_subscription' &&
+            incoming().status == 'Pending' &&
+            incoming().outstandingBalance == 0 &&
+            incoming().shopId == shopId &&
+            incoming().customerName is string && incoming().customerName.size() >= 1 && incoming().customerName.size() <= 120 &&
+            incoming().customerPhone is string && incoming().customerPhone.size() >= 5 && incoming().customerPhone.size() <= 30
+          )
+        );
+        allow update, delete: if isValidId(subId) && (
+          hasShopPermission(shopId, 'dairy_subscriptions') ||
+          hasShopPermission(shopId, 'dairy_deliveries') ||
+          hasShopPermission(shopId, 'dairy_ledger') ||
+          isShopAdmin(shopId)
+        );
+      }
+
+      match /milk_deliveries/{deliveryId} {
+        allow get: if isValidId(deliveryId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(deliveryId) && (hasShopPermission(shopId, 'dairy_deliveries') || isShopAdmin(shopId));
+      }
+
+      match /dairy_payments/{paymentId} {
+        allow get: if isValidId(paymentId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(paymentId) && (hasShopPermission(shopId, 'dairy_ledger') || hasShopPermission(shopId, 'payments_record') || isShopAdmin(shopId));
       }
 
       // Shared Service-Vertical Payments & Immutable Audit Logs

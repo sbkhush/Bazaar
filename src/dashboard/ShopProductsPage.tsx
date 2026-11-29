@@ -35,7 +35,7 @@ import { CsvImportModal } from '../components/common/CsvImportModal';
 import { downloadCsvFile } from '../utils/csvUtils';
 
 export const ShopProductsPage: React.FC = () => {
-  const { shopId, shop, plan, isReadOnly } = useDashboard();
+  const { shopId, shop, plan, trialInfo, isExpired, isSuspended, isReadOnly } = useDashboard();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -94,6 +94,10 @@ export const ShopProductsPage: React.FC = () => {
   const handleOpenNew = () => {
     setError(null);
     setSuccessMsg(null);
+    if (isExpired || isSuspended) {
+      setError('Your subscription or Free Trial has expired. All existing products remain preserved—upgrade your plan to add new products.');
+      return;
+    }
     if (atActiveQuota) {
       setError(getProductLimitErrorMessage(plan.id, plan.name, activeCount, plan.maxProducts));
       return;
@@ -106,7 +110,7 @@ export const ShopProductsPage: React.FC = () => {
       purchasePrice: undefined,
       stock: 10,
       minStockAlert: 5,
-      unit: 'pcs',
+      unit: shop?.businessType === 'milk_shop' ? 'Litre' : 'pcs',
       barcode: '',
       category: categories[0]?.slug || 'general',
       brand: '',
@@ -120,7 +124,7 @@ export const ShopProductsPage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing || isReadOnly) return;
+    if (!editing || isReadOnly || isExpired || isSuspended) return;
     setSaving(true);
     setError(null);
     try {
@@ -690,16 +694,22 @@ export const ShopProductsPage: React.FC = () => {
               </div>
             </div>
 
-            <ImageUploader
-              shopId={shopId}
-              folder="products"
-              subPath={editing.id || 'draft'}
-              images={editing.images || []}
-              onChange={(imgs) => setEditing({ ...editing, images: imgs })}
-              multiple
-              maxImages={6}
-              label="Product Gallery Images (Firebase Storage)"
-            />
+            {trialInfo.allowImageUploads ? (
+              <ImageUploader
+                shopId={shopId}
+                folder="products"
+                subPath={editing.id || 'draft'}
+                images={editing.images || []}
+                onChange={(imgs) => setEditing({ ...editing, images: imgs })}
+                multiple
+                maxImages={6}
+                label="Product Gallery Images (Firebase Storage)"
+              />
+            ) : (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                Product image uploads are disabled in your current Free Trial settings. Upgrade your subscription plan to upload gallery photos.
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-6 text-xs pt-2">
               <label className="flex items-center gap-2 font-semibold">

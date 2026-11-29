@@ -4,6 +4,7 @@ import {
   getDownloadURL,
   deleteObject,
   getMetadata,
+  listAll,
 } from 'firebase/storage';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { storage, db, auth } from '../firebase/config';
@@ -323,6 +324,45 @@ function sanitizeFileName(name: string): string {
 }
 
 let storageBucketReachable: boolean | null = null;
+const STORAGE_BUCKET_STATUS_KEY_PREFIX = 'sbkhush_storage_probe_v1:';
+const BUCKET_MISSING_CACHE_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+
+function readCachedBucketStatus(bucketName: string): 'healthy' | 'permission_denied' | 'bucket_missing' | null {
+  if (!bucketName || typeof window === 'undefined') return null;
+  const key = `${STORAGE_BUCKET_STATUS_KEY_PREFIX}${bucketName}`;
+  try {
+    const raw = window.sessionStorage?.getItem(key) || window.localStorage?.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { status?: string; ts?: number };
+    if (!parsed?.status || !parsed?.ts) return null;
+    if (Date.now() - parsed.ts > BUCKET_MISSING_CACHE_TTL_MS) return null;
+    if (
+      parsed.status === 'healthy' ||
+      parsed.status === 'permission_denied' ||
+      parsed.status === 'bucket_missing'
+    ) {
+      return parsed.status;
+    }
+  } catch {}
+  return null;
+}
+
+function writeCachedBucketStatus(
+  bucketName: string,
+  status: 'healthy' | 'permission_denied' | 'bucket_missing'
+): void {
+  if (!bucketName || typeof window === 'undefined') return;
+  const key = `${STORAGE_BUCKET_STATUS_KEY_PREFIX}${bucketName}`;
+  const payload = JSON.stringify({ status, ts: Date.now() });
+  try {
+    window.sessionStorage?.setItem(key, payload);
+    if (status === 'bucket_missing') {
+      window.localStorage?.setItem(key, payload);
+    } else {
+      window.localStorage?.removeItem(key);
+    }
+  } catch {}
+}
 
 export function isStorageFallbackTrigger(err: any): boolean {
   const code = String(err?.code || '').toLowerCase();
@@ -340,7 +380,17 @@ export function isStorageFallbackTrigger(err: any): boolean {
 
 async function isStorageLikelyReachable(): Promise<boolean> {
   if (storageBucketReachable !== null) return storageBucketReachable;
-  const report = await checkStorageHealth();
+  const bucketName = String(storage?.app?.options?.storageBucket || '');
+  const cached = readCachedBucketStatus(bucketName);
+  if (cached === 'bucket_missing') {
+    storageBucketReachable = false;
+    return false;
+  }
+  if (cached === 'healthy' || cached === 'permission_denied') {
+    storageBucketReachable = true;
+    return true;
+  }
+  const report = await checkStorageHealth(false);
   return report.status === 'healthy' || report.status === 'permission_denied';
 }
 
@@ -993,7 +1043,38 @@ export async function deleteStorageImageByUrl(url?: string, shopId?: string): Pr
   }
 }
 
-export async function checkStorageHealth(): Promise<StorageHealthReport> {
+async function deleteFolderRecursive(prefixPath: string): Promise<number> {
+  const folderRef = ref(storage, prefixPath);
+  const res = await listAll(folderRef);
+  let deleted = 0;
+  for (const itemRef of res.items) {
+    try {
+      await deleteObject(itemRef);
+      deleted += 1;
+    } catch {}
+  }
+  for (const subRef of res.prefixes) {
+    deleted += await deleteFolderRecursive(subRef.fullPath);
+  }
+  return deleted;
+}
+
+export async function deleteShopStoragePrefix(shopId: string): Promise<number> {
+  if (!shopId) return 0;
+  try {
+    const reachable = await isStorageLikelyReachable();
+    if (!reachable) return 0;
+    let removed = 0;
+    for (const prefix of [`shops/${shopId}`, `platform/payments/${shopId}`]) {
+      removed += await deleteFolderRecursive(prefix).catch(() => 0);
+    }
+    return removed;
+  } catch {
+    return 0;
+  }
+}
+
+export async function checkStorageHealth(forceProbe = true): Promise<StorageHealthReport> {
   const bucketName = String(storage?.app?.options?.storageBucket || '');
   const checkedAt = new Date().toISOString();
   if (!bucketName) {
@@ -1007,6 +1088,20 @@ export async function checkStorageHealth(): Promise<StorageHealthReport> {
     };
   }
 
+  if (!forceProbe) {
+    const cached = readCachedBucketStatus(bucketName);
+    if (cached === 'bucket_missing') {
+      storageBucketReachable = false;
+      return {
+        configured: false,
+        bucketName,
+        status: 'bucket_missing',
+        message: `Bucket ${bucketName} is not initialized in Firebase Console yet; automatic compressed image fallback is active.`,
+        checkedAt,
+      };
+    }
+  }
+
   try {
     const res = await fetch(
       `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucketName)}/o?maxResults=1`,
@@ -1018,6 +1113,7 @@ export async function checkStorageHealth(): Promise<StorageHealthReport> {
 
     if (res.ok) {
       storageBucketReachable = true;
+      writeCachedBucketStatus(bucketName, 'healthy');
       return {
         configured: true,
         bucketName,
@@ -1029,6 +1125,7 @@ export async function checkStorageHealth(): Promise<StorageHealthReport> {
 
     if (res.status === 401 || res.status === 403) {
       storageBucketReachable = true;
+      writeCachedBucketStatus(bucketName, 'permission_denied');
       return {
         configured: true,
         bucketName,
@@ -1040,6 +1137,7 @@ export async function checkStorageHealth(): Promise<StorageHealthReport> {
 
     if (res.status === 404) {
       storageBucketReachable = false;
+      writeCachedBucketStatus(bucketName, 'bucket_missing');
       return {
         configured: false,
         bucketName,
@@ -1057,7 +1155,7 @@ export async function checkStorageHealth(): Promise<StorageHealthReport> {
       message: `Storage returned HTTP ${res.status}; automatic compressed image fallback is active.`,
       checkedAt,
     };
-  } catch (err: any) {
+  } catch {
     storageBucketReachable = false;
     return {
       configured: true,

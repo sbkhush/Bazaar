@@ -20,7 +20,10 @@ import {
   updateShopAdminNotes,
   auditShopCnicStatus,
   manageShopCnic,
+  manageShopTrial,
+  getShopSubscriptionStatus,
 } from '../services/platformService';
+import { buildIndustryPublicPath } from '../config/industryConfig';
 import {
   getShopProductsAdmin,
   getAllShopOrdersAdmin,
@@ -43,7 +46,7 @@ import {
 } from '../types';
 import { formatPKR, BUSINESS_TYPE_OPTIONS } from '../data/seedData';
 import { formatCnicInput, isValidCnic } from '../utils/cnic';
-import { useAuth } from '../context/AuthContext';
+import { useToast } from '../components/common/Toast';
 
 const TABS = [
   'Overview',
@@ -61,6 +64,7 @@ const TABS = [
 export const SuperAdminShopDetailPage: React.FC = () => {
   const { shopId = '' } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview');
   const [loading, setLoading] = useState(true);
@@ -92,6 +96,8 @@ export const SuperAdminShopDetailPage: React.FC = () => {
   const [cnicMsg, setCnicMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [trialExtendDays, setTrialExtendDays] = useState(7);
+  const [trialOverrideCnic, setTrialOverrideCnic] = useState(false);
 
   const loadAll = async () => {
     setLoading(true);
@@ -164,7 +170,7 @@ export const SuperAdminShopDetailPage: React.FC = () => {
           <div>
             <h2 className="text-xl font-extrabold text-slate-900">{shop.name}</h2>
             <p className="text-xs text-slate-500 font-mono">
-              /s/{shop.slug} · Owner: {shop.ownerEmail} · Status: {shop.status.toUpperCase()}
+              {buildIndustryPublicPath(shop.slug, shop.businessType)} · Owner: {shop.ownerEmail} · Status: {shop.status.toUpperCase()}
             </p>
           </div>
         </div>
@@ -177,7 +183,7 @@ export const SuperAdminShopDetailPage: React.FC = () => {
             <Eye className="w-3.5 h-3.5" /> Inspect Shop Dashboard (Read-Only)
           </Link>
           <Link
-            to={`/s/${shop.slug}`}
+            to={buildIndustryPublicPath(shop.slug, shop.businessType)}
             target="_blank"
             className="px-3.5 py-2 border border-slate-300 bg-white hover:bg-slate-50 rounded-xl text-xs font-semibold flex items-center gap-1.5"
           >
@@ -220,7 +226,7 @@ export const SuperAdminShopDetailPage: React.FC = () => {
                 <div className="space-y-2 text-slate-700">
                   <p><strong>Shop ID:</strong> <span className="font-mono">{shop.id}</span></p>
                   <p><strong>Store Type:</strong> {BUSINESS_TYPE_OPTIONS.find((b) => b.value === (shop.businessType || 'general_store'))?.label || 'General Store'}</p>
-                  <p><strong>Storefront URL:</strong> <span className="font-mono">/s/{shop.slug}</span></p>
+                  <p><strong>Storefront URL:</strong> <span className="font-mono">{buildIndustryPublicPath(shop.slug, shop.businessType)}</span></p>
                   <p><strong>Owner Name:</strong> {shop.ownerName}</p>
                   <p><strong>Owner Email:</strong> {shop.ownerEmail}</p>
                   <p><strong>Phone:</strong> {shop.ownerPhone}</p>
@@ -392,6 +398,117 @@ export const SuperAdminShopDetailPage: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {/* Free Trial Controls */}
+            {(() => {
+              const trialStats = getShopSubscriptionStatus(shop);
+              return (
+                <div className="p-4 border border-slate-200 rounded-xl bg-slate-50/70 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-bold text-slate-900">Free Trial Controls &amp; Audit</h4>
+                      <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                        Trial Used: <strong>{shop.subscription?.isTrialUsed ? 'Yes' : 'No'}</strong> ·
+                        Active Trial: <strong>{trialStats.isTrial && !trialStats.isTrialExpired ? `Yes (${trialStats.daysRemaining}d left)` : 'No'}</strong> ·
+                        Converted: <strong>{shop.subscription?.convertedFromTrial ? 'Yes' : 'No'}</strong>
+                        {shop.subscription?.trialEndedReason ? ` · Outcome: ${shop.subscription.trialEndedReason}` : ''}
+                      </p>
+                    </div>
+                    {shop.subscription?.trialStartDate && (
+                      <span className="text-[11px] font-mono text-slate-500 tabular-nums">
+                        {new Date(shop.subscription.trialStartDate).toLocaleDateString('en-PK')} →{' '}
+                        {shop.subscription.trialEndDate ? new Date(shop.subscription.trialEndDate).toLocaleDateString('en-PK') : 'N/A'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={trialExtendDays}
+                      onChange={(e) => setTrialExtendDays(Math.max(1, Number(e.target.value) || 7))}
+                      className="w-24 px-3 py-2 border border-slate-200 rounded-lg bg-white tabular-nums"
+                      aria-label="Trial days"
+                    />
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={async () => {
+                        setActionBusy(true);
+                        setActionError(null);
+                        try {
+                          await manageShopTrial({ shopId: shop.id, action: 'extend', extraDays: trialExtendDays });
+                          showToast(`Extended Free Trial by ${trialExtendDays} days.`, 'success');
+                          await loadAll();
+                        } catch (err: any) {
+                          setActionError(err?.message || 'Could not extend Free Trial.');
+                        } finally {
+                          setActionBusy(false);
+                        }
+                      }}
+                      className="px-3.5 py-2 bg-[#065F46] text-white rounded-lg font-bold disabled:opacity-50 whitespace-nowrap"
+                    >
+                      Extend Trial (+{trialExtendDays}d)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={async () => {
+                        setActionBusy(true);
+                        setActionError(null);
+                        try {
+                          await manageShopTrial({
+                            shopId: shop.id,
+                            action: 'activate',
+                            extraDays: trialExtendDays,
+                            allowOverrideDuplicateCnic: trialOverrideCnic,
+                          });
+                          showToast(`Activated ${trialExtendDays}-day Free Trial.`, 'success');
+                          await loadAll();
+                        } catch (err: any) {
+                          setActionError(err?.message || 'Could not activate Free Trial.');
+                        } finally {
+                          setActionBusy(false);
+                        }
+                      }}
+                      className="px-3.5 py-2 border border-slate-300 bg-white hover:bg-slate-50 rounded-lg font-bold disabled:opacity-50 whitespace-nowrap"
+                    >
+                      Activate Free Trial
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={async () => {
+                        setActionBusy(true);
+                        setActionError(null);
+                        try {
+                          await manageShopTrial({ shopId: shop.id, action: 'terminate' });
+                          showToast('Free Trial terminated cleanly. Store data preserved.', 'success');
+                          await loadAll();
+                        } catch (err: any) {
+                          setActionError(err?.message || 'Could not terminate Free Trial.');
+                        } finally {
+                          setActionBusy(false);
+                        }
+                      }}
+                      className="px-3.5 py-2 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded-lg font-bold disabled:opacity-50 whitespace-nowrap"
+                    >
+                      Terminate Trial
+                    </button>
+                    <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={trialOverrideCnic}
+                        onChange={(e) => setTrialOverrideCnic(e.target.checked)}
+                      />
+                      Override 1-per-CNIC lock
+                    </label>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div>
               <h4 className="font-bold text-slate-900 mb-2">Subscription Payment History ({payments.length})</h4>
@@ -785,10 +902,16 @@ export const SuperAdminShopDetailPage: React.FC = () => {
                   setDeleting(true);
                   setActionError(null);
                   try {
-                    await deleteShopComplete(shop.id);
+                    const res = await deleteShopComplete(shop.id);
+                    const preserved = res?.preservedOrdersCount
+                      ? ` (${res.preservedOrdersCount} order ledger record(s) archived)`
+                      : '';
+                    showToast(`Deleted "${shop.name}" cleanly${preserved}.`, 'success');
                     navigate('/super-admin/shops');
                   } catch (err: any) {
-                    setActionError(err?.message || 'Failed to delete shop completely.');
+                    const errMsg = err?.message || 'Failed to delete shop completely.';
+                    setActionError(errMsg);
+                    showToast(errMsg, 'error');
                     setDeleteModalOpen(false);
                   } finally {
                     setDeleting(false);

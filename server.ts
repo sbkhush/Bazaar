@@ -2690,10 +2690,30 @@ Format cleanly in markdown with:
       const shopId = cleanSlug;
       const now = new Date();
       const nowIso = now.toISOString();
-      const freePlan = DEFAULT_SUBSCRIPTION_PLANS[0];
-      const expiryDate = new Date(
-        now.getTime() + (freePlan.durationDays || 36500) * 24 * 60 * 60 * 1000
+      const freeStarterPlan =
+        DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'free-starter') || DEFAULT_SUBSCRIPTION_PLANS[0];
+      const freeTrialPlan =
+        DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'free-trial') || freeStarterPlan;
+
+      const settingsDoc = await restGetDoc<Record<string, any>>(
+        ['platform_settings', 'general'],
+        verifiedUser.idToken
+      ).catch(() => null);
+      const trialCfg = settingsDoc?.freeTrialConfig || {};
+      const trialEnabled = trialCfg.enabled !== false && trialCfg.autoActivateOnSignup !== false;
+      const ownerUsedTrialBefore = existingOwnedShops.some((s) =>
+        Boolean(s.subscription?.isTrialUsed || s.subscription?.isTrial || s.subscription?.planId === 'free-trial')
+      );
+      const eligibleForFreeTrial = trialEnabled && !ownerUsedTrialBefore;
+      const trialDurationDays = Math.max(
+        1,
+        Math.min(90, Number(trialCfg.durationDays) || Number(freeTrialPlan.durationDays) || 14)
+      );
+      const freeExpiryDate = new Date(
+        now.getTime() + (freeStarterPlan.durationDays || 36500) * 24 * 60 * 60 * 1000
       ).toISOString();
+      const trialExpiryDate = new Date(now.getTime() + trialDurationDays * 24 * 60 * 60 * 1000).toISOString();
+
       const allowedServerBusinessTypes = new Set([
         'general_store',
         'clothing',
@@ -2704,12 +2724,14 @@ Format cleanly in markdown with:
         'clinic',
         'carwash',
         'car_dealer',
+        'barber_shop',
+        'milk_shop',
         'other_retail',
       ]);
       const businessType = allowedServerBusinessTypes.has(String(body.businessType || ''))
         ? body.businessType
         : 'general_store';
-      const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer'].includes(businessType);
+      const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop'].includes(businessType);
 
       const newShop = stripUndefined({
         id: shopId,
@@ -2730,16 +2752,36 @@ Format cleanly in markdown with:
         cnicUpdatedAt: nowIso,
         logoUrl: '',
         status: 'active',
-        subscription: {
-          planId: freePlan.id,
-          planName: freePlan.name,
-          status: 'active',
-          billingCycle: 'monthly',
-          pricePaid: 0,
-          startDate: nowIso,
-          expiryDate,
-          autoRenew: false,
-        },
+        subscription: eligibleForFreeTrial
+          ? {
+              planId: 'free-trial',
+              planName: freeTrialPlan.name || `${trialDurationDays}-Day Free Trial`,
+              status: 'trial',
+              billingCycle: 'monthly',
+              pricePaid: 0,
+              startDate: nowIso,
+              expiryDate: trialExpiryDate,
+              autoRenew: false,
+              isTrial: true,
+              trialStartDate: nowIso,
+              trialEndDate: trialExpiryDate,
+              trialDurationDays,
+              isTrialUsed: true,
+              convertedFromTrial: false,
+              trialRemindersSent: {},
+            }
+          : {
+              planId: freeStarterPlan.id,
+              planName: freeStarterPlan.name,
+              status: 'free',
+              billingCycle: 'monthly',
+              pricePaid: 0,
+              startDate: nowIso,
+              expiryDate: freeExpiryDate,
+              autoRenew: false,
+              isTrial: false,
+              isTrialUsed: ownerUsedTrialBefore,
+            },
         usage: {
           productsCount: 0,
           ordersCount: 0,
@@ -2753,7 +2795,9 @@ Format cleanly in markdown with:
           heroSubtitle:
             'Authentic curated essentials delivered across Pakistan with Cash on Delivery & Self-Pickup.',
           showTestimonials: true,
-          showBuyingGuide: freePlan.features.buyingGuide,
+          showBuyingGuide: eligibleForFreeTrial
+            ? Boolean(freeTrialPlan.features?.buyingGuide)
+            : Boolean(freeStarterPlan.features?.buyingGuide),
         },
         onboardingChecklist: {
           accountCreated: true,
@@ -2782,7 +2826,7 @@ Format cleanly in markdown with:
         updatedAt: nowIso,
       });
 
-      const cnicRegistryPayload = {
+      const cnicRegistryPayload = stripUndefined({
         hmacKey: cnicHash,
         cnicLast4,
         cnicMasked,
@@ -2791,9 +2835,12 @@ Format cleanly in markdown with:
         shopName,
         ownerId: verifiedUser.uid,
         status: 'active',
+        freeTrialUsed: eligibleForFreeTrial || ownerUsedTrialBefore,
+        freeTrialUsedAt: eligibleForFreeTrial ? nowIso : undefined,
+        freeTrialShopId: eligibleForFreeTrial ? shopId : undefined,
         createdAt: nowIso,
         updatedAt: nowIso,
-      };
+      });
 
       const ownerStaffPayload = {
         uid: verifiedUser.uid,
@@ -2834,6 +2881,13 @@ Format cleanly in markdown with:
           'dealer_private_pricing',
           'dealer_leads',
           'dealer_deals',
+          'barber_services',
+          'barber_staff',
+          'barber_appointments',
+          'barber_customers',
+          'dairy_subscriptions',
+          'dairy_deliveries',
+          'dairy_ledger',
         ],
         status: 'active',
         createdAt: nowIso,
@@ -2942,44 +2996,58 @@ Format cleanly in markdown with:
         );
 
         // Step 2: Provision public mirror, owner RBAC staff, memberships, settings & default categories
-        await restCommitWrites(
-          [
-            {
-              type: 'set',
-              pathSegments: ['shops_public', shopId],
-              data: newPublicShop,
+        const step2Ops: Parameters<typeof restCommitWrites>[0] = [
+          {
+            type: 'set',
+            pathSegments: ['shops_public', shopId],
+            data: newPublicShop,
+          },
+          {
+            type: 'set',
+            pathSegments: ['shops', shopId, 'staff', verifiedUser.uid],
+            data: ownerStaffPayload,
+          },
+          {
+            type: 'set',
+            pathSegments: ['users', verifiedUser.uid, 'shopMemberships', shopId],
+            data: membershipPayload,
+          },
+          {
+            type: 'set',
+            pathSegments: ['shops', shopId, 'settings', 'public'],
+            data: publicSettingsPayload,
+          },
+          {
+            type: 'set',
+            pathSegments: ['shops', shopId, 'settings', 'private'],
+            data: privateSettingsPayload,
+          },
+          ...defaultCats.map((cat) => {
+            const catId = `cat_${cat.slug}`;
+            return {
+              type: 'set' as const,
+              pathSegments: ['shops', shopId, 'categories', catId],
+              data: stripUndefined({ ...cat, id: catId, shopId }),
+            };
+          }),
+        ];
+        if (eligibleForFreeTrial) {
+          const trialNotifId = `trial_welcome_${shopId}`;
+          step2Ops.push({
+            type: 'set',
+            pathSegments: ['shops', shopId, 'notifications', trialNotifId],
+            data: {
+              id: trialNotifId,
+              title: `${trialDurationDays}-Day Free Trial Activated`,
+              message: `Welcome to SB Khush! Your ${trialDurationDays}-day Free Trial (PKR 0) is active until ${trialExpiryDate.slice(0, 10)}.`,
+              type: 'system',
+              isRead: false,
+              link: '/dashboard/subscription',
+              createdAt: nowIso,
             },
-            {
-              type: 'set',
-              pathSegments: ['shops', shopId, 'staff', verifiedUser.uid],
-              data: ownerStaffPayload,
-            },
-            {
-              type: 'set',
-              pathSegments: ['users', verifiedUser.uid, 'shopMemberships', shopId],
-              data: membershipPayload,
-            },
-            {
-              type: 'set',
-              pathSegments: ['shops', shopId, 'settings', 'public'],
-              data: publicSettingsPayload,
-            },
-            {
-              type: 'set',
-              pathSegments: ['shops', shopId, 'settings', 'private'],
-              data: privateSettingsPayload,
-            },
-            ...defaultCats.map((cat) => {
-              const catId = `cat_${cat.slug}`;
-              return {
-                type: 'set' as const,
-                pathSegments: ['shops', shopId, 'categories', catId],
-                data: stripUndefined({ ...cat, id: catId, shopId }),
-              };
-            }),
-          ],
-          verifiedUser.idToken
-        );
+          });
+        }
+        await restCommitWrites(step2Ops, verifiedUser.idToken);
       } catch (commitErr: any) {
         const msg = String(commitErr?.message || '');
         if (commitErr?.status === 409 || /already exists|ALREADY_EXISTS|FAILED_PRECONDITION/i.test(msg)) {
@@ -3148,6 +3216,379 @@ Format cleanly in markdown with:
     }
   });
 
+  // Super Admin Free Trial Management (Activate / Extend / Terminate)
+  app.post('/api/super-admin/shops/:shopId/trial', async (req, res) => {
+    const verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+    if (!verifiedUser || !(await isAuthorizedSuperAdmin(verifiedUser))) {
+      return res.status(403).json({ error: 'Forbidden: Super Admin authentication required.' });
+    }
+    const shopId = sanitizeShopId(req.params.shopId);
+    const action = String(req.body?.action || '').trim();
+    const days = Math.max(1, Math.min(90, Number(req.body?.days || 14)));
+    const allowOverrideDuplicateCnic = Boolean(req.body?.allowOverrideDuplicateCnic);
+
+    if (!shopId || !['activate', 'extend', 'terminate'].includes(action)) {
+      return res.status(400).json({ error: 'Valid shopId and action (activate | extend | terminate) are required.' });
+    }
+
+    try {
+      const [shopDoc, settingsDoc] = await Promise.all([
+        restGetDoc<Record<string, any>>(['shops', shopId], verifiedUser.idToken),
+        restGetDoc<Record<string, any>>(['platform_settings', 'general'], verifiedUser.idToken).catch(() => null),
+      ]);
+      if (!shopDoc) {
+        return res.status(404).json({ error: `Shop "${shopId}" not found.` });
+      }
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const currentSub = shopDoc.subscription || {};
+      const cnicHash = typeof shopDoc.cnicHash === 'string' ? shopDoc.cnicHash : '';
+      const cnicDoc = cnicHash
+        ? await restGetDoc<Record<string, any>>(['cnic_registry', cnicHash], verifiedUser.idToken).catch(() => null)
+        : null;
+
+      let nextSubscription: Record<string, any> = { ...currentSub };
+      let logAction = '';
+      let logDetails = '';
+
+      if (action === 'activate') {
+        if (cnicDoc?.freeTrialUsed === true && !allowOverrideDuplicateCnic) {
+          return res.status(409).json({
+            error: 'This CNIC has already claimed its one-time Free Trial. Enable admin override to grant another trial.',
+          });
+        }
+        const trialDays = Math.max(
+          1,
+          Math.min(90, Number(req.body?.days || settingsDoc?.freeTrialConfig?.durationDays || 14))
+        );
+        const endIso = new Date(now.getTime() + trialDays * 86400000).toISOString();
+        nextSubscription = stripUndefined({
+          planId: 'free-trial',
+          planName: `${trialDays}-Day Free Trial`,
+          status: 'trial',
+          billingCycle: 'monthly',
+          pricePaid: 0,
+          startDate: nowIso,
+          expiryDate: endIso,
+          autoRenew: false,
+          isTrial: true,
+          trialStartDate: nowIso,
+          trialEndDate: endIso,
+          trialDurationDays: trialDays,
+          isTrialUsed: true,
+          convertedFromTrial: false,
+          trialRemindersSent: {},
+        });
+        logAction = 'Activated Shop Free Trial';
+        logDetails = `Activated ${trialDays}-day Free Trial for ${shopDoc.name || shopId} until ${endIso}`;
+      } else if (action === 'extend') {
+        const curMs = Date.parse(String(currentSub.trialEndDate || currentSub.expiryDate || ''));
+        const baseMs = Number.isFinite(curMs) && curMs > now.getTime() ? curMs : now.getTime();
+        const endIso = new Date(baseMs + days * 86400000).toISOString();
+        const startMs = Date.parse(String(currentSub.trialStartDate || currentSub.startDate || nowIso)) || now.getTime();
+        nextSubscription = stripUndefined({
+          ...currentSub,
+          planId: 'free-trial',
+          planName: currentSub.planName || 'Free Trial',
+          status: 'trial',
+          isTrial: true,
+          isTrialUsed: true,
+          trialStartDate: currentSub.trialStartDate || currentSub.startDate || nowIso,
+          trialEndDate: endIso,
+          expiryDate: endIso,
+          trialDurationDays: Math.max(days, Math.ceil((new Date(endIso).getTime() - startMs) / 86400000)),
+        });
+        logAction = 'Extended Shop Free Trial';
+        logDetails = `Extended Free Trial for ${shopDoc.name || shopId} by +${days} day(s) until ${endIso}`;
+      } else {
+        nextSubscription = stripUndefined({
+          ...currentSub,
+          status: 'expired',
+          expiryDate: nowIso,
+          trialEndDate: nowIso,
+          trialEndedReason: 'admin_terminated',
+          isTrial: Boolean(currentSub.isTrial || currentSub.planId === 'free-trial'),
+          isTrialUsed: true,
+        });
+        logAction = 'Terminated Shop Free Trial';
+        logDetails = `Terminated Free Trial early for ${shopDoc.name || shopId}`;
+      }
+
+      const logId = `plog_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+      const ops: Parameters<typeof restCommitWrites>[0] = [
+        {
+          type: 'update',
+          pathSegments: ['shops', shopId],
+          data: { status: 'active', subscription: nextSubscription, updatedAt: nowIso },
+        },
+        {
+          type: 'set',
+          pathSegments: ['platform_activity_logs', logId],
+          data: {
+            id: logId,
+            actorId: verifiedUser.uid,
+            actorEmail: verifiedUser.email,
+            action: logAction,
+            targetType: 'shop',
+            targetId: shopId,
+            details: logDetails,
+            createdAt: nowIso,
+          },
+        },
+      ];
+      if (action === 'activate' && cnicHash && cnicDoc) {
+        ops.push({
+          type: 'set',
+          pathSegments: ['cnic_registry', cnicHash],
+          merge: true,
+          data: {
+            freeTrialUsed: true,
+            freeTrialUsedAt: cnicDoc.freeTrialUsedAt || nowIso,
+            freeTrialShopId: cnicDoc.freeTrialShopId || shopId,
+            updatedAt: nowIso,
+          },
+        });
+      }
+      await restCommitWrites(ops, verifiedUser.idToken);
+      return res.json({ ok: true, subscription: nextSubscription });
+    } catch (err: any) {
+      return res.status(err?.status || 500).json({ error: err?.message || 'Trial update failed.' });
+    }
+  });
+
+  // ====================================================
+  // SUPER ADMIN SAFE COMPLETE SHOP DELETION
+  // ====================================================
+
+  const ALL_TENANT_SUBCOLLECTIONS = [
+    'products',
+    'categories',
+    'banners',
+    'settings',
+    'pages',
+    'coupons',
+    'carts',
+    'wishlists',
+    'pickup_slots',
+    'newsletter_subscribers',
+    'payment_receipts',
+    'suppliers',
+    'purchases',
+    'pos_sales',
+    'stock_movements',
+    'khata_ledger',
+    'expenses',
+    'orders',
+    'order_tracking',
+    'reviews',
+    'inventory_logs',
+    'contact_messages',
+    'customers',
+    'staff',
+    'notifications',
+    'activity_logs',
+    'audit_logs',
+    'public_offerings',
+    'payments',
+    'gym_plans',
+    'gym_members',
+    'gym_attendance',
+    'gym_trainers',
+    'gym_workouts',
+    'clinic_doctors',
+    'clinic_patients',
+    'clinic_appointments',
+    'clinic_notes',
+    'carwash_packages',
+    'carwash_customers',
+    'carwash_vehicles',
+    'carwash_jobs',
+    'dealer_vehicles',
+    'publicVehicles',
+    'dealer_inquiries',
+    'dealer_leads',
+    'dealer_deals',
+    'barber_services',
+    'barber_staff',
+    'barber_appointments',
+    'milk_subscription_plans',
+    'milk_subscriptions',
+    'milk_deliveries',
+    'dairy_payments',
+  ];
+
+  app.delete('/api/super-admin/shops/:shopId', async (req, res) => {
+    const verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+    if (!verifiedUser || !(await isAuthorizedSuperAdmin(verifiedUser))) {
+      return res.status(403).json({
+        error: 'Forbidden: Only authorized Super Admins can delete shops.',
+      });
+    }
+
+    const shopId = sanitizeShopId(req.params.shopId);
+    if (!shopId) {
+      return res.status(400).json({ error: 'Valid shopId is required.' });
+    }
+
+    try {
+      const shopDoc = await restGetDoc<Record<string, any>>(['shops', shopId], verifiedUser.idToken);
+      if (!shopDoc) {
+        return res.status(404).json({ error: `Shop "${shopId}" not found.` });
+      }
+
+      const nowIso = new Date().toISOString();
+      const [staffDocs, orderDocs, inviteDocs, leadDocs, attrDoc] = await Promise.all([
+        restListCollection<Record<string, any>>(['shops', shopId, 'staff'], verifiedUser.idToken).catch(() => []),
+        restListCollection<Record<string, any>>(['shops', shopId, 'orders'], verifiedUser.idToken).catch(() => []),
+        restQueryWhereEqual<Record<string, any>>('shop_invites', 'shopId', shopId, verifiedUser.idToken).catch(() => []),
+        restQueryWhereEqual<Record<string, any>>('salesLeads', 'convertedShopId', shopId, verifiedUser.idToken).catch(() => []),
+        restGetDoc<Record<string, any>>(['referralAttributions', shopId], verifiedUser.idToken).catch(() => null),
+      ]);
+
+      const affectedUids = new Set<string>();
+      if (shopDoc.ownerId) affectedUids.add(String(shopDoc.ownerId));
+      staffDocs.forEach((s) => {
+        if (s.id) affectedUids.add(String(s.id));
+        if (s.uid) affectedUids.add(String(s.uid));
+      });
+
+      const preservableOrders = orderDocs.filter((o) => String(o.orderStatus || '') !== 'Cancelled');
+      const writeOps: Parameters<typeof restCommitWrites>[0] = [
+        {
+          type: 'set',
+          pathSegments: ['archived_shops', shopId],
+          data: stripUndefined({
+            shopId,
+            slug: shopDoc.slug || shopId,
+            name: shopDoc.name || shopId,
+            businessType: shopDoc.businessType || 'general_store',
+            city: shopDoc.city || '',
+            cnicHash: shopDoc.cnicHash || null,
+            cnicMasked: shopDoc.cnicMasked || null,
+            preservedOrdersCount: preservableOrders.length,
+            deletedBy: verifiedUser.email || 'Super Admin',
+            deletedAt: nowIso,
+          }),
+        },
+      ];
+
+      preservableOrders.forEach((o) => {
+        writeOps.push({
+          type: 'set',
+          pathSegments: ['archived_shops', shopId, 'orders', o.id],
+          data: stripUndefined({
+            id: o.id,
+            shopId,
+            orderNumber: o.orderNumber || o.id,
+            orderStatus: o.orderStatus || 'Completed',
+            paymentMethod: o.paymentMethod || 'cod',
+            paymentStatus: o.paymentStatus || 'pending',
+            fulfillmentMethod: o.fulfillmentMethod || 'delivery',
+            subtotal: Number(o.subtotal || 0),
+            shippingFee: Number(o.shippingFee || 0),
+            discount: Number(o.discount || 0),
+            total: Number(o.total || 0),
+            customerName: o.customer?.name || '',
+            customerCity: o.customer?.city || '',
+            createdAt: o.createdAt || nowIso,
+            archivedAt: nowIso,
+          }),
+        });
+      });
+
+      if (shopDoc.cnicHash) {
+        writeOps.push({
+          type: 'set',
+          pathSegments: ['cnic_registry', String(shopDoc.cnicHash)],
+          merge: true,
+          data: {
+            status: 'retained_after_shop_delete',
+            shopDeletedAt: nowIso,
+            updatedAt: nowIso,
+          },
+        });
+      }
+
+      for (const sub of ALL_TENANT_SUBCOLLECTIONS) {
+        const subDocs = await restListCollection<Record<string, any>>(
+          ['shops', shopId, sub],
+          verifiedUser.idToken
+        ).catch(() => []);
+        subDocs.forEach((sd) =>
+          writeOps.push({ type: 'delete', pathSegments: ['shops', shopId, sub, sd.id] })
+        );
+      }
+
+      writeOps.push(
+        { type: 'delete', pathSegments: ['shops', shopId] },
+        { type: 'delete', pathSegments: ['shops_public', shopId] }
+      );
+      if (shopDoc.slug) {
+        writeOps.push({ type: 'delete', pathSegments: ['shop_slugs', String(shopDoc.slug)] });
+      }
+      inviteDocs.forEach((inv) => {
+        writeOps.push({ type: 'delete', pathSegments: ['shop_invites', inv.id] });
+      });
+      leadDocs.forEach((lead) => {
+        writeOps.push({
+          type: 'update',
+          pathSegments: ['salesLeads', lead.id],
+          data: {
+            convertedShopId: null,
+            convertedShopName: '',
+            leadStatus: 'shop_deleted',
+            updatedAt: nowIso,
+          },
+        });
+      });
+      if (attrDoc) {
+        writeOps.push({
+          type: 'set',
+          pathSegments: ['referralAttributions', shopId],
+          merge: true,
+          data: {
+            attributionStatus: 'shop_deleted',
+            shopDeletedAt: nowIso,
+            updatedAt: nowIso,
+          },
+        });
+      }
+      affectedUids.forEach((uid) => {
+        writeOps.push({ type: 'delete', pathSegments: ['users', uid, 'shopMemberships', shopId] });
+      });
+
+      const logId = `plog_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+      writeOps.push({
+        type: 'set',
+        pathSegments: ['platform_activity_logs', logId],
+        data: {
+          id: logId,
+          actorId: verifiedUser.uid,
+          actorEmail: verifiedUser.email || 'Super Admin',
+          action: 'Deleted Shop Permanently',
+          targetType: 'shop',
+          targetId: shopId,
+          details: `Deleted shop "${shopDoc.name || shopId}", preserved ${preservableOrders.length} order ledger record(s), cleared ${affectedUids.size} staff membership(s), cleaned invites & sales associations`,
+          createdAt: nowIso,
+        },
+      });
+
+      for (let i = 0; i < writeOps.length; i += 200) {
+        await restCommitWrites(writeOps.slice(i, i + 200), verifiedUser.idToken);
+      }
+
+      return res.json({
+        ok: true,
+        clearedStaffCount: affectedUids.size,
+        preservedOrdersCount: preservableOrders.length,
+      });
+    } catch (err: any) {
+      return res.status(err?.status || 500).json({
+        error: err?.message || 'Failed to delete shop completely.',
+      });
+    }
+  });
+
   // ====================================================
   // SUPER ADMIN FULL PLATFORM DATA PURGE
   // ====================================================
@@ -3168,34 +3609,7 @@ Format cleanly in markdown with:
     try {
       const deletedCounts: Record<string, number> = {};
       const deleteOps: Parameters<typeof restCommitWrites>[0] = [];
-      const shopSubcollections = [
-        'products',
-        'categories',
-        'banners',
-        'settings',
-        'pages',
-        'coupons',
-        'carts',
-        'wishlists',
-        'pickup_slots',
-        'newsletter_subscribers',
-        'payment_receipts',
-        'suppliers',
-        'purchases',
-        'pos_sales',
-        'stock_movements',
-        'khata_ledger',
-        'expenses',
-        'orders',
-        'order_tracking',
-        'reviews',
-        'inventory_logs',
-        'contact_messages',
-        'customers',
-        'staff',
-        'notifications',
-        'activity_logs',
-      ];
+      const shopSubcollections = ALL_TENANT_SUBCOLLECTIONS;
 
       // 1. Delete any legacy demo_env/default documents and demo_admins
       const demoShops = await restListCollection<Record<string, any>>(
@@ -3235,13 +3649,31 @@ Format cleanly in markdown with:
       }
       deletedCounts.shops = existingShops.length;
 
-      // 3. Delete all operational, sales, referral, payment, support, log, and legacy collections
+      // 3. Delete archived_shops and their preserved orders subcollections
+      const archivedShops = await restListCollection<Record<string, any>>(
+        ['archived_shops'],
+        verifiedUser.idToken
+      ).catch(() => []);
+      for (const archDoc of archivedShops) {
+        const archOrders = await restListCollection<Record<string, any>>(
+          ['archived_shops', archDoc.id, 'orders'],
+          verifiedUser.idToken
+        ).catch(() => []);
+        archOrders.forEach((ao) =>
+          deleteOps.push({ type: 'delete', pathSegments: ['archived_shops', archDoc.id, 'orders', ao.id] })
+        );
+        deleteOps.push({ type: 'delete', pathSegments: ['archived_shops', archDoc.id] });
+      }
+      if (archivedShops.length > 0) {
+        deletedCounts.archived_shops = archivedShops.length;
+      }
+
+      // 4. Delete all operational, sales, referral, payment, support, log, and legacy collections
       const flatCollections = [
         'shops_public',
         'shop_slugs',
         'shop_invites',
         'cnic_registry',
-        'archived_shops',
         'platform_payments',
         'platform_payment_receipts',
         'platform_activity_logs',

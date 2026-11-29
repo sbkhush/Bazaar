@@ -33,6 +33,7 @@ import { BrandLogo } from '../../components/common/BrandLogo';
 import { SafeImage } from '../../components/common/SafeImage';
 import { Tilt3DCard } from './Tilt3DCard';
 import { getConfiguredSocialLinks, SocialPlatformKey } from '../../utils/socialLinks';
+import { buildIndustryPublicPath, getIndustryMeta } from '../../config/industryConfig';
 
 function renderPlatformSocialIcon(platform: SocialPlatformKey) {
   switch (platform) {
@@ -217,13 +218,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
       {/* Section 7: How It Works */}
       <section id="how-it-works" className="bg-slate-50 text-slate-900 py-20 sm:py-24 border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.45 }}
-            className="text-center max-w-2xl mx-auto mb-14 space-y-3"
-          >
+          <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">
               Simple Launch Workflow
             </p>
@@ -233,7 +228,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
             <p className="text-sm sm:text-base text-slate-600">
               Go from zero setup to managing products, counter sales, and online orders cleanly.
             </p>
-          </motion.div>
+          </div>
 
           <div className="relative">
             {/* Connecting Line (Desktop horizontal) */}
@@ -244,12 +239,8 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 relative">
               {STEPS.map((step, idx) => (
-                <motion.div
+                <div
                   key={step.num}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.4, delay: idx * 0.06 }}
                   className="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col gap-4 shadow-sm hover:border-indigo-300 transition"
                 >
                   <div className="flex items-center justify-between">
@@ -264,7 +255,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                     {step.title}
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{step.desc}</p>
-                </motion.div>
+                </div>
               ))}
             </div>
           </div>
@@ -282,13 +273,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
         />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.45 }}
-            className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10"
-          >
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
             <div className="max-w-2xl space-y-3">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-300">
                 Shop Control Center
@@ -319,7 +304,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                 </button>
               ))}
             </div>
-          </motion.div>
+          </div>
 
           {/* Elevated SaaS Dashboard Frame */}
           <Tilt3DCard maxTiltDeg={3} glowColor="rgba(56, 189, 248, 0.14)">
@@ -455,13 +440,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.45 }}
-              className="lg:col-span-5 space-y-5"
-            >
+            <div className="lg:col-span-5 space-y-5">
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">
                 Branded Customer Storefront
               </p>
@@ -504,16 +483,10 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                   Browse Live Stores
                 </a>
               </div>
-            </motion.div>
+            </div>
 
             {/* Interactive Desktop + Mobile Storefront Architecture Preview */}
-            <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ duration: 0.5 }}
-              className="lg:col-span-7"
-            >
+            <div className="lg:col-span-7">
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-5 shadow-[0_24px_60px_rgba(15,23,42,0.08)]">
                 {/* Browser Frame Header */}
                 <div className="rounded-xl bg-white border border-slate-200 overflow-hidden">
@@ -586,7 +559,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                   </div>
                 </div>
               </div>
-            </motion.div>
+            </div>
           </div>
 
           {/* Live Public Directory of Real Storefronts */}
@@ -627,34 +600,38 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                 </Link>
               )}
 
-              {shops.slice(0, 6).map((s) => (
-                <Link
-                  key={s.id}
-                  to={`/s/${s.slug}`}
-                  className="p-4 rounded-xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-white transition flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {s.logoUrl ? (
-                      <SafeImage
-                        src={s.logoUrl}
-                        alt={s.name}
-                        className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
-                        {s.name.charAt(0).toUpperCase()}
+              {shops.slice(0, 9).map((s) => {
+                const publicPath = buildIndustryPublicPath(s.slug, s.businessType);
+                const meta = getIndustryMeta(s.businessType);
+                return (
+                  <Link
+                    key={s.id}
+                    to={publicPath}
+                    className="p-4 rounded-xl border border-slate-200 hover:border-indigo-400 bg-slate-50 hover:bg-white transition flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {s.logoUrl ? (
+                        <SafeImage
+                          src={s.logoUrl}
+                          alt={s.name}
+                          className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
+                          {s.name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">{s.name}</p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {meta.shortLabel} · {s.city || 'Pakistan'}
+                        </p>
                       </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">{s.name}</p>
-                      <p className="text-xs text-slate-500 truncate">
-                        /s/{s.slug} · {s.city || 'Pakistan'}
-                      </p>
                     </div>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
-                </Link>
-              ))}
+                    <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </Link>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -762,7 +739,9 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                         }`}
                       >
                         {price === 0
-                          ? '/ forever'
+                          ? plan.id === 'free-trial' || plan.slug === 'free-trial'
+                            ? `/ ${plan.durationDays || 14}-day free trial`
+                            : '/ forever'
                           : `/${billingCycle === 'yearly' ? 'year' : 'month'}`}
                       </span>
                     </div>
@@ -870,7 +849,11 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                         : 'bg-slate-950 hover:bg-indigo-600 text-white'
                     }`}
                   >
-                    {price === 0 ? 'Start Free Forever' : `Get ${plan.name}`}
+                    {price === 0
+                      ? plan.id === 'free-trial' || plan.slug === 'free-trial'
+                        ? 'Start Free Trial'
+                        : 'Start Free Forever'
+                      : `Get ${plan.name}`}
                   </Link>
                 </div>
               );

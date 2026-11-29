@@ -34,6 +34,8 @@ import { GymOverviewPage } from './industries/GymOverviewPage';
 import { ClinicOverviewPage } from './industries/ClinicOverviewPage';
 import { CarWashOverviewPage } from './industries/CarWashOverviewPage';
 import { DealerOverviewPage } from './industries/DealerOverviewPage';
+import { BarberOverviewPage } from './industries/BarberOverviewPage';
+import { MilkOverviewPage } from './industries/MilkOverviewPage';
 
 export const ShopOverviewPage: React.FC = () => {
   const { industryGroup } = useDashboard();
@@ -41,11 +43,13 @@ export const ShopOverviewPage: React.FC = () => {
   if (industryGroup === 'clinic') return <ClinicOverviewPage />;
   if (industryGroup === 'carwash') return <CarWashOverviewPage />;
   if (industryGroup === 'car_dealer') return <DealerOverviewPage />;
+  if (industryGroup === 'barber') return <BarberOverviewPage />;
+  if (industryGroup === 'milk_shop') return <MilkOverviewPage />;
   return <RetailOverviewContent />;
 };
 
 const RetailOverviewContent: React.FC = () => {
-  const { shopId, shop, settings, plan, isReadOnly, canUseFeature } = useDashboard();
+  const { shopId, shop, settings, plan, trialInfo, isReadOnly, canUseFeature, publicStorePath } = useDashboard();
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [posSales, setPosSales] = useState<PosSale[]>([]);
@@ -54,7 +58,10 @@ const RetailOverviewContent: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!shopId) return;
+    if (!shopId || shop?.id !== shopId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     Promise.all([
       getAllShopOrdersAdmin(shopId).catch(() => []),
@@ -71,7 +78,7 @@ const RetailOverviewContent: React.FC = () => {
         setPurchases(purch);
       })
       .finally(() => setLoading(false));
-  }, [shopId]);
+  }, [shopId, shop?.id]);
 
   if (loading) {
     return (
@@ -235,6 +242,28 @@ const RetailOverviewContent: React.FC = () => {
         )}
       </div>
 
+      {trialInfo.isTrial && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div>
+            <p className="font-extrabold text-slate-900 tabular-nums">
+              {trialInfo.isTrialExpired
+                ? 'Free Trial Expired — Upgrade to Resume Editing'
+                : `Free Trial Active — ${trialInfo.daysRemaining} ${trialInfo.daysRemaining === 1 ? 'day' : 'days'} remaining`}
+            </p>
+            <p className="text-slate-500 mt-0.5 tabular-nums">
+              Started {trialInfo.trialStartDate ? new Date(trialInfo.trialStartDate).toLocaleDateString('en-PK') : 'N/A'} · Ends{' '}
+              {trialInfo.trialEndDate ? new Date(trialInfo.trialEndDate).toLocaleDateString('en-PK') : 'N/A'} · All store data stays preserved after trial.
+            </p>
+          </div>
+          <Link
+            to="/dashboard/subscription"
+            className="px-3.5 py-2 bg-[#065F46] hover:bg-emerald-900 text-white rounded-lg font-bold whitespace-nowrap"
+          >
+            Upgrade Plan
+          </Link>
+        </div>
+      )}
+
       {/* Interactive Onboarding Checklist */}
       {completedSteps < checklistSteps.length && (
         <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-5 space-y-3">
@@ -249,7 +278,7 @@ const RetailOverviewContent: React.FC = () => {
             </div>
             {shop && (
               <Link
-                to={`/s/${shop.slug}`}
+                to={publicStorePath}
                 target="_blank"
                 className="px-3.5 py-2 bg-white border border-emerald-300 text-emerald-900 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100/50"
               >

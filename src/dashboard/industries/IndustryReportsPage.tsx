@@ -24,6 +24,16 @@ import {
   getDealerVehicles,
 } from '../../services/carDealerService';
 import {
+  computeBarberDashboardMetrics,
+  getBarberAppointments,
+} from '../../services/barberService';
+import {
+  computeDairyDashboardMetrics,
+  getDairyPayments,
+  getMilkDeliveries,
+  getMilkSubscriptions,
+} from '../../services/milkShopService';
+import {
   calculatePaymentTotals,
   getIndustryPayments,
   getPaymentMethodDisplay,
@@ -31,13 +41,17 @@ import {
 import { getIndustryMeta } from '../../config/industryConfig';
 import { formatPKR } from '../../data/seedData';
 import {
+  BarberAppointment,
   CarWashJobCard,
   ClinicAppointment,
+  DairyPaymentEntry,
   DealerDeal,
   DealerVehicle,
   GymAttendanceRecord,
   GymMember,
   IndustryPaymentRecord,
+  MilkCustomerSubscription,
+  MilkDeliveryLog,
 } from '../../types';
 
 export const IndustryReportsPage: React.FC = () => {
@@ -52,6 +66,10 @@ export const IndustryReportsPage: React.FC = () => {
   const [dealerVehicles, setDealerVehicles] = useState<DealerVehicle[]>([]);
   const [dealerDeals, setDealerDeals] = useState<DealerDeal[]>([]);
   const [dealerSummary, setDealerSummary] = useState<ReturnType<typeof computeDealerMetrics> | null>(null);
+  const [barberAppointments, setBarberAppointments] = useState<BarberAppointment[]>([]);
+  const [dairySubs, setDairySubs] = useState<MilkCustomerSubscription[]>([]);
+  const [dairyDeliveries, setDairyDeliveries] = useState<MilkDeliveryLog[]>([]);
+  const [dairyPayments, setDairyPayments] = useState<DairyPaymentEntry[]>([]);
 
   const canViewDealerProfit = hasPermission('dealer_private_pricing');
   const meta = getIndustryMeta(businessType);
@@ -92,6 +110,18 @@ export const IndustryReportsPage: React.FC = () => {
           setDealerVehicles(v);
           setDealerDeals(dl);
           setDealerSummary(computeDealerMetrics(v, i, l, dl));
+        } else if (industryGroup === 'barber') {
+          const appts = await getBarberAppointments(shopId).catch(() => []);
+          setBarberAppointments(appts);
+        } else if (industryGroup === 'milk_shop') {
+          const [subs, dels, dpays] = await Promise.all([
+            getMilkSubscriptions(shopId).catch(() => []),
+            getMilkDeliveries(shopId).catch(() => []),
+            getDairyPayments(shopId).catch(() => []),
+          ]);
+          setDairySubs(subs);
+          setDairyDeliveries(dels);
+          setDairyPayments(dpays);
         }
       } finally {
         setLoading(false);
@@ -136,6 +166,34 @@ export const IndustryReportsPage: React.FC = () => {
     industryGroup === 'gym' ? computeGymDashboardMetrics(gymMembers, gymAttendance, payments) : null;
   const cwStats =
     industryGroup === 'carwash' ? computeCarWashMetrics(carwashJobs, payments) : null;
+  const barberStats =
+    industryGroup === 'barber' ? computeBarberDashboardMetrics(barberAppointments, payments) : null;
+  const dairyStats =
+    industryGroup === 'milk_shop'
+      ? computeDairyDashboardMetrics(dairySubs, dairyDeliveries, dairyPayments)
+      : null;
+
+  const barberStaffBreakdown = barberAppointments
+    .filter((a) => a.status !== 'Cancelled' && a.status !== 'No Show')
+    .reduce((acc, a) => {
+      const key = a.barberName || 'Unassigned';
+      const cur = acc.get(key) || { count: 0, collected: 0 };
+      cur.count += 1;
+      cur.collected += Number(a.paidAmount || 0);
+      acc.set(key, cur);
+      return acc;
+    }, new Map<string, { count: number; collected: number }>());
+
+  const barberServiceBreakdown = barberAppointments
+    .filter((a) => a.status !== 'Cancelled' && a.status !== 'No Show')
+    .reduce((acc, a) => {
+      const key = a.serviceName || 'Salon Service';
+      const cur = acc.get(key) || { count: 0, revenue: 0 };
+      cur.count += 1;
+      cur.revenue += Number(a.paidAmount || a.serviceFee || 0);
+      acc.set(key, cur);
+      return acc;
+    }, new Map<string, { count: number; revenue: number }>());
 
   // Package / doctor breakdown helpers
   const doctorBreakdown = clinicAppointments.reduce((acc, a) => {
@@ -264,6 +322,57 @@ export const IndustryReportsPage: React.FC = () => {
                 {canViewDealerProfit ? formatPKR(dealerSummary.realizedProfit) : 'Restricted'}
               </strong>
             </div>
+          </div>
+        </div>
+      )}
+
+      {barberStats && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+            <h3 className="text-sm font-extrabold text-slate-900">Barber-Wise Chair Performance</h3>
+            {barberStaffBreakdown.size === 0 ? (
+              <p className="text-slate-400 py-4">No salon appointments recorded yet.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {Array.from(barberStaffBreakdown.entries()).map(([barberName, stat]) => (
+                  <div key={barberName} className="py-2.5 flex items-center justify-between">
+                    <span className="font-bold text-slate-900">{barberName}</span>
+                    <span className="text-slate-700 tabular-nums font-semibold">
+                      {stat.count} clients · {formatPKR(stat.collected)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+            <h3 className="text-sm font-extrabold text-slate-900">Popular Salon Services</h3>
+            {barberServiceBreakdown.size === 0 ? (
+              <p className="text-slate-400 py-4">No completed or active services yet.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {Array.from(barberServiceBreakdown.entries()).map(([svcName, stat]) => (
+                  <div key={svcName} className="py-2.5 flex items-center justify-between">
+                    <span className="font-bold text-slate-900">{svcName}</span>
+                    <span className="text-slate-700 tabular-nums font-semibold">
+                      {stat.count} bookings · {formatPKR(stat.revenue)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {dairyStats && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+          <h3 className="text-sm font-extrabold text-slate-900">Dairy Subscriptions &amp; Route Summary</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+            <div><span className="text-slate-500 block">Active Subscribers</span><strong className="text-base text-[#065F46]">{dairyStats.activeSubscribers}</strong></div>
+            <div><span className="text-slate-500 block">Litres Delivered Today</span><strong className="text-base">{dairyStats.litresDeliveredToday} L</strong></div>
+            <div><span className="text-slate-500 block">Monthly Dairy Collected</span><strong className="text-base">{formatPKR(dairyStats.monthlyPaymentsCollected)}</strong></div>
+            <div><span className="text-slate-500 block">Outstanding Receivable</span><strong className="text-base text-red-700">{formatPKR(dairyStats.totalOutstandingReceivable)}</strong></div>
           </div>
         </div>
       )}

@@ -26,12 +26,14 @@ import {
   FALLBACK_PRODUCT_IMAGE,
 } from '../../data/seedData';
 import { SafeImage } from './SafeImage';
+import { getStorefrontTheme, resolveThemeColors } from '../../config/storefrontThemes';
+import { getAccessibleContrastText } from '../../utils/storefrontHero';
 
 export const Header: React.FC = () => {
   const { currentUser, logout } = useAuth();
   const { itemCount, setCartDrawerOpen } = useCart();
   const { wishlistIds } = useWishlist();
-  const { shopId, settings, storeBasePath } = useTenant();
+  const { shopId, shop, settings, storeBasePath } = useTenant();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -48,7 +50,9 @@ export const Header: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const brandColor = settings.primaryColor || '#065f46';
+  const theme = getStorefrontTheme(shop?.businessType);
+  const { primaryColor: brandColor } = resolveThemeColors(theme, settings);
+  const brandContrastText = getAccessibleContrastText(brandColor);
 
   useEffect(() => {
     let active = true;
@@ -118,18 +122,17 @@ export const Header: React.FC = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
+      <header className={`sticky top-0 z-40 ${theme.surfaceClass} border-b ${theme.borderClass} shadow-2xs`}>
         {/* 1. Announcement Bar */}
         <div
-          className="text-white/95 text-[11px] sm:text-xs py-2 px-3 sm:px-4"
-          style={{ backgroundColor: brandColor }}
+          className="text-[11px] sm:text-xs py-2 px-3 sm:px-4"
+          style={{ backgroundColor: brandColor, color: brandContrastText }}
         >
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-1 text-center sm:text-left">
             <div className="flex items-center justify-center gap-1.5 font-medium truncate max-w-full">
-              <span className="inline-block shrink-0">🇵🇰</span>
               <span className="truncate">{settings.announcement}</span>
             </div>
-            <div className="flex items-center justify-center gap-3 sm:gap-4 text-[11px] text-white/85 shrink-0">
+            <div className="flex items-center justify-center gap-3 sm:gap-4 text-[11px] opacity-90 shrink-0">
               <Link to={`${storeBasePath}/tracking`} className="hover:text-white flex items-center gap-1 transition">
                 <Truck className="w-3.5 h-3.5" /> Track Order
               </Link>
@@ -170,24 +173,24 @@ export const Header: React.FC = () => {
                 />
               ) : (
                 <div
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center text-white font-extrabold text-lg sm:text-xl shadow-md shrink-0"
-                  style={{ backgroundColor: brandColor }}
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-extrabold text-lg sm:text-xl shadow-md shrink-0"
+                  style={{ backgroundColor: brandColor, color: brandContrastText }}
                 >
                   <span>{(settings.siteName || 'S')[0].toUpperCase()}</span>
                 </div>
               )}
               <div className="flex flex-col min-w-0">
-                <span className="text-lg sm:text-2xl font-black tracking-tight text-slate-900 flex items-center gap-0.5 truncate">
+                <span className={`text-lg sm:text-2xl ${theme.headingFontClass} text-slate-900 flex items-center gap-0.5 truncate`}>
                   {settings.siteName === 'SB Khush' ? (
                     <>
-                      SB <span className="text-emerald-700">Khush</span>
+                      SB <span style={{ color: brandColor }}>Khush</span>
                     </>
                   ) : (
                     <span>{settings.siteName}</span>
                   )}
                 </span>
-                <span className="text-[9px] uppercase tracking-widest text-slate-400 font-semibold -mt-0.5 hidden sm:block">
-                  {settings.city ? `${settings.city} • Verified Store` : 'Pakistan Online Store'}
+                <span className="text-[9px] uppercase tracking-widest text-slate-500 font-semibold -mt-0.5 hidden sm:block">
+                  {settings.city ? `${settings.city} · ${theme.taglineLabel}` : theme.taglineLabel}
                 </span>
               </div>
             </Link>
@@ -216,8 +219,8 @@ export const Header: React.FC = () => {
                 )}
                 <button
                   type="submit"
-                  className="absolute right-1.5 top-1.5 bottom-1.5 px-4 text-white rounded-xl text-xs font-semibold transition"
-                  style={{ backgroundColor: brandColor }}
+                  className="absolute right-1.5 top-1.5 bottom-1.5 px-4 rounded-xl text-xs font-semibold transition"
+                  style={{ backgroundColor: brandColor, color: brandContrastText }}
                 >
                   Search
                 </button>
@@ -295,18 +298,26 @@ export const Header: React.FC = () => {
               {/* Cart Drawer Trigger */}
               <button
                 onClick={() => setCartDrawerOpen(true)}
-                className="relative flex items-center gap-2 p-2 sm:px-3 sm:py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 transition"
+                className="relative flex items-center gap-2 p-2 sm:px-3 sm:py-2 rounded-xl border transition hover:brightness-95"
+                style={{
+                  backgroundColor: `${brandColor}12`,
+                  borderColor: `${brandColor}35`,
+                  color: brandColor,
+                }}
                 aria-label="Open Cart"
               >
                 <div className="relative">
-                  <ShoppingBag className="w-5 h-5 text-emerald-700" />
+                  <ShoppingBag className="w-5 h-5" style={{ color: brandColor }} />
                   {itemCount > 0 && (
-                    <span className="absolute -top-2 -right-2 w-4 h-4 bg-emerald-700 text-white rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    <span
+                      className="absolute -top-2 -right-2 w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums"
+                      style={{ backgroundColor: brandColor, color: brandContrastText }}
+                    >
                       {itemCount}
                     </span>
                   )}
                 </div>
-                <span className="hidden sm:inline text-xs font-bold text-emerald-900">Cart</span>
+                <span className="hidden sm:inline text-xs font-bold">Cart</span>
               </button>
 
               {/* User Account / Login */}
@@ -458,12 +469,13 @@ export const Header: React.FC = () => {
         </div>
 
         {/* 3. Desktop Category Navigation Bar */}
-        <div className="bg-slate-50 border-t border-slate-100 hidden lg:block">
+        <div className={`${theme.surfaceMutedClass} border-t ${theme.borderClass} hidden lg:block`}>
           <div className="max-w-7xl mx-auto px-4 flex items-center justify-between text-xs font-medium text-slate-700">
             <div className="flex items-center gap-6 overflow-x-auto py-2.5">
               <Link
                 to={`${storeBasePath}/shop`}
-                className="text-emerald-800 font-bold hover:text-emerald-950 flex items-center gap-1 whitespace-nowrap"
+                className="font-bold flex items-center gap-1 whitespace-nowrap hover:opacity-80"
+                style={{ color: brandColor }}
               >
                 <Sparkles className="w-3.5 h-3.5" /> All Products
               </Link>
@@ -471,7 +483,7 @@ export const Header: React.FC = () => {
                 <Link
                   key={cat.id}
                   to={`${storeBasePath}/shop?category=${cat.slug}`}
-                  className="hover:text-emerald-700 transition whitespace-nowrap"
+                  className="hover:text-slate-950 transition whitespace-nowrap"
                 >
                   {cat.name}
                 </Link>

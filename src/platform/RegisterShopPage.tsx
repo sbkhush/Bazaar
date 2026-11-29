@@ -79,7 +79,7 @@ export const RegisterShopPage: React.FC = () => {
   const [address, setAddress] = useState('');
 
   // Plan & Optional Payment Proof
-  const [selectedPlanId, setSelectedPlanId] = useState(searchParams.get('plan') || 'free-starter');
+  const [selectedPlanId, setSelectedPlanId] = useState(searchParams.get('plan') || 'free-trial');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(
     searchParams.get('cycle') === 'yearly' ? 'yearly' : 'monthly'
   );
@@ -450,6 +450,10 @@ export const RegisterShopPage: React.FC = () => {
                         ? 'Shine Hub Auto Detailing'
                         : businessType === 'car_dealer'
                         ? 'Lahore Motors Showroom'
+                        : businessType === 'barber_shop'
+                        ? 'Crown Men\'s Salon & Barber'
+                        : businessType === 'milk_shop'
+                        ? 'Pure Valley Dairy & Milk Shop'
                         : 'Lahore Heritage Store'
                     }
                     className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#065F46] focus:outline-none"
@@ -593,6 +597,17 @@ export const RegisterShopPage: React.FC = () => {
                 </div>
               </div>
 
+              {platformSettings?.freeTrialConfig?.enabled !== false && (
+                <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-950 space-y-1">
+                  <p className="font-extrabold tabular-nums">
+                    Includes {platformSettings?.freeTrialConfig?.durationDays || 14}-Day Free Trial · PKR 0 · No Payment Required to Start
+                  </p>
+                  <p className="text-[11px] text-emerald-900">
+                    Automatic on registration (one Free Trial per verified Pakistani CNIC). Includes dashboard, catalog/services, customer management, category tools &amp; reports.
+                  </p>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 {plans.map((p) => {
                   const pPrice = billingCycle === 'yearly' ? p.yearlyPrice : p.monthlyPrice;
@@ -613,7 +628,11 @@ export const RegisterShopPage: React.FC = () => {
                         {active && <CheckCircle2 className="w-4 h-4 text-[#065F46]" />}
                       </div>
                       <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">
-                        {pPrice === 0 ? 'Rs. 0 / Free' : `${formatPKR(pPrice)}/${billingCycle === 'yearly' ? 'yr' : 'mo'}`}
+                        {pPrice === 0
+                          ? p.id === 'free-trial'
+                            ? `Rs. 0 / ${platformSettings?.freeTrialConfig?.durationDays || p.durationDays || 14}d Trial`
+                            : 'Rs. 0 / Free'
+                          : `${formatPKR(pPrice)}/${billingCycle === 'yearly' ? 'yr' : 'mo'}`}
                       </p>
                       <p className="text-[11px] text-slate-500 mt-1">
                         {selectedIndustryMeta.isServiceIndustry
@@ -636,7 +655,7 @@ export const RegisterShopPage: React.FC = () => {
                         Paid Tier Requested ({selectedPlan?.name} — {formatPKR(planAmount)})
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Your store provisions immediately on the active Free Plan (1 active product). Submit payment proof now or anytime in Dashboard -&gt; Subscription so Super Admin activates {selectedPlan?.name}.
+                        Your store provisions immediately with your {platformSettings?.freeTrialConfig?.enabled !== false ? `${platformSettings?.freeTrialConfig?.durationDays || 14}-Day Free Trial` : 'active starter tier'}. Submit payment proof now or anytime in Dashboard -&gt; Subscription so Super Admin activates {selectedPlan?.name}.
                       </p>
                     </div>
                     <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">

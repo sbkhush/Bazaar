@@ -72,6 +72,18 @@ export const BUSINESS_TYPE_OPTIONS: { value: BusinessType; label: string; descri
     group: 'Service & Vertical SaaS',
   },
   {
+    value: 'barber_shop',
+    label: 'Barber Shop / Men\'s Salon',
+    description: 'Grooming services, barber profiles, online & walk-in appointments & customer history',
+    group: 'Service & Vertical SaaS',
+  },
+  {
+    value: 'milk_shop',
+    label: 'Milk Shop / Dairy Store',
+    description: 'Fresh milk & dairy catalog, Litre/Half-Litre/KG rates, daily deliveries & recurring subscriptions',
+    group: 'Retail & Commerce',
+  },
+  {
     value: 'other_retail',
     label: 'Other Business',
     description: 'Flexible multi-category Pakistani business storefront & POS billing',
@@ -84,6 +96,7 @@ export const PRODUCT_UNITS: ProductUnit[] = [
   'KG',
   'Gram',
   'Litre',
+  'Half-Litre',
   'Millilitre',
   'Packet',
   'Carton',
@@ -124,10 +137,18 @@ export function getDefaultCategoriesForBusinessType(
         { name: 'Mother & Baby Care', slug: 'baby-care', description: 'Infant nutrition, diapers & baby care', order: 3 },
         { name: 'Medical Devices', slug: 'medical-devices', description: 'Thermometers, BP monitors & glucometers', order: 4 },
       ];
+    case 'milk_shop':
+      return [
+        { name: 'Fresh Milk (Buffalo & Cow)', slug: 'fresh-milk', description: 'Farm-fresh chilled milk sold by Litre & Half-Litre', order: 1 },
+        { name: 'Yogurt & Dahi', slug: 'yogurt-dahi', description: 'Thick creamy dahi, lassi & cultured dairy', order: 2 },
+        { name: 'Butter & Cream (Makhan/Malai)', slug: 'butter-cream', description: 'White makhan, fresh dairy cream & khoya', order: 3 },
+        { name: 'Desi Ghee & Paneer', slug: 'desi-ghee-paneer', description: 'Pure desi ghee, cottage cheese & dairy specialties', order: 4 },
+      ];
     case 'gym':
     case 'clinic':
     case 'carwash':
     case 'car_dealer':
+    case 'barber_shop':
       return [];
     case 'other_retail':
       return [
@@ -180,6 +201,13 @@ export const ALL_STAFF_PERMISSIONS: { key: StaffPermission; label: string }[] = 
   { key: 'dealer_private_pricing', label: 'Dealer Purchase Cost & Profit' },
   { key: 'dealer_leads', label: 'Dealer Inquiries & Leads' },
   { key: 'dealer_deals', label: 'Dealer Deals & Commissions' },
+  { key: 'barber_services', label: 'Barber Services & Pricing' },
+  { key: 'barber_staff', label: 'Barber Staff Profiles' },
+  { key: 'barber_appointments', label: 'Barber Appointments' },
+  { key: 'barber_customers', label: 'Barber Customer Directory' },
+  { key: 'dairy_subscriptions', label: 'Dairy Milk Subscriptions' },
+  { key: 'dairy_deliveries', label: 'Dairy Daily Deliveries' },
+  { key: 'dairy_ledger', label: 'Dairy Customer Balance Ledger' },
 ];
 
 export const FALLBACK_PRODUCT_IMAGE =
@@ -228,6 +256,9 @@ export function isValidShopSlug(slug: string): boolean {
       'clinic',
       'carwash',
       'dealer',
+      'barber',
+      'dairy',
+      'milk',
       'privacy-policy',
       'terms-and-conditions',
       'salesman',
@@ -435,9 +466,68 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
     iban: '',
   },
   gracePeriodDays: 5,
+  freeTrialConfig: {
+    enabled: true,
+    planId: 'free-trial',
+    planName: 'Free Trial',
+    durationDays: 14,
+    maxProducts: 50,
+    maxRecords: 120,
+    maxStorageMB: 150,
+    maxStaff: 2,
+    allowImageUploads: true,
+    allowCategoryFeatures: true,
+    allowCustomerManagement: true,
+    allowBasicReports: true,
+    allowPos: true,
+    allowCustomBranding: true,
+  },
 };
 
+export const DEFAULT_FREE_TRIAL_CONFIG = DEFAULT_PLATFORM_SETTINGS.freeTrialConfig!;
+
 export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
+  {
+    id: 'free-trial',
+    name: 'Free Trial',
+    slug: 'free-trial',
+    description: '14-day full-feature onboarding trial (Rs. 0, one per verified CNIC) with dashboard, catalog, orders, customers, images & category tools.',
+    monthlyPrice: 0,
+    yearlyPrice: 0,
+    durationDays: 14,
+    maxProducts: 50,
+    maxRecords: 120,
+    maxStorageMB: 150,
+    maxStaff: 2,
+    features: {
+      customBranding: true,
+      coupons: true,
+      banners: true,
+      analytics: true,
+      selfPickup: true,
+      buyingGuide: false,
+      staffAccounts: true,
+      customPages: true,
+      pos: true,
+      barcode: false,
+      suppliersPurchases: false,
+      khata: true,
+      advancedInventory: false,
+      advancedReports: false,
+      prioritySupport: false,
+      gymModule: true,
+      clinicModule: true,
+      carwashModule: true,
+      dealerModule: true,
+      barberModule: true,
+      milkModule: true,
+      qrAttendance: true,
+      automatedReminders: true,
+    },
+    isActive: true,
+    isPopular: false,
+    order: 0,
+  },
   {
     id: 'free-starter',
     name: 'Free Plan',
@@ -470,6 +560,8 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       clinicModule: true,
       carwashModule: true,
       dealerModule: true,
+      barberModule: true,
+      milkModule: true,
       qrAttendance: false,
       automatedReminders: false,
     },
@@ -481,7 +573,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     id: 'starter',
     name: 'Starter Plan',
     slug: 'starter',
-    description: 'Built for growing retail stores, gyms, clinics, car washes & showrooms with up to 50 products/records.',
+    description: 'Built for growing retail stores, salons, dairies, gyms, clinics, car washes & showrooms with up to 50 products/records.',
     monthlyPrice: 799,
     yearlyPrice: 7990,
     durationDays: 30,
@@ -509,6 +601,8 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       clinicModule: true,
       carwashModule: true,
       dealerModule: true,
+      barberModule: true,
+      milkModule: true,
       qrAttendance: true,
       automatedReminders: false,
     },
@@ -548,6 +642,8 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       clinicModule: true,
       carwashModule: true,
       dealerModule: true,
+      barberModule: true,
+      milkModule: true,
       qrAttendance: true,
       automatedReminders: true,
     },
@@ -587,6 +683,8 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       clinicModule: true,
       carwashModule: true,
       dealerModule: true,
+      barberModule: true,
+      milkModule: true,
       qrAttendance: true,
       automatedReminders: true,
     },

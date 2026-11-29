@@ -114,6 +114,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   });
 
+  const clearStoredActiveShopId = useCallback(() => {
+    try {
+      localStorage.removeItem('sbkhush_active_shop_id');
+      localStorage.removeItem('bazaarpk_active_shop_id');
+    } catch {}
+  }, []);
+
   const setActiveShopId = useCallback((shopId: string) => {
     setActiveShopIdState(shopId);
     try {
@@ -312,16 +319,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setShopMemberships(list);
       if (list.length > 0) {
         setActiveShopIdState((prev) => {
-          if (prev && list.some((m) => m.shopId === prev)) return prev;
-          return list[0].shopId;
+          const next = prev && list.some((m) => m.shopId === prev) ? prev : list[0].shopId;
+          try {
+            localStorage.setItem('sbkhush_active_shop_id', next);
+            localStorage.removeItem('bazaarpk_active_shop_id');
+          } catch {}
+          return next;
         });
+      } else {
+        setActiveShopIdState(null);
+        clearStoredActiveShopId();
       }
       return list;
     } catch {
       setShopMemberships([]);
+      setActiveShopIdState(null);
+      clearStoredActiveShopId();
       return [];
     }
-  }, []);
+  }, [clearStoredActiveShopId]);
 
   const refreshMemberships = useCallback(async (): Promise<ShopMembership[]> => {
     if (!currentUser?.uid) return [];
@@ -393,6 +409,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (profile?.isBlocked) {
           setIsSuperAdminVerified(false);
           setShopMemberships([]);
+          setActiveShopIdState(null);
+          clearStoredActiveShopId();
           setSalesMember(null);
           setAuthDiagnostics({
             emailVerified: Boolean(user.emailVerified),
@@ -418,12 +436,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
         setSalesMember(null);
         setShopMemberships([]);
+        setActiveShopIdState(null);
+        clearStoredActiveShopId();
       }
       setLoading(false);
     });
 
     return () => unsubscribe();
-  }, [loadUserMemberships]);
+  }, [loadUserMemberships, clearStoredActiveShopId]);
 
   const loginWithGoogle = async () => {
     try {
@@ -467,6 +487,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
+    setActiveShopIdState(null);
+    clearStoredActiveShopId();
     await signOut(auth);
   };
 

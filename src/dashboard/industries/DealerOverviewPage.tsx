@@ -31,7 +31,10 @@ export const DealerOverviewPage: React.FC = () => {
   const canViewPrivatePricing = hasPermission('dealer_private_pricing');
 
   useEffect(() => {
-    if (!shopId) return;
+    if (!shopId || shop?.id !== shopId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     Promise.all([
       getDealerVehicles(shopId).catch(() => []),
@@ -46,7 +49,7 @@ export const DealerOverviewPage: React.FC = () => {
         setDeals(d);
       })
       .finally(() => setLoading(false));
-  }, [shopId]);
+  }, [shopId, shop?.id]);
 
   if (loading) {
     return (

@@ -78,6 +78,7 @@
         "easypaisaDetails": { "type": "object" },
         "jazzcashDetails": { "type": "object" },
         "bankDetails": { "type": "object" },
+        "freeTrialConfig": { "type": "object" },
         "updatedAt": { "type": "string" }
       }
     },
@@ -150,6 +151,8 @@
             "clinic",
             "carwash",
             "car_dealer",
+            "barber_shop",
+            "milk_shop",
             "other_retail"
           ]
         },
@@ -189,7 +192,10 @@
         "ownerId": { "type": "string" },
         "cnicLast4": { "type": "string" },
         "cnicMasked": { "type": "string" },
-        "status": { "type": "string", "enum": ["active", "released"] },
+        "status": { "type": "string", "enum": ["active", "released", "retained_after_shop_delete"] },
+        "freeTrialUsed": { "type": "boolean" },
+        "freeTrialUsedAt": { "type": "string" },
+        "freeTrialShopId": { "type": "string" },
         "updatedAt": { "type": "string" }
       },
       "required": ["hmacKey", "shopId", "ownerId", "status"]
@@ -227,6 +233,8 @@
             "clinic",
             "carwash",
             "car_dealer",
+            "barber_shop",
+            "milk_shop",
             "other_retail"
           ]
         },
@@ -660,6 +668,27 @@
     },
     "/shops/{shopId}/dealer_deals/{dealId}": {
       "description": "Car Dealer closed sales, booking deposits, commissions, and P&L records"
+    },
+    "/shops/{shopId}/barber_services/{serviceId}": {
+      "description": "Tenant Barber Shop & Men's Salon grooming services menu and pricing"
+    },
+    "/shops/{shopId}/barber_staff/{staffId}": {
+      "description": "Tenant Barber & Stylist profiles and chair schedules"
+    },
+    "/shops/{shopId}/barber_appointments/{appointmentId}": {
+      "description": "Tenant Barber Shop online appointments and walk-in chair queue"
+    },
+    "/shops/{shopId}/milk_subscription_plans/{planId}": {
+      "description": "Tenant Milk Shop recurring daily, weekly, and monthly delivery plans"
+    },
+    "/shops/{shopId}/milk_subscriptions/{subId}": {
+      "description": "Tenant Milk Shop customer subscriptions, morning/evening shifts, and outstanding ledger balances"
+    },
+    "/shops/{shopId}/milk_deliveries/{deliveryId}": {
+      "description": "Tenant Milk Shop daily delivery execution logs per customer and shift"
+    },
+    "/shops/{shopId}/dairy_payments/{paymentId}": {
+      "description": "Tenant Milk Shop customer ledger settlement and balance payment history"
     },
     "/shops/{shopId}/industry_payments/{paymentId}": {
       "description": "PKR fee, booking, and deal payment records across service verticals"

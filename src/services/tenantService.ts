@@ -463,6 +463,15 @@ export async function deleteShopProduct(shopId: string, id: string): Promise<voi
 // CATEGORIES
 // ====================================================
 
+export function normalizeCategorySlug(input: string): string {
+  const cleaned = String(input || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned;
+}
+
 export async function getShopCategories(shopId: string = DEFAULT_SHOP_ID): Promise<Category[]> {
   try {
     const cached = getCachedValue<Category[]>(`categories:${shopId}`);
@@ -470,7 +479,7 @@ export async function getShopCategories(shopId: string = DEFAULT_SHOP_ID): Promi
     const snap = await getDocs(collection(db, 'shops', shopId, 'categories'));
     const list: Category[] = [];
     snap.forEach((d) => list.push({ ...(d.data() as Category), id: d.id, shopId }));
-    const sorted = list.sort((a, b) => (a.order || 0) - (b.order || 0));
+    const sorted = list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     setCachedValue(`categories:${shopId}`, sorted);
     return sorted;
   } catch {
@@ -479,19 +488,53 @@ export async function getShopCategories(shopId: string = DEFAULT_SHOP_ID): Promi
 }
 
 export async function saveShopCategory(shopId: string, category: Partial<Category>): Promise<string> {
+  const name = String(category.name || '').trim();
+  if (!name) {
+    throw new Error('Category name is required.');
+  }
+  const slugCandidate = normalizeCategorySlug(category.slug || name);
+  const slug = slugCandidate || `cat-${Date.now()}`;
+  const isUpdate = Boolean(category.id);
   const id = category.id || `cat_${Date.now()}`;
+
+  const existingSnap = await getDocs(collection(db, 'shops', shopId, 'categories')).catch(() => null);
+  if (existingSnap) {
+    for (const d of existingSnap.docs) {
+      if (d.id === id) continue;
+      const data = d.data() as Partial<Category>;
+      const existingName = String(data.name || '').trim().toLowerCase();
+      const existingSlug = String(data.slug || '').trim().toLowerCase();
+      if (existingName && existingName === name.toLowerCase()) {
+        throw new Error(`A category named "${name}" already exists.`);
+      }
+      if (existingSlug && existingSlug === slug.toLowerCase()) {
+        throw new Error(`Category slug "/${slug}" is already in use.`);
+      }
+    }
+  }
+
+  const parsedOrder = Number(category.order);
+  const order = Number.isFinite(parsedOrder) ? parsedOrder : 1;
+
   const docData = stripUndefined<Category>({
     id,
     shopId,
-    name: category.name || 'New Category',
-    slug: category.slug || (category.name || 'cat').toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-    description: category.description || '',
-    imageUrl: category.imageUrl || FALLBACK_PRODUCT_IMAGE,
-    order: category.order || 1,
+    name,
+    slug,
+    description: String(category.description || '').trim(),
+    imageUrl: String(category.imageUrl || '').trim() || FALLBACK_PRODUCT_IMAGE,
+    order,
   });
   try {
     await setDoc(doc(db, 'shops', shopId, 'categories', id), docData);
     invalidateShopCache(shopId, 'categories');
+    await logShopActivity(
+      shopId,
+      isUpdate ? 'Updated Category' : 'Created Category',
+      'product',
+      id,
+      `${isUpdate ? 'Updated' : 'Created'} category "${name}" (/${slug})`
+    ).catch(() => {});
     return id;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `shops/${shopId}/categories/${id}`);
@@ -502,6 +545,7 @@ export async function deleteShopCategory(shopId: string, id: string): Promise<vo
   try {
     await deleteDoc(doc(db, 'shops', shopId, 'categories', id));
     invalidateShopCache(shopId, 'categories');
+    await logShopActivity(shopId, 'Deleted Category', 'product', id, `Deleted category ${id}`).catch(() => {});
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `shops/${shopId}/categories/${id}`);
   }

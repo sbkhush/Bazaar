@@ -13,7 +13,8 @@ import { downloadCsvFile } from '../utils/csvUtils';
 import { CitySelect } from '../components/common/CitySelect';
 
 export const ShopCustomersPage: React.FC = () => {
-  const { shopId, shop, isReadOnly, canUseFeature } = useDashboard();
+  const { shopId, shop, trialInfo, isExpired, isSuspended, isReadOnly, canUseFeature } = useDashboard();
+  const canModifyCustomers = !isReadOnly && !isExpired && !isSuspended && trialInfo.allowCustomerManagement;
   const [customers, setCustomers] = useState<ShopCustomerSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -37,7 +38,7 @@ export const ShopCustomersPage: React.FC = () => {
 
   const handleSaveCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnly) return;
+    if (!canModifyCustomers) return;
     setSaving(true);
     setActionError(null);
     try {
@@ -150,7 +151,7 @@ export const ShopCustomersPage: React.FC = () => {
               Khata Due: {formatPKR(totalKhataReceivable)}
             </Link>
           )}
-          {!isReadOnly && (
+          {canModifyCustomers && (
             <>
               <button
                 type="button"
@@ -170,6 +171,15 @@ export const ShopCustomersPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {!trialInfo.allowCustomerManagement && trialInfo.isTrial && (
+        <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs flex items-center justify-between gap-2">
+          <span>Adding or importing new customers is restricted on your current Free Trial configuration. Existing customer records remain intact.</span>
+          <Link to="/dashboard/subscription" className="px-3 py-1 bg-amber-900 text-white rounded-lg font-bold whitespace-nowrap">
+            Upgrade Plan
+          </Link>
+        </div>
+      )}
 
       {actionError && (
         <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs flex items-center justify-between gap-2">

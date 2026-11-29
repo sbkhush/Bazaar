@@ -31,6 +31,8 @@ import { WhatsAppButton } from './components/common/WhatsAppButton';
 import { DynamicSeoHead } from './components/common/DynamicSeoHead';
 import { DEFAULT_SHOP_ID } from './data/seedData';
 import { getIndustryGroup, getIndustryMeta } from './config/industryConfig';
+import { getStorefrontTheme, resolveThemeColors } from './config/storefrontThemes';
+import { getAccessibleContrastText } from './utils/storefrontHero';
 
 function lazyNamed<T extends React.ComponentType<any>>(
   loader: () => Promise<Record<string, unknown>>,
@@ -139,11 +141,19 @@ const CarWashVehiclesPage = lazyNamed(() => import('./dashboard/industries/CarWa
 const CarWashPackagesPage = lazyNamed(() => import('./dashboard/industries/CarWashPackagesPage'), 'CarWashPackagesPage');
 const DealerInventoryPage = lazyNamed(() => import('./dashboard/industries/DealerInventoryPage'), 'DealerInventoryPage');
 const DealerLeadsDealsPage = lazyNamed(() => import('./dashboard/industries/DealerLeadsDealsPage'), 'DealerLeadsDealsPage');
+const BarberAppointmentsPage = lazyNamed(() => import('./dashboard/industries/BarberAppointmentsPage'), 'BarberAppointmentsPage');
+const BarberServicesPage = lazyNamed(() => import('./dashboard/industries/BarberServicesPage'), 'BarberServicesPage');
+const BarberStaffPage = lazyNamed(() => import('./dashboard/industries/BarberStaffPage'), 'BarberStaffPage');
+const BarberCustomersPage = lazyNamed(() => import('./dashboard/industries/BarberCustomersPage'), 'BarberCustomersPage');
+const MilkDeliveriesPage = lazyNamed(() => import('./dashboard/industries/MilkDeliveriesPage'), 'MilkDeliveriesPage');
+const MilkSubscriptionsPage = lazyNamed(() => import('./dashboard/industries/MilkSubscriptionsPage'), 'MilkSubscriptionsPage');
+const MilkLedgerPage = lazyNamed(() => import('./dashboard/industries/MilkLedgerPage'), 'MilkLedgerPage');
 const IndustryPaymentsPage = lazyNamed(() => import('./dashboard/industries/IndustryPaymentsPage'), 'IndustryPaymentsPage');
 const IndustryReportsPage = lazyNamed(() => import('./dashboard/industries/IndustryReportsPage'), 'IndustryReportsPage');
 
 // Layer 4 (Secondary): Storefront Interior Pages & Service Industry Public Page
 const IndustryPublicPage = lazyNamed(() => import('./pages/IndustryPublicPage'), 'IndustryPublicPage');
+const MilkPublicHomePage = lazyNamed(() => import('./pages/MilkPublicHomePage'), 'MilkPublicHomePage');
 const ShopPage = lazyNamed(() => import('./pages/ShopPage'), 'ShopPage');
 const ProductDetailPage = lazyNamed(() => import('./pages/ProductDetailPage'), 'ProductDetailPage');
 const CartPage = lazyNamed(() => import('./pages/CartPage'), 'CartPage');
@@ -231,47 +241,76 @@ const StorefrontLayout: React.FC = () => {
     );
   }
 
-  const isServiceTenant = getIndustryGroup(shop?.businessType) !== 'retail';
   const industryMeta = getIndustryMeta(shop?.businessType);
+  const isServiceTenant = industryMeta.isServiceIndustry;
+  const theme = getStorefrontTheme(shop?.businessType);
+  const { primaryColor: brandColor } = resolveThemeColors(theme, settings);
+  const brandContrast = getAccessibleContrastText(brandColor);
 
   // Fallback check if storeBasePath has unknown child route rendered via Outlet
   return (
     <div
-      className="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased selection:bg-emerald-600 selection:text-white"
+      className={`min-h-screen flex flex-col antialiased selection:bg-emerald-600 selection:text-white ${theme.pageBgClass} ${theme.bodyFontClass}`}
       data-store-path={storeBasePath}
+      data-storefront-theme={theme.id}
     >
       {!hasChildSeo && <DynamicSeoHead shop={shop} settings={settings} />}
       {isServiceTenant ? (
-        <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-            <Link to={storeBasePath} className="flex items-center gap-2.5 min-w-0">
+        <header
+          className={`sticky top-0 z-30 border-b backdrop-blur-md ${
+            theme.isDarkSurface
+              ? 'bg-[#0B0F19]/95 border-slate-800 text-white'
+              : `${theme.surfaceClass}/95 ${theme.borderClass} ${theme.headingTextClass}`
+          }`}
+        >
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <Link to={storeBasePath} className="flex items-center gap-3 min-w-0">
               {settings.logoUrl || shop?.logoUrl ? (
                 <img
                   src={settings.logoUrl || shop?.logoUrl}
                   alt={shop?.name || settings.siteName}
-                  className="w-8 h-8 rounded-lg object-cover border border-slate-200"
+                  className={`w-9 h-9 rounded-lg object-cover border ${
+                    theme.isDarkSurface ? 'border-slate-700' : theme.borderClass
+                  }`}
                 />
               ) : (
-                <div className="w-8 h-8 rounded-lg bg-[#065F46] text-white flex items-center justify-center text-xs font-extrabold">
+                <div
+                  className="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 shadow-xs"
+                  style={{ backgroundColor: brandColor, color: brandContrast }}
+                >
                   {(shop?.name || settings.siteName || 'SB').slice(0, 2).toUpperCase()}
                 </div>
               )}
               <div className="min-w-0">
-                <p className="text-sm font-extrabold text-slate-900 truncate">
+                <p className={`text-sm sm:text-base truncate ${theme.headingFontClass} ${theme.headingTextClass}`}>
                   {shop?.name || settings.siteName}
                 </p>
-                <p className="text-[10px] font-semibold text-[#065F46] uppercase tracking-wider">
-                  {industryMeta.shortLabel}
+                <p
+                  className="text-[10px] font-bold uppercase tracking-wider truncate"
+                  style={{ color: theme.isDarkSurface ? theme.defaultAccent : brandColor }}
+                >
+                  {industryMeta.shortLabel} · {theme.taglineLabel}
                 </p>
               </div>
             </Link>
-            <div className="flex items-center gap-3 text-xs">
-              <Link to={`${storeBasePath}/contact`} className="font-semibold text-slate-600 hover:text-slate-900 hidden sm:inline">
+            <div className="flex items-center gap-3 text-xs shrink-0">
+              <Link
+                to={`${storeBasePath}/contact`}
+                className={`font-semibold hidden sm:inline transition ${
+                  theme.isDarkSurface
+                    ? 'text-slate-300 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
                 Contact
               </Link>
               <Link
                 to="/login"
-                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-800"
+                className={`px-3.5 py-1.5 rounded-lg border font-semibold transition ${
+                  theme.isDarkSurface
+                    ? 'border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800'
+                    : `${theme.borderClass} bg-white text-slate-800 hover:bg-slate-50`
+                }`}
               >
                 Staff Login
               </Link>
@@ -295,14 +334,18 @@ const StorefrontLayout: React.FC = () => {
 
 const StorefrontIndexPage: React.FC = () => {
   const { shop } = useTenant();
-  if (getIndustryGroup(shop?.businessType) !== 'retail') {
+  const group = getIndustryGroup(shop?.businessType);
+  if (group === 'milk_shop') {
+    return <MilkPublicHomePage />;
+  }
+  if (getIndustryMeta(shop?.businessType).isServiceIndustry) {
     return <IndustryPublicPage />;
   }
   return <HomePage />;
 };
 
 const TenantRouteWrapper: React.FC<{
-  basePrefix?: '/s' | '/shop' | '/gym' | '/clinic' | '/carwash' | '/dealer';
+  basePrefix?: '/s' | '/shop' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy';
 }> = ({ basePrefix = '/s' }) => {
   const { shopSlug } = useParams<{ shopSlug: string }>();
   return (
@@ -505,14 +548,22 @@ export default function App() {
                 <Route path="carwash/packages" element={<CarWashPackagesPage />} />
                 <Route path="dealer/inventory" element={<DealerInventoryPage />} />
                 <Route path="dealer/leads-deals" element={<DealerLeadsDealsPage />} />
+                <Route path="barber/appointments" element={<BarberAppointmentsPage />} />
+                <Route path="barber/services" element={<BarberServicesPage />} />
+                <Route path="barber/staff" element={<BarberStaffPage />} />
+                <Route path="barber/customers" element={<BarberCustomersPage />} />
+                <Route path="dairy/deliveries" element={<MilkDeliveriesPage />} />
+                <Route path="dairy/subscriptions" element={<MilkSubscriptionsPage />} />
+                <Route path="dairy/ledger" element={<MilkLedgerPage />} />
                 <Route path="payments" element={<IndustryPaymentsPage />} />
                 <Route path="industry-reports" element={<IndustryReportsPage />} />
               </Route>
 
-              {/* Layer 4: Multi-Tenant Public Storefronts (/s/:shopSlug & /shop/:shopSlug) */}
+              {/* Layer 4: Multi-Tenant Public Storefronts (/s/:shopSlug, /shop/:shopSlug, /dairy/:shopSlug) */}
               {[
                 { path: '/s/:shopSlug', prefix: '/s' as const },
                 { path: '/shop/:shopSlug', prefix: '/shop' as const },
+                { path: '/dairy/:shopSlug', prefix: '/dairy' as const },
               ].map((mount) => (
                 <Route
                   key={mount.path}
@@ -539,12 +590,13 @@ export default function App() {
                 </Route>
               ))}
 
-              {/* Layer 4B: Industry Vertical Public Portals (/gym, /clinic, /carwash, /dealer) */}
+              {/* Layer 4B: Industry Vertical Public Portals (/gym, /clinic, /carwash, /dealer, /barber) */}
               {[
                 { path: '/gym/:shopSlug', prefix: '/gym' as const },
                 { path: '/clinic/:shopSlug', prefix: '/clinic' as const },
                 { path: '/carwash/:shopSlug', prefix: '/carwash' as const },
                 { path: '/dealer/:shopSlug', prefix: '/dealer' as const },
+                { path: '/barber/:shopSlug', prefix: '/barber' as const },
               ].map((mount) => (
                 <Route
                   key={mount.path}

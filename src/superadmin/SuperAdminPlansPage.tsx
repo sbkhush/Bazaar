@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Edit2, Trash2, Check, Loader2 } from 'lucide-react';
+import { Plus, Edit2, Trash2, Check, Loader2, Save } from 'lucide-react';
 import {
   getSubscriptionPlans,
   saveSubscriptionPlan,
   deleteSubscriptionPlan,
   seedDefaultPlansIfEmpty,
+  getPlatformSettings,
+  updatePlatformSettings,
+  normalizeFreeTrialConfig,
+  getPlatformAnalytics,
+  PlatformAnalyticsSummary,
 } from '../services/platformService';
-import { SubscriptionPlan, PlanFeatures } from '../types';
-import { formatPKR } from '../data/seedData';
+import { SubscriptionPlan, PlanFeatures, FreeTrialConfig } from '../types';
+import { formatPKR, DEFAULT_FREE_TRIAL_CONFIG } from '../data/seedData';
 
 const EMPTY_FEATURES: PlanFeatures = {
   customBranding: true,
@@ -29,14 +34,20 @@ const EMPTY_FEATURES: PlanFeatures = {
   clinicModule: true,
   carwashModule: true,
   dealerModule: true,
+  barberModule: true,
+  milkModule: true,
   qrAttendance: true,
   automatedReminders: true,
 };
 
 export const SuperAdminPlansPage: React.FC = () => {
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [trialCfg, setTrialCfg] = useState<FreeTrialConfig>(DEFAULT_FREE_TRIAL_CONFIG);
+  const [analytics, setAnalytics] = useState<PlatformAnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [trialNotice, setTrialNotice] = useState<string | null>(null);
+  const [savingTrial, setSavingTrial] = useState(false);
 
   const [editing, setEditing] = useState<Partial<SubscriptionPlan> | null>(null);
   const [saving, setSaving] = useState(false);
@@ -46,8 +57,14 @@ export const SuperAdminPlansPage: React.FC = () => {
     setError(null);
     try {
       await seedDefaultPlansIfEmpty();
-      const list = await getSubscriptionPlans();
+      const [list, platformCfg, stats] = await Promise.all([
+        getSubscriptionPlans(),
+        getPlatformSettings(),
+        getPlatformAnalytics().catch(() => null),
+      ]);
       setPlans(list);
+      setTrialCfg(normalizeFreeTrialConfig(platformCfg.freeTrialConfig));
+      setAnalytics(stats);
     } catch (err: any) {
       setError(err?.message || 'Could not load subscription plans.');
     } finally {
@@ -58,6 +75,50 @@ export const SuperAdminPlansPage: React.FC = () => {
   useEffect(() => {
     loadPlans();
   }, []);
+
+  const handleSaveTrialConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingTrial(true);
+    setError(null);
+    setTrialNotice(null);
+    try {
+      const normalized = normalizeFreeTrialConfig(trialCfg);
+      await updatePlatformSettings({ freeTrialConfig: normalized });
+      await saveSubscriptionPlan({
+        id: 'free-trial',
+        slug: 'free-trial',
+        name: normalized.planName || 'Free Trial',
+        description: `${normalized.durationDays}-day full-feature onboarding trial (Rs. 0, one per verified CNIC).`,
+        monthlyPrice: 0,
+        yearlyPrice: 0,
+        durationDays: normalized.durationDays,
+        maxProducts: normalized.maxProducts,
+        maxRecords: normalized.maxRecords,
+        maxStorageMB: normalized.maxStorageMB,
+        maxStaff: normalized.maxStaff,
+        isActive: normalized.enabled,
+        order: 0,
+        features: {
+          ...EMPTY_FEATURES,
+          customBranding: normalized.allowCustomBranding,
+          pos: normalized.allowPos,
+          analytics: normalized.allowBasicReports,
+          gymModule: normalized.allowCategoryFeatures,
+          clinicModule: normalized.allowCategoryFeatures,
+          carwashModule: normalized.allowCategoryFeatures,
+          dealerModule: normalized.allowCategoryFeatures,
+          barberModule: normalized.allowCategoryFeatures,
+          milkModule: normalized.allowCategoryFeatures,
+        },
+      });
+      setTrialNotice('Free Trial configuration and plan limits saved.');
+      await loadPlans();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to save Free Trial configuration.');
+    } finally {
+      setSavingTrial(false);
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,9 +150,9 @@ export const SuperAdminPlansPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-extrabold text-slate-900">Subscription Plans (PKR)</h2>
+          <h2 className="text-xl font-extrabold text-slate-900">Subscription Plans &amp; Free Trial (PKR)</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Define product limits, Cloud Storage quotas, staff seats, and feature toggles per tier.
+            Manage automatic Free Trial onboarding rules, trial conversion analytics, product limits, and paid tiers.
           </p>
         </div>
         <button
@@ -112,7 +173,7 @@ export const SuperAdminPlansPage: React.FC = () => {
               order: plans.length + 1,
             })
           }
-          className="px-4 py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 self-start"
+          className="px-4 py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 self-start whitespace-nowrap"
         >
           <Plus className="w-4 h-4" /> Create Plan
         </button>
@@ -123,6 +184,159 @@ export const SuperAdminPlansPage: React.FC = () => {
           {error}
         </div>
       )}
+
+      {trialNotice && (
+        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold">
+          {trialNotice}
+        </div>
+      )}
+
+      {/* Trial Conversion Analytics Strip */}
+      {analytics && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <span className="text-slate-500 block">Active Trials</span>
+            <strong className="text-2xl font-extrabold text-[#065F46] tabular-nums mt-1 block">
+              {analytics.activeTrials}
+            </strong>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <span className="text-slate-500 block">Expired Trials</span>
+            <strong className="text-2xl font-extrabold text-amber-700 tabular-nums mt-1 block">
+              {analytics.expiredTrials}
+            </strong>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <span className="text-slate-500 block">Converted to Paid</span>
+            <strong className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 block">
+              {analytics.convertedTrials}
+            </strong>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <span className="text-slate-500 block">Trial Conversion Rate</span>
+            <strong className="text-2xl font-extrabold text-slate-900 tabular-nums mt-1 block">
+              {analytics.trialConversionRate}%
+            </strong>
+          </div>
+        </div>
+      )}
+
+      {/* Free Trial Global Configuration Panel */}
+      <form onSubmit={handleSaveTrialConfig} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-900">Free Trial Plan Configuration</h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Rs. 0 · Automatically activated on new shop registration when enabled (strictly 1 Free Trial per verified CNIC).
+            </p>
+          </div>
+          <label className="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={trialCfg.enabled}
+              onChange={(e) => setTrialCfg({ ...trialCfg, enabled: e.target.checked })}
+            />
+            Auto-Activate Free Trial on Signup
+          </label>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Trial Name</label>
+            <input
+              type="text"
+              value={trialCfg.planName}
+              onChange={(e) => setTrialCfg({ ...trialCfg, planName: e.target.value })}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Duration (Days)</label>
+            <input
+              type="number"
+              min={1}
+              max={90}
+              value={trialCfg.durationDays}
+              onChange={(e) => setTrialCfg({ ...trialCfg, durationDays: Number(e.target.value) || 14 })}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Max Products</label>
+            <input
+              type="number"
+              min={-1}
+              value={trialCfg.maxProducts}
+              onChange={(e) => setTrialCfg({ ...trialCfg, maxProducts: Number(e.target.value) })}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Max Service Records</label>
+            <input
+              type="number"
+              min={-1}
+              value={trialCfg.maxRecords}
+              onChange={(e) => setTrialCfg({ ...trialCfg, maxRecords: Number(e.target.value) })}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Storage (MB)</label>
+            <input
+              type="number"
+              min={10}
+              value={trialCfg.maxStorageMB}
+              onChange={(e) => setTrialCfg({ ...trialCfg, maxStorageMB: Number(e.target.value) || 150 })}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Max Staff</label>
+            <input
+              type="number"
+              min={1}
+              value={trialCfg.maxStaff}
+              onChange={(e) => setTrialCfg({ ...trialCfg, maxStaff: Number(e.target.value) || 2 })}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
+          {[
+            { key: 'allowImageUploads', label: 'Image Uploads' },
+            { key: 'allowCategoryFeatures', label: 'Industry Modules' },
+            { key: 'allowCustomerManagement', label: 'Customer Directory' },
+            { key: 'allowBasicReports', label: 'Basic Sales Reports' },
+            { key: 'allowPos', label: 'Counter POS' },
+            { key: 'allowCustomBranding', label: 'Custom Branding' },
+          ].map((item) => {
+            const k = item.key as keyof FreeTrialConfig;
+            return (
+              <label key={item.key} className="flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(trialCfg[k])}
+                  onChange={(e) => setTrialCfg({ ...trialCfg, [k]: e.target.checked })}
+                />
+                <span>{item.label}</span>
+              </label>
+            );
+          })}
+        </div>
+
+        <div className="flex justify-end pt-2 border-t border-slate-100">
+          <button
+            type="submit"
+            disabled={savingTrial}
+            className="px-4 py-2 bg-slate-900 hover:bg-black disabled:opacity-50 text-white rounded-lg font-bold flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Save className="w-3.5 h-3.5" />
+            {savingTrial ? 'Saving Trial Config...' : 'Save Free Trial Settings'}
+          </button>
+        </div>
+      </form>
 
       {loading ? (
         <div className="py-16 flex justify-center text-xs text-slate-500 gap-2">

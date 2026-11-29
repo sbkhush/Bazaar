@@ -13,7 +13,7 @@ import { ImageUploader } from '../components/common/ImageUploader';
 import { useAuth } from '../context/AuthContext';
 
 export const ShopSubscriptionPage: React.FC = () => {
-  const { shopId, shop, plan: currentPlan, isReadOnly } = useDashboard();
+  const { shopId, shop, plan: currentPlan, trialInfo, isExpired, isReadOnly } = useDashboard();
   const { currentUser } = useAuth();
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
@@ -97,12 +97,14 @@ export const ShopSubscriptionPage: React.FC = () => {
     );
   }
 
+  const upgradeablePlans = plans.filter((p) => p.id !== 'free-trial');
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-extrabold text-slate-900">Subscription Plan &amp; Billing</h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          View plan quotas, submit subscription payment proofs, and track Super Admin approvals.
+          View plan quotas, track your Free Trial schedule, submit payment proofs, and review approvals.
         </p>
       </div>
 
@@ -119,6 +121,41 @@ export const ShopSubscriptionPage: React.FC = () => {
         </div>
       )}
 
+      {/* Free Trial Banner */}
+      {trialInfo.isTrial && (
+        <div
+          className={`rounded-2xl border p-5 space-y-3 text-xs ${
+            trialInfo.isTrialExpired
+              ? 'bg-rose-50 border-rose-200 text-rose-950'
+              : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-extrabold">
+                {trialInfo.isTrialExpired
+                  ? 'Free Trial Expired — Upgrade to Resume Full Editing'
+                  : `Free Trial Active — ${trialInfo.daysRemaining} ${trialInfo.daysRemaining === 1 ? 'Day' : 'Days'} Remaining`}
+              </h3>
+              <p className="text-slate-700 mt-0.5 tabular-nums">
+                Started:{' '}
+                {trialInfo.trialStartDate ? new Date(trialInfo.trialStartDate).toLocaleDateString('en-PK') : 'N/A'}{' '}
+                · Ends:{' '}
+                {trialInfo.trialEndDate ? new Date(trialInfo.trialEndDate).toLocaleDateString('en-PK') : 'N/A'} · Price: Rs. 0
+              </p>
+            </div>
+            <span className="font-mono font-bold tabular-nums text-xs">
+              {trialInfo.isTrialExpired ? '0 days left' : `${trialInfo.daysRemaining} / ${trialInfo.trialDurationDays || 14} days`}
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-700">
+            {trialInfo.isTrialExpired
+              ? 'Your existing products, orders, categories, and customer records remain completely intact. Select any paid tier below and submit EasyPaisa, JazzCash, or Bank Transfer proof to reactivate immediately.'
+              : `Includes ${currentPlan.maxProducts === -1 ? 'Unlimited' : currentPlan.maxProducts} products · ${currentPlan.maxRecords ?? currentPlan.maxProducts} service records · ${currentPlan.maxStorageMB} MB storage · ${currentPlan.maxStaff} staff seats · ${trialInfo.allowImageUploads ? 'Image uploads enabled' : 'Image uploads disabled'}.`}
+          </p>
+        </div>
+      )}
+
       {/* Active Subscription Summary */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
         <div>
@@ -127,8 +164,8 @@ export const ShopSubscriptionPage: React.FC = () => {
         </div>
         <div>
           <span className="text-slate-500 block">Status</span>
-          <strong className="text-base font-extrabold uppercase text-[#065F46]">
-            {shop?.subscription?.status || 'active'}
+          <strong className={`text-base font-extrabold uppercase ${isExpired ? 'text-rose-700' : 'text-[#065F46]'}`}>
+            {isExpired ? 'expired' : shop?.subscription?.status || 'active'}
           </strong>
         </div>
         <div>
@@ -139,9 +176,9 @@ export const ShopSubscriptionPage: React.FC = () => {
         </div>
         <div>
           <span className="text-slate-500 block">Renewal / Expiry Date</span>
-          <strong className="text-slate-900">
+          <strong className="text-slate-900 tabular-nums">
             {shop?.subscription?.expiryDate
-              ? new Date(shop.subscription.expiryDate).toLocaleDateString()
+              ? new Date(shop.subscription.expiryDate).toLocaleDateString('en-PK')
               : 'N/A'}
           </strong>
         </div>
@@ -154,14 +191,14 @@ export const ShopSubscriptionPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setBillingCycle('monthly')}
-            className={`px-3 py-1 rounded-md ${billingCycle === 'monthly' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
+            className={`px-3 py-1 rounded-md whitespace-nowrap ${billingCycle === 'monthly' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
           >
             Monthly
           </button>
           <button
             type="button"
             onClick={() => setBillingCycle('yearly')}
-            className={`px-3 py-1 rounded-md ${billingCycle === 'yearly' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
+            className={`px-3 py-1 rounded-md whitespace-nowrap ${billingCycle === 'yearly' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}
           >
             Yearly
           </button>
@@ -169,9 +206,9 @@ export const ShopSubscriptionPage: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {plans.map((p) => {
+        {upgradeablePlans.map((p) => {
           const price = billingCycle === 'yearly' ? p.yearlyPrice : p.monthlyPrice;
-          const isCurrent = p.id === currentPlan.id;
+          const isCurrent = p.id === currentPlan.id && !trialInfo.isTrial;
           return (
             <div key={p.id} className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between space-y-4 text-xs">
               <div className="space-y-2.5">
@@ -196,7 +233,7 @@ export const ShopSubscriptionPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSelectedPlan(p)}
-                  className="w-full py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl font-bold"
+                  className="w-full py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl font-bold whitespace-nowrap"
                 >
                   {isCurrent ? 'Renew Plan' : `Upgrade to ${p.name}`}
                 </button>

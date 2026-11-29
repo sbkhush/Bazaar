@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -12,6 +12,7 @@ import {
   PlanFeatures,
   BusinessType,
   IndustryGroup,
+  FreeTrialConfig,
 } from '../types';
 import {
   buildIndustryPublicPath,
@@ -21,14 +22,33 @@ import {
   DEFAULT_SUBSCRIPTION_PLANS,
   INITIAL_SETTINGS,
   DEFAULT_SHOP_ID,
+  DEFAULT_FREE_TRIAL_CONFIG,
+  DEFAULT_PLATFORM_SETTINGS,
 } from '../data/seedData';
 import {
   getShopById,
   getSubscriptionPlans,
   getShopSubscriptionStatus,
   getPlatformSettings,
+  normalizeFreeTrialConfig,
+  syncShopTrialNotifications,
 } from '../services/platformService';
 import { getShopSettings } from '../services/tenantService';
+
+export interface TrialContextInfo {
+  isTrial: boolean;
+  isTrialExpired: boolean;
+  daysRemaining: number;
+  reminderStage: 7 | 3 | 1 | null;
+  trialStartDate?: string;
+  trialEndDate?: string;
+  trialDurationDays?: number;
+  convertedFromTrial: boolean;
+  allowImageUploads: boolean;
+  allowCustomerManagement: boolean;
+  allowCategoryFeatures: boolean;
+  allowBasicReports: boolean;
+}
 
 interface DashboardContextType {
   shopId: string;
@@ -38,6 +58,9 @@ interface DashboardContextType {
   publicStorePath: string;
   settings: StoreSettings;
   plan: SubscriptionPlan;
+  freeTrialConfig: FreeTrialConfig;
+  trialInfo: TrialContextInfo;
+  platformWhatsapp: string;
   loading: boolean;
   isReadOnly: boolean;
   userRole: StaffRole;
@@ -51,25 +74,33 @@ interface DashboardContextType {
 const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
 
 export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentUser, isSuperAdmin, shopMemberships, activeShopId } = useAuth();
+  const { currentUser, loading: authLoading, isSuperAdmin, shopMemberships, activeShopId } = useAuth();
   const [searchParams] = useSearchParams();
   const inspectShopId = searchParams.get('inspectShopId');
 
   const isInspecting = Boolean(inspectShopId && isSuperAdmin);
+  const validatedActiveShopId =
+    activeShopId && (isSuperAdmin || shopMemberships.some((m) => m.shopId === activeShopId))
+      ? activeShopId
+      : null;
   const resolvedShopId = isInspecting
     ? inspectShopId!
-    : activeShopId || shopMemberships[0]?.shopId || (isSuperAdmin ? DEFAULT_SHOP_ID : '');
+    : validatedActiveShopId || shopMemberships[0]?.shopId || (isSuperAdmin ? DEFAULT_SHOP_ID : '');
 
   const [shop, setShop] = useState<Shop | null>(null);
   const [settings, setSettings] = useState<StoreSettings>(INITIAL_SETTINGS);
   const [plan, setPlan] = useState<SubscriptionPlan>(DEFAULT_SUBSCRIPTION_PLANS[0]);
+  const [freeTrialConfig, setFreeTrialConfig] = useState<FreeTrialConfig>(DEFAULT_FREE_TRIAL_CONFIG);
+  const [platformWhatsapp, setPlatformWhatsapp] = useState<string>(DEFAULT_PLATFORM_SETTINGS.whatsappNumber);
   const [gracePeriodDays, setGracePeriodDays] = useState<number>(5);
   const [userRole, setUserRole] = useState<StaffRole>('shop_owner');
   const [permissions, setPermissions] = useState<StaffPermission[]>([]);
   const [loading, setLoading] = useState(true);
+  const syncedTrialShopRef = useRef<string | null>(null);
 
   const loadWorkspace = useCallback(async () => {
-    if (!resolvedShopId) {
+    if (authLoading) return;
+    if (!resolvedShopId || !currentUser) {
       setShop(null);
       setLoading(false);
       return;
@@ -77,8 +108,14 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     setLoading(true);
     try {
-      const [s, stg, plans, platformCfg] = await Promise.all([
-        getShopById(resolvedShopId),
+      const s = await getShopById(resolvedShopId);
+      if (!s) {
+        setShop(null);
+        setLoading(false);
+        return;
+      }
+
+      const [stg, plans, platformCfg] = await Promise.all([
         getShopSettings(resolvedShopId),
         getSubscriptionPlans(),
         getPlatformSettings().catch(() => null),
@@ -89,18 +126,59 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (platformCfg?.gracePeriodDays !== undefined) {
         setGracePeriodDays(platformCfg.gracePeriodDays);
       }
+      if (platformCfg?.whatsappNumber) {
+        setPlatformWhatsapp(platformCfg.whatsappNumber);
+      }
+      const normalizedTrial = normalizeFreeTrialConfig(platformCfg?.freeTrialConfig);
+      setFreeTrialConfig(normalizedTrial);
 
       const matchedPlan =
         plans.find((p) => p.id === s?.subscription?.planId) ||
+        DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === s?.subscription?.planId) ||
         DEFAULT_SUBSCRIPTION_PLANS[0];
-      setPlan(matchedPlan);
+
+      const isOnTrial =
+        s?.subscription?.planId === 'free-trial' ||
+        s?.subscription?.status === 'trial' ||
+        Boolean(s?.subscription?.isTrial);
+
+      if (isOnTrial) {
+        setPlan({
+          ...matchedPlan,
+          name: normalizedTrial.planName || matchedPlan.name,
+          durationDays: normalizedTrial.durationDays,
+          maxProducts: normalizedTrial.maxProducts,
+          maxRecords: normalizedTrial.maxRecords,
+          maxStorageMB: normalizedTrial.maxStorageMB,
+          maxStaff: normalizedTrial.maxStaff,
+          features: {
+            ...matchedPlan.features,
+            customBranding: normalizedTrial.allowCustomBranding,
+            pos: normalizedTrial.allowPos,
+            analytics: normalizedTrial.allowBasicReports,
+            gymModule: normalizedTrial.allowCategoryFeatures,
+            clinicModule: normalizedTrial.allowCategoryFeatures,
+            carwashModule: normalizedTrial.allowCategoryFeatures,
+            dealerModule: normalizedTrial.allowCategoryFeatures,
+            barberModule: normalizedTrial.allowCategoryFeatures,
+            milkModule: normalizedTrial.allowCategoryFeatures,
+          },
+        });
+      } else {
+        setPlan(matchedPlan);
+      }
+
+      if (!isInspecting && syncedTrialShopRef.current !== s.id) {
+        syncedTrialShopRef.current = s.id;
+        syncShopTrialNotifications(s).catch(() => {});
+      }
 
       if (isInspecting || isSuperAdmin || s?.ownerId === currentUser?.uid) {
         setUserRole('shop_owner');
         setPermissions([]);
       } else if (currentUser?.uid) {
-        const staffSnap = await getDoc(doc(db, 'shops', resolvedShopId, 'staff', currentUser.uid));
-        if (staffSnap.exists()) {
+        const staffSnap = await getDoc(doc(db, 'shops', resolvedShopId, 'staff', currentUser.uid)).catch(() => null);
+        if (staffSnap && staffSnap.exists()) {
           const data = staffSnap.data();
           setUserRole((data.role as StaffRole) || 'shop_staff');
           setPermissions((data.permissions as StaffPermission[]) || ['overview']);
@@ -108,16 +186,33 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } catch (err) {
       console.warn('Dashboard workspace load note:', err);
+      setShop(null);
     } finally {
       setLoading(false);
     }
-  }, [resolvedShopId, isInspecting, isSuperAdmin, currentUser?.uid]);
+  }, [authLoading, resolvedShopId, isInspecting, isSuperAdmin, currentUser]);
 
   useEffect(() => {
     loadWorkspace();
   }, [loadWorkspace]);
 
-  const { isSuspended, isExpired } = getShopSubscriptionStatus(shop, gracePeriodDays);
+  const subStatus = getShopSubscriptionStatus(shop, gracePeriodDays);
+  const { isSuspended, isExpired } = subStatus;
+
+  const trialInfo: TrialContextInfo = {
+    isTrial: subStatus.isTrial,
+    isTrialExpired: subStatus.isTrialExpired,
+    daysRemaining: subStatus.daysRemaining,
+    reminderStage: subStatus.reminderStage,
+    trialStartDate: shop?.subscription?.trialStartDate || shop?.subscription?.startDate,
+    trialEndDate: shop?.subscription?.trialEndDate || shop?.subscription?.expiryDate,
+    trialDurationDays: shop?.subscription?.trialDurationDays || freeTrialConfig.durationDays,
+    convertedFromTrial: Boolean(shop?.subscription?.convertedFromTrial),
+    allowImageUploads: subStatus.isTrial ? freeTrialConfig.allowImageUploads : true,
+    allowCustomerManagement: subStatus.isTrial ? freeTrialConfig.allowCustomerManagement : true,
+    allowCategoryFeatures: subStatus.isTrial ? freeTrialConfig.allowCategoryFeatures : true,
+    allowBasicReports: subStatus.isTrial ? freeTrialConfig.allowBasicReports : true,
+  };
 
   const hasPermission = (perm: StaffPermission): boolean => {
     if (isInspecting || isSuperAdmin || userRole === 'shop_owner' || userRole === 'shop_admin') {
@@ -145,6 +240,9 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         publicStorePath,
         settings,
         plan,
+        freeTrialConfig,
+        trialInfo,
+        platformWhatsapp,
         loading,
         isReadOnly: isInspecting,
         userRole,

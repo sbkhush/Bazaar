@@ -26,7 +26,10 @@ export const CarWashOverviewPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
-    if (!shopId) return;
+    if (!shopId || shop?.id !== shopId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const [j, p] = await Promise.all([
@@ -42,7 +45,7 @@ export const CarWashOverviewPage: React.FC = () => {
 
   useEffect(() => {
     load();
-  }, [shopId]);
+  }, [shopId, shop?.id]);
 
   if (loading) {
     return (

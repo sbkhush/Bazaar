@@ -38,6 +38,11 @@ import {
   Handshake,
   Wallet,
   ClipboardList,
+  Scissors,
+  Droplets,
+  CalendarRange,
+  Clock,
+  MessageCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { DashboardProvider, useDashboard } from './DashboardContext';
@@ -81,6 +86,9 @@ const NAV_ICONS: Record<NavIconKey, any> = {
   packages: Package,
   deals: Handshake,
   payments: Wallet,
+  barber_services: Scissors,
+  milk_deliveries: Droplets,
+  milk_plans: CalendarRange,
 };
 
 const DashboardShell: React.FC = () => {
@@ -99,6 +107,8 @@ const DashboardShell: React.FC = () => {
     shop,
     businessType,
     publicStorePath,
+    trialInfo,
+    platformWhatsapp,
     loading: dashLoading,
     isReadOnly,
     isSuspended,
@@ -113,10 +123,12 @@ const DashboardShell: React.FC = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (shopId) {
+    if (shopId && shop?.id === shopId) {
       getShopNotifications(shopId).then(setNotifications).catch(() => {});
+    } else {
+      setNotifications([]);
     }
-  }, [shopId]);
+  }, [shopId, shop?.id]);
 
   if (authLoading || dashLoading) {
     return (
@@ -165,6 +177,34 @@ const DashboardShell: React.FC = () => {
             <Link to="/register" className="flex-1 py-2.5 bg-[#065F46] text-white rounded-xl text-xs font-bold">
               Create Your Store
             </Link>
+            <Link to="/" className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold">
+              Platform Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!shop) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4">
+          <Store className="w-10 h-10 text-amber-600 mx-auto" />
+          <h1 className="text-xl font-extrabold text-slate-900">Store Workspace Unavailable</h1>
+          <p className="text-xs text-slate-600">
+            The selected store could not be loaded or your access has been removed.
+          </p>
+          <div className="flex gap-2.5 pt-2">
+            {isSuperAdmin ? (
+              <Link to="/super-admin/shops" className="flex-1 py-2.5 bg-[#065F46] text-white rounded-xl text-xs font-bold">
+                Super Admin Shops
+              </Link>
+            ) : (
+              <Link to="/register" className="flex-1 py-2.5 bg-[#065F46] text-white rounded-xl text-xs font-bold">
+                Create New Store
+              </Link>
+            )}
             <Link to="/" className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold">
               Platform Home
             </Link>
@@ -312,17 +352,62 @@ const DashboardShell: React.FC = () => {
         )}
 
         {(isSuspended || isExpired) && (
-          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2 no-print">
+          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2 no-print">
             <div className="flex items-center gap-2 font-medium">
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
               <span>
                 {isSuspended
                   ? 'Your storefront is currently suspended or inactive. Public shoppers see a maintenance notice.'
-                  : 'Your subscription has expired. Renew your plan to keep publishing products seamlessly.'}
+                  : trialInfo.isTrialExpired
+                  ? 'Your Free Trial has expired. All products, orders, categories, and customer records remain safely preserved in read-only mode—upgrade to resume publishing.'
+                  : 'Your subscription has expired. All existing store data is preserved—renew your plan to keep publishing seamlessly.'}
               </span>
             </div>
-            <Link to="/dashboard/subscription" className="px-3 py-1 bg-amber-900 text-white rounded-lg font-bold">
-              Manage Subscription
+            <div className="flex items-center gap-2 shrink-0">
+              {platformWhatsapp && (
+                <a
+                  href={`https://wa.me/${platformWhatsapp.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Assalam-o-Alaikum, I want to upgrade my SB Khush store "${shop?.name || ''}" (${shop?.slug || ''}).`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1 border border-amber-300 bg-white text-amber-900 rounded-lg font-semibold flex items-center gap-1 whitespace-nowrap"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Support
+                </a>
+              )}
+              <Link to="/dashboard/subscription" className="px-3 py-1 bg-amber-900 text-white rounded-lg font-bold whitespace-nowrap">
+                Upgrade Plan
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {!isSuspended && !isExpired && trialInfo.isTrial && (
+          <div
+            className={`border-b px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 no-print ${
+              trialInfo.reminderStage === 1
+                ? 'bg-rose-50 border-rose-200 text-rose-950'
+                : trialInfo.reminderStage === 3 || trialInfo.reminderStage === 7
+                ? 'bg-amber-50 border-amber-200 text-amber-950'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+            }`}
+          >
+            <div className="flex items-center gap-2 font-medium">
+              <Clock className="w-4 h-4 shrink-0" />
+              <span className="tabular-nums">
+                <strong>
+                  Free Trial: {trialInfo.daysRemaining} {trialInfo.daysRemaining === 1 ? 'day' : 'days'} remaining
+                </strong>
+                {trialInfo.trialEndDate ? ` · Ends ${new Date(trialInfo.trialEndDate).toLocaleDateString('en-PK')}` : ''}
+                {trialInfo.reminderStage === 1 && ' · Final day reminder: upgrade today to prevent interruption.'}
+                {trialInfo.reminderStage === 3 && ' · 3-day reminder: select a paid tier anytime.'}
+                {trialInfo.reminderStage === 7 && ' · 7-day reminder: your shop data stays safe after trial.'}
+              </span>
+            </div>
+            <Link
+              to="/dashboard/subscription"
+              className="px-3 py-1 bg-slate-900 hover:bg-black text-white rounded-lg font-bold whitespace-nowrap shrink-0"
+            >
+              View Plans &amp; Upgrade
             </Link>
           </div>
         )}

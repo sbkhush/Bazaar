@@ -16,9 +16,14 @@ import { MarketBuyingGuide } from '../components/shop/MarketBuyingGuide';
 import { formatPKR } from '../data/seedData';
 import { useTenant } from '../context/TenantContext';
 import { DynamicSeoHead } from '../components/common/DynamicSeoHead';
+import { getStorefrontTheme, resolveThemeColors } from '../config/storefrontThemes';
+import { getAccessibleContrastText } from '../utils/storefrontHero';
 
 export const ShopPage: React.FC = () => {
   const { shopId, shop, settings, plan } = useTenant();
+  const theme = getStorefrontTheme(shop?.businessType);
+  const { primaryColor: brandColor } = resolveThemeColors(theme, settings);
+  const brandContrast = getAccessibleContrastText(brandColor);
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -146,7 +151,13 @@ export const ShopPage: React.FC = () => {
       {/* Top Breadcrumb & Title */}
       <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <span
+            className="text-[11px] font-bold uppercase tracking-wider"
+            style={{ color: brandColor }}
+          >
+            {theme.taglineLabel}
+          </span>
+          <h1 className={`text-2xl sm:text-3xl mt-0.5 ${theme.headingFontClass} ${theme.headingTextClass}`}>
             {selectedCategory
               ? categories.find((c) => c.slug === selectedCategory)?.name || 'Category Collection'
               : searchQuery
@@ -155,7 +166,7 @@ export const ShopPage: React.FC = () => {
               ? 'Featured Deals & Flash Sale'
               : `${settings.siteName} Catalog`}
           </h1>
-          <p className="text-xs text-slate-500 mt-1 tabular-nums">
+          <p className={`text-xs mt-1 tabular-nums ${theme.mutedTextClass}`}>
             Showing {filteredProducts.length} products available for delivery & pickup
           </p>
         </div>
@@ -200,14 +211,14 @@ export const ShopPage: React.FC = () => {
 
       <div className="flex gap-8 items-start">
         {/* Desktop Sidebar Filters */}
-        <aside className="w-64 shrink-0 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hidden lg:block space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-              <Filter className="w-4 h-4 text-emerald-700" /> Filter Catalog
+        <aside className={`w-64 shrink-0 p-5 rounded-2xl border shadow-xs hidden lg:block space-y-6 ${theme.surfaceClass} ${theme.borderClass}`}>
+          <div className={`flex items-center justify-between border-b pb-3 ${theme.borderClass}`}>
+            <h3 className={`font-bold text-sm flex items-center gap-2 ${theme.headingTextClass}`}>
+              <Filter className="w-4 h-4" style={{ color: brandColor }} /> Filter Catalog
             </h3>
             <button
               onClick={handleResetFilters}
-              className="text-[11px] text-slate-400 hover:text-emerald-700 font-semibold flex items-center gap-1"
+              className="text-[11px] text-slate-400 hover:text-slate-700 font-semibold flex items-center gap-1"
             >
               <RotateCcw className="w-3 h-3" /> Reset
             </button>
@@ -222,7 +233,7 @@ export const ShopPage: React.FC = () => {
                 placeholder="Search..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-emerald-600"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-slate-400"
               />
             </div>
           </div>
@@ -240,14 +251,20 @@ export const ShopPage: React.FC = () => {
                 }}
                 className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs transition ${
                   selectedCategory === ''
-                    ? 'bg-emerald-50 text-emerald-800 font-bold'
+                    ? 'font-bold'
                     : 'text-slate-600 hover:bg-slate-50'
                 }`}
+                style={
+                  selectedCategory === ''
+                    ? { backgroundColor: `${brandColor}14`, color: brandColor }
+                    : undefined
+                }
               >
                 All Categories ({products.length})
               </button>
               {categories.map((cat) => {
                 const count = products.filter((p) => p.category === cat.slug).length;
+                const active = selectedCategory === cat.slug;
                 return (
                   <button
                     key={cat.id}
@@ -257,10 +274,13 @@ export const ShopPage: React.FC = () => {
                       setSearchParams({ category: cat.slug });
                     }}
                     className={`w-full text-left flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition ${
-                      selectedCategory === cat.slug
-                        ? 'bg-emerald-50 text-emerald-800 font-bold'
-                        : 'text-slate-600 hover:bg-slate-50'
+                      active ? 'font-bold' : 'text-slate-600 hover:bg-slate-50'
                     }`}
+                    style={
+                      active
+                        ? { backgroundColor: `${brandColor}14`, color: brandColor }
+                        : undefined
+                    }
                   >
                     <span>{cat.name}</span>
                     <span className="text-[10px] text-slate-400 tabular-nums">({count})</span>
@@ -273,7 +293,9 @@ export const ShopPage: React.FC = () => {
           <div>
             <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-2">
               <span>Max Price</span>
-              <span className="text-emerald-700 font-bold tabular-nums">{formatPKR(priceMax)}</span>
+              <span className="font-bold tabular-nums" style={{ color: brandColor }}>
+                {formatPKR(priceMax)}
+              </span>
             </div>
             <input
               type="range"
@@ -282,7 +304,8 @@ export const ShopPage: React.FC = () => {
               step="500"
               value={priceMax}
               onChange={(e) => setPriceMax(Number(e.target.value))}
-              className="w-full accent-emerald-700"
+              className="w-full"
+              style={{ accentColor: brandColor }}
             />
             <div className="flex justify-between text-[10px] text-slate-400 mt-1 tabular-nums">
               <span>Rs. 500</span>
@@ -384,7 +407,7 @@ export const ShopPage: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-semibold mb-2 tabular-nums">
-                    Max Price: <span className="text-emerald-700">{formatPKR(priceMax)}</span>
+                    Max Price: <span style={{ color: brandColor }}>{formatPKR(priceMax)}</span>
                   </label>
                   <input
                     type="range"
@@ -393,7 +416,8 @@ export const ShopPage: React.FC = () => {
                     step="500"
                     value={priceMax}
                     onChange={(e) => setPriceMax(Number(e.target.value))}
-                    className="w-full accent-emerald-700"
+                    className="w-full"
+                    style={{ accentColor: brandColor }}
                   />
                 </div>
 
@@ -402,7 +426,8 @@ export const ShopPage: React.FC = () => {
                     type="checkbox"
                     checked={inStockOnly}
                     onChange={(e) => setInStockOnly(e.target.checked)}
-                    className="rounded text-emerald-700"
+                    className="rounded"
+                    style={{ accentColor: brandColor }}
                   />
                   In Stock Only
                 </label>
@@ -420,7 +445,8 @@ export const ShopPage: React.FC = () => {
                 </button>
                 <button
                   onClick={() => setMobileFilterOpen(false)}
-                  className="flex-1 py-2.5 bg-emerald-800 text-white rounded-xl text-xs font-bold"
+                  className="flex-1 py-2.5 rounded-xl text-xs font-bold"
+                  style={{ backgroundColor: brandColor, color: brandContrast }}
                 >
                   Show ({filteredProducts.length})
                 </button>
@@ -434,16 +460,19 @@ export const ShopPage: React.FC = () => {
           {loading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 animate-pulse">
               {[...Array(6)].map((_, i) => (
-                <div key={i} className="aspect-square bg-slate-100 rounded-2xl" />
+                <div key={i} className={`${theme.cardAspectClass} bg-slate-200/70 ${theme.cardRadiusClass}`} />
               ))}
             </div>
           ) : filteredProducts.length === 0 ? (
-            <div className="text-center py-16 bg-white rounded-2xl border border-slate-100 p-8 shadow-xs">
-              <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center mx-auto mb-4">
+            <div className={`text-center py-16 rounded-2xl border p-8 shadow-xs ${theme.surfaceClass} ${theme.borderClass}`}>
+              <div
+                className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
+                style={{ backgroundColor: `${brandColor}14`, color: brandColor }}
+              >
                 <Search className="w-8 h-8" />
               </div>
-              <h3 className="text-lg font-bold text-slate-800 mb-1">No products found</h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto mb-5">
+              <h3 className={`text-lg font-bold mb-1 ${theme.headingTextClass}`}>No products found</h3>
+              <p className={`text-xs max-w-sm mx-auto mb-5 ${theme.mutedTextClass}`}>
                 {products.length === 0
                   ? `${settings.siteName} has not added products to this catalog yet.`
                   : "We couldn't find any products matching your filters. Try resetting the filters."}
@@ -451,7 +480,8 @@ export const ShopPage: React.FC = () => {
               {products.length > 0 && (
                 <button
                   onClick={handleResetFilters}
-                  className="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-sm"
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold transition shadow-sm"
+                  style={{ backgroundColor: brandColor, color: brandContrast }}
                 >
                   Reset All Filters
                 </button>

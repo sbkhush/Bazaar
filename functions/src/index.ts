@@ -1,5 +1,5 @@
 import * as crypto from 'node:crypto';
-import { initializeApp } from 'firebase-admin/app';
+import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
@@ -8,18 +8,30 @@ import { defineSecret } from 'firebase-functions/params';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { CALLABLE_CORS_OPTIONS, withCallableCors } from './cors';
 
 setGlobalOptions({ region: 'us-central1' });
 
 const cnicHmacSecret = defineSecret('CNIC_HMAC_SECRET');
 
-const app = initializeApp();
+const PROJECT_ID =
+  process.env.GCLOUD_PROJECT ||
+  process.env.GCP_PROJECT ||
+  process.env.GOOGLE_CLOUD_PROJECT ||
+  'primeval-objective-t8chg';
 const FIRESTORE_DB_ID =
   process.env.FIRESTORE_DATABASE_ID ||
   'ai-studio-bazaarpkecommerc-94c8ec32-7dba-4ff3-a6e4-6aa9072c863c';
 const STORAGE_BUCKET =
   process.env.FIREBASE_STORAGE_BUCKET ||
-  'primeval-objective-t8chg.firebasestorage.app';
+  `${PROJECT_ID}.firebasestorage.app`;
+
+const app = getApps().length
+  ? getApp()
+  : initializeApp({
+      projectId: PROJECT_ID,
+      storageBucket: STORAGE_BUCKET,
+    });
 const db = getFirestore(app, FIRESTORE_DB_ID);
 const auth = getAuth(app);
 const storage = getStorage(app);
@@ -59,7 +71,7 @@ function computeCnicHmacServer(normalizedCnic: string): string {
 
 const RESERVED_SLUGS = new Set([
   'admin', 'super-admin', 'dashboard', 'login', 'merchant', 'register', 'api',
-  's', 'shop', 'gym', 'clinic', 'carwash', 'dealer',
+  's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk',
   'cart', 'checkout', 'account', 'tracking',
   'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
   'privacy-policy', 'terms-and-conditions', 'contact',
@@ -76,6 +88,8 @@ const ALLOWED_BUSINESS_TYPES = new Set([
   'clinic',
   'carwash',
   'car_dealer',
+  'barber_shop',
+  'milk_shop',
   'other_retail',
 ]);
 
@@ -109,10 +123,18 @@ function getDefaultCategoriesForBusinessTypeServer(businessType: string) {
         { name: 'Mother & Baby Care', slug: 'baby-care', description: 'Infant nutrition, diapers & baby care', order: 3 },
         { name: 'Medical Devices', slug: 'medical-devices', description: 'Thermometers, BP monitors & glucometers', order: 4 },
       ];
+    case 'milk_shop':
+      return [
+        { name: 'Fresh Milk & Cream', slug: 'fresh-milk', description: 'Pure buffalo milk, cow milk & malai cream', order: 1 },
+        { name: 'Yogurt & Lassi', slug: 'yogurt-lassi', description: 'Fresh dahi, matka curd & sweet/namkeen lassi', order: 2 },
+        { name: 'Butter & Desi Ghee', slug: 'butter-ghee', description: 'Homemade white makkhan & pure desi ghee', order: 3 },
+        { name: 'Cheese & Dairy Essentials', slug: 'cheese-paneer', description: 'Fresh paneer, khoya, barfi & flavoured milk', order: 4 },
+      ];
     case 'gym':
     case 'clinic':
     case 'carwash':
     case 'car_dealer':
+    case 'barber_shop':
       return [];
     case 'other_retail':
       return [
@@ -336,7 +358,7 @@ export const onSalesMemberWritten = onDocumentWritten(
   }
 );
 
-export const syncMyCustomClaims = onCall({ cors: true }, async (request) => {
+export const syncMyCustomClaims = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
   if (!request.auth?.uid) {
     throw new HttpsError('unauthenticated', 'Must be signed in.');
   }
@@ -347,7 +369,7 @@ export const syncMyCustomClaims = onCall({ cors: true }, async (request) => {
  * Idempotent Transactional Payment Approval:
  * Prevents duplicate concurrent approvals from double-extending expiry dates.
  */
-export const approvePlatformPayment = onCall({ cors: true }, async (request) => {
+export const approvePlatformPayment = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -408,9 +430,11 @@ export const approvePlatformPayment = onCall({ cors: true }, async (request) => 
       reviewedAt: nowIso,
     });
 
+    const wasTrial = Boolean(currentSub.isTrial || currentSub.status === 'trial' || currentSub.planId === 'free-trial');
+
     tx.update(shopRef, {
       status: 'active',
-      subscription: {
+      subscription: stripUndefinedFields({
         planId: payment.planId,
         planName: payment.planName,
         status: 'active',
@@ -419,7 +443,15 @@ export const approvePlatformPayment = onCall({ cors: true }, async (request) => 
         startDate: isSamePlanActive && currentSub.startDate ? currentSub.startDate : nowIso,
         expiryDate: nextExpiryIso,
         isFreeOverride: false,
-      },
+        isTrial: false,
+        isTrialUsed: Boolean(wasTrial || currentSub.isTrialUsed),
+        trialStartDate: currentSub.trialStartDate,
+        trialEndDate: currentSub.trialEndDate,
+        trialDurationDays: currentSub.trialDurationDays,
+        convertedFromTrial: Boolean(wasTrial || currentSub.convertedFromTrial),
+        convertedAt: wasTrial ? nowIso : currentSub.convertedAt,
+        trialEndedReason: wasTrial ? 'converted' : currentSub.trialEndedReason,
+      }),
       updatedAt: nowIso,
     });
 
@@ -446,7 +478,7 @@ export const approvePlatformPayment = onCall({ cors: true }, async (request) => 
   return result;
 });
 
-export const rejectPlatformPayment = onCall({ cors: true }, async (request) => {
+export const rejectPlatformPayment = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -489,7 +521,7 @@ export const rejectPlatformPayment = onCall({ cors: true }, async (request) => {
   return { ok: true };
 });
 
-export const updateShopStatusAdmin = onCall({ cors: true }, async (request) => {
+export const updateShopStatusAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -521,7 +553,7 @@ export const updateShopStatusAdmin = onCall({ cors: true }, async (request) => {
   return { ok: true, status };
 });
 
-export const assignShopSubscriptionAdmin = onCall({ cors: true }, async (request) => {
+export const assignShopSubscriptionAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -548,19 +580,25 @@ export const assignShopSubscriptionAdmin = onCall({ cors: true }, async (request
   const nowIso = now.toISOString();
   const expiryIso = new Date(now.getTime() + days * 86400000).toISOString();
 
+  const isTrialAssign = status === 'trial' || plan.id === 'free-trial';
   const batch = db.batch();
   batch.update(db.collection('shops').doc(cleanShopId), {
     status: 'active',
-    subscription: {
+    subscription: stripUndefinedFields({
       planId: plan.id,
       planName: plan.name,
-      status: status || 'active',
+      status: status || (plan.id === 'free-starter' ? 'free' : 'active'),
       billingCycle: billingCycle || 'monthly',
-      pricePaid: isFreeOverride ? 0 : Number(pricePaid ?? (billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice)),
+      pricePaid: isFreeOverride || isTrialAssign ? 0 : Number(pricePaid ?? (billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice)),
       startDate: nowIso,
       expiryDate: expiryIso,
       isFreeOverride: Boolean(isFreeOverride),
-    },
+      isTrial: isTrialAssign,
+      trialStartDate: isTrialAssign ? nowIso : undefined,
+      trialEndDate: isTrialAssign ? expiryIso : undefined,
+      trialDurationDays: isTrialAssign ? days : undefined,
+      isTrialUsed: isTrialAssign ? true : shopSnap.data()?.subscription?.isTrialUsed,
+    }),
     updatedAt: nowIso,
   });
 
@@ -572,7 +610,156 @@ export const assignShopSubscriptionAdmin = onCall({ cors: true }, async (request
   return { ok: true, expiryDate: expiryIso };
 });
 
-export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecret] }, async (request) => {
+export const manageShopTrialAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
+  await assertSuperAdmin(
+    request.auth?.uid,
+    request.auth?.token?.email,
+    request.auth?.token?.email_verified,
+    request.auth?.token
+  );
+  const shopId = String(request.data?.shopId || '').trim();
+  const action = String(request.data?.action || '').trim() as 'extend' | 'activate' | 'terminate';
+  const days = Math.max(1, Math.min(90, Number(request.data?.days || 14)));
+  const allowOverrideDuplicateCnic = Boolean(request.data?.allowOverrideDuplicateCnic);
+
+  if (!shopId || !['extend', 'activate', 'terminate'].includes(action)) {
+    throw new HttpsError('invalid-argument', 'Valid shopId and action (extend | activate | terminate) are required.');
+  }
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const shopRef = db.collection('shops').doc(shopId);
+
+  return db.runTransaction(async (tx) => {
+    const [shopSnap, pubSnap, settingsSnap, trialPlanSnap] = await Promise.all([
+      tx.get(shopRef),
+      tx.get(db.collection('shops_public').doc(shopId)),
+      tx.get(db.collection('platform_settings').doc('general')),
+      tx.get(db.collection('platform_plans').doc('free-trial')),
+    ]);
+
+    if (!shopSnap.exists) {
+      throw new HttpsError('not-found', `Shop ${shopId} not found.`);
+    }
+
+    const shopData = shopSnap.data()!;
+    const currentSub = shopData.subscription || {};
+    const cnicHash = String(shopData.cnicHash || '').trim();
+    const cnicRef = cnicHash ? db.collection('cnic_registry').doc(cnicHash) : null;
+    const cnicSnap = cnicRef ? await tx.get(cnicRef) : null;
+
+    let nextSubscription: Record<string, any> = { ...currentSub };
+    let logAction = '';
+    let logDetails = '';
+
+    if (action === 'activate') {
+      if (cnicSnap?.exists && cnicSnap.data()?.freeTrialUsed === true && !allowOverrideDuplicateCnic) {
+        throw new HttpsError(
+          'failed-precondition',
+          'This CNIC has already claimed its one-time Free Trial. Enable admin override if you intentionally want to grant another trial.'
+        );
+      }
+      const trialCfg = settingsSnap.exists ? settingsSnap.data()?.freeTrialConfig || {} : {};
+      const trialDays = Math.max(1, Math.min(90, Number(request.data?.days || trialCfg.durationDays || 14)));
+      const trialEndIso = new Date(now.getTime() + trialDays * 86400000).toISOString();
+      const trialPlanName = trialPlanSnap.exists ? String(trialPlanSnap.data()?.name || `${trialDays}-Day Free Trial`) : `${trialDays}-Day Free Trial`;
+
+      nextSubscription = stripUndefinedFields({
+        planId: 'free-trial',
+        planName: trialPlanName,
+        status: 'trial',
+        billingCycle: 'monthly',
+        pricePaid: 0,
+        startDate: nowIso,
+        expiryDate: trialEndIso,
+        autoRenew: false,
+        isTrial: true,
+        trialStartDate: nowIso,
+        trialEndDate: trialEndIso,
+        trialDurationDays: trialDays,
+        isTrialUsed: true,
+        convertedFromTrial: false,
+        trialRemindersSent: {},
+      });
+
+      if (cnicRef && cnicSnap?.exists) {
+        tx.set(
+          cnicRef,
+          {
+            freeTrialUsed: true,
+            freeTrialUsedAt: cnicSnap.data()?.freeTrialUsedAt || nowIso,
+            freeTrialShopId: cnicSnap.data()?.freeTrialShopId || shopId,
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        );
+      }
+      logAction = 'Activated Shop Free Trial';
+      logDetails = `Activated ${trialDays}-day Free Trial for ${shopData.name || shopId} until ${trialEndIso}`;
+    } else if (action === 'extend') {
+      const currentExpiryMs = Date.parse(String(currentSub.trialEndDate || currentSub.expiryDate || ''));
+      const baseMs = Number.isFinite(currentExpiryMs) && currentExpiryMs > now.getTime() ? currentExpiryMs : now.getTime();
+      const nextExpiryIso = new Date(baseMs + days * 86400000).toISOString();
+      const nextDuration = Math.max(days, Math.ceil((new Date(nextExpiryIso).getTime() - (Date.parse(String(currentSub.trialStartDate || currentSub.startDate || nowIso)) || now.getTime())) / 86400000));
+
+      nextSubscription = stripUndefinedFields({
+        ...currentSub,
+        planId: 'free-trial',
+        planName: currentSub.planName || 'Free Trial',
+        status: 'trial',
+        isTrial: true,
+        isTrialUsed: true,
+        trialStartDate: currentSub.trialStartDate || currentSub.startDate || nowIso,
+        trialEndDate: nextExpiryIso,
+        expiryDate: nextExpiryIso,
+        trialDurationDays: nextDuration,
+      });
+      logAction = 'Extended Shop Free Trial';
+      logDetails = `Extended Free Trial for ${shopData.name || shopId} by +${days} day(s) until ${nextExpiryIso}`;
+    } else {
+      nextSubscription = stripUndefinedFields({
+        ...currentSub,
+        status: 'expired',
+        expiryDate: nowIso,
+        trialEndDate: nowIso,
+        trialEndedReason: 'admin_terminated',
+        isTrial: Boolean(currentSub.isTrial || currentSub.planId === 'free-trial'),
+        isTrialUsed: true,
+      });
+      logAction = 'Terminated Shop Free Trial';
+      logDetails = `Terminated Free Trial early for ${shopData.name || shopId}`;
+    }
+
+    tx.update(shopRef, {
+      status: 'active',
+      subscription: nextSubscription,
+      updatedAt: nowIso,
+    });
+
+    if (pubSnap.exists) {
+      tx.set(
+        db.collection('shops_public').doc(shopId),
+        toCleanShopPublic(shopId, shopData, pubSnap.data(), 'active', nowIso)
+      );
+    }
+
+    const logId = `plog_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    tx.set(db.collection('platform_activity_logs').doc(logId), {
+      id: logId,
+      actorId: request.auth?.uid || 'super_admin',
+      actorEmail: request.auth?.token?.email || 'Super Admin',
+      action: logAction,
+      targetType: 'shop',
+      targetId: shopId,
+      details: logDetails,
+      createdAt: nowIso,
+    });
+
+    return { ok: true, subscription: nextSubscription };
+  });
+});
+
+export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmacSecret] }), async (request) => {
   const uid = request.auth?.uid;
   if (!uid) {
     throw new HttpsError('unauthenticated', 'Please sign in before registering a shop.');
@@ -589,7 +776,7 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
   const businessType = ALLOWED_BUSINESS_TYPES.has(String(data.businessType || ''))
     ? String(data.businessType)
     : 'general_store';
-  const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer'].includes(businessType);
+  const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop'].includes(businessType);
 
   const normalizedCnic = normalizeCnicServer(data.cnic);
   if (!isValidCnicServer(normalizedCnic)) {
@@ -624,6 +811,10 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
   if (hasPendingAuditShop) {
     throw new HttpsError('failed-precondition', CNIC_AUDIT_BLOCK_MESSAGE);
   }
+  const ownerAlreadyUsedTrial = ownedSnap.docs.some((docSnap) => {
+    const sub = docSnap.data()?.subscription || {};
+    return Boolean(sub.isTrialUsed || sub.isTrial || sub.planId === 'free-trial');
+  });
 
   const now = new Date();
   const nowIso = now.toISOString();
@@ -632,13 +823,17 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
   const shopRef = db.collection('shops').doc(shopId);
   const shopPubRef = db.collection('shops_public').doc(shopId);
   const planRef = db.collection('platform_plans').doc('free-starter');
+  const trialPlanRef = db.collection('platform_plans').doc('free-trial');
+  const settingsRef = db.collection('platform_settings').doc('general');
 
   const newShop = await db.runTransaction(async (tx) => {
-    const [cnicSnap, slugSnap, existingShopSnap, planSnap] = await Promise.all([
+    const [cnicSnap, slugSnap, existingShopSnap, planSnap, trialPlanSnap, settingsSnap] = await Promise.all([
       tx.get(cnicRef),
       tx.get(slugRef),
       tx.get(shopRef),
       tx.get(planRef),
+      tx.get(trialPlanRef),
+      tx.get(settingsRef),
     ]);
 
     if (cnicSnap.exists && cnicSnap.data()?.status !== 'released') {
@@ -649,9 +844,52 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
     }
 
     const planData = planSnap.exists ? planSnap.data() : null;
-    const expiryIso = new Date(
+    const trialPlanData = trialPlanSnap.exists ? trialPlanSnap.data() : null;
+    const freeTrialCfg = settingsSnap.exists ? settingsSnap.data()?.freeTrialConfig || {} : {};
+    const cnicTrialUsed = Boolean(cnicSnap.exists && cnicSnap.data()?.freeTrialUsed === true);
+    const trialEnabled = freeTrialCfg.enabled !== false;
+    const trialAutoActivate = freeTrialCfg.autoActivateOnSignup !== false;
+    const eligibleForFreeTrial = trialEnabled && trialAutoActivate && !cnicTrialUsed && !ownerAlreadyUsedTrial;
+
+    const trialDurationDays = Math.max(
+      1,
+      Math.min(90, Number(freeTrialCfg.durationDays) || Number(trialPlanData?.durationDays) || 14)
+    );
+    const trialExpiryIso = new Date(now.getTime() + trialDurationDays * 86400000).toISOString();
+    const freeExpiryIso = new Date(
       now.getTime() + (Number(planData?.durationDays) || 36500) * 86400000
     ).toISOString();
+
+    const subscriptionPayload = eligibleForFreeTrial
+      ? {
+          planId: 'free-trial',
+          planName: trialPlanData?.name || `${trialDurationDays}-Day Free Trial`,
+          status: 'trial',
+          billingCycle: 'monthly',
+          pricePaid: 0,
+          startDate: nowIso,
+          expiryDate: trialExpiryIso,
+          autoRenew: false,
+          isTrial: true,
+          trialStartDate: nowIso,
+          trialEndDate: trialExpiryIso,
+          trialDurationDays,
+          isTrialUsed: true,
+          convertedFromTrial: false,
+          trialRemindersSent: {},
+        }
+      : {
+          planId: planData?.id || 'free-starter',
+          planName: planData?.name || 'Free Plan',
+          status: 'free',
+          billingCycle: 'monthly',
+          pricePaid: 0,
+          startDate: nowIso,
+          expiryDate: freeExpiryIso,
+          autoRenew: false,
+          isTrial: false,
+          isTrialUsed: cnicTrialUsed || ownerAlreadyUsedTrial,
+        };
 
     const shopDoc = {
       id: shopId,
@@ -672,16 +910,7 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
       cnicVerified: true,
       cnicStatus: 'verified' as const,
       cnicUpdatedAt: nowIso,
-      subscription: {
-        planId: planData?.id || 'free-starter',
-        planName: planData?.name || 'Free Plan',
-        status: 'active',
-        billingCycle: 'monthly',
-        pricePaid: 0,
-        startDate: nowIso,
-        expiryDate: expiryIso,
-        autoRenew: false,
-      },
+      subscription: subscriptionPayload,
       usage: {
         productsCount: 0,
         ordersCount: 0,
@@ -694,7 +923,11 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
         heroTitle: `Welcome to ${shopName}`,
         heroSubtitle: 'Authentic curated essentials delivered across Pakistan with Cash on Delivery & Self-Pickup.',
         showTestimonials: true,
-        showBuyingGuide: Boolean(planData?.features?.buyingGuide),
+        showBuyingGuide: Boolean(
+          eligibleForFreeTrial
+            ? trialPlanData?.features?.buyingGuide
+            : planData?.features?.buyingGuide
+        ),
       },
       onboardingChecklist: {
         accountCreated: true,
@@ -707,7 +940,7 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
       updatedAt: nowIso,
     };
 
-    tx.set(cnicRef, {
+    tx.set(cnicRef, stripUndefinedFields({
       hmacKey,
       ownerId: uid,
       shopId,
@@ -715,9 +948,12 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
       cnicMasked,
       cnicLast4,
       status: 'active',
-      createdAt: nowIso,
+      freeTrialUsed: eligibleForFreeTrial || cnicTrialUsed,
+      freeTrialUsedAt: eligibleForFreeTrial ? nowIso : cnicSnap.data()?.freeTrialUsedAt,
+      freeTrialShopId: eligibleForFreeTrial ? shopId : cnicSnap.data()?.freeTrialShopId,
+      createdAt: cnicSnap.exists ? cnicSnap.data()?.createdAt || nowIso : nowIso,
       updatedAt: nowIso,
-    });
+    }));
 
     tx.set(slugRef, {
       slug: cleanSlug,
@@ -743,10 +979,25 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
         'clinic_appointments', 'clinic_patients', 'clinic_notes', 'clinic_doctors',
         'carwash_queue', 'carwash_vehicles', 'carwash_packages',
         'dealer_vehicles', 'dealer_private_pricing', 'dealer_leads', 'dealer_deals',
+        'barber_services', 'barber_staff', 'barber_appointments', 'barber_customers',
+        'dairy_subscriptions', 'dairy_deliveries', 'dairy_ledger',
       ],
       status: 'active',
       createdAt: nowIso,
     });
+
+    if (eligibleForFreeTrial) {
+      const trialNotifId = `trial_welcome_${shopId}`;
+      tx.set(shopRef.collection('notifications').doc(trialNotifId), {
+        id: trialNotifId,
+        title: `${trialDurationDays}-Day Free Trial Activated`,
+        message: `Welcome to SB Khush! Your ${trialDurationDays}-day Free Trial (PKR 0) is active until ${trialExpiryIso.slice(0, 10)}.`,
+        type: 'system',
+        isRead: false,
+        link: '/dashboard/subscription',
+        createdAt: nowIso,
+      });
+    }
 
     tx.set(db.collection('users').doc(uid).collection('shopMemberships').doc(shopId), {
       shopId,
@@ -831,7 +1082,7 @@ export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecre
   return { shop: newShop };
 });
 
-export const manageShopCnicAdmin = onCall({ secrets: [cnicHmacSecret] }, async (request) => {
+export const manageShopCnicAdmin = onCall(withCallableCors({ secrets: [cnicHmacSecret] }), async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -969,7 +1220,7 @@ export const manageShopCnicAdmin = onCall({ secrets: [cnicHmacSecret] }, async (
   return { ok: true, cnicMasked, cnicStatus: 'verified' };
 });
 
-export const deleteShopCompleteAdmin = onCall({ cors: true }, async (request) => {
+export const deleteShopCompleteAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -980,10 +1231,12 @@ export const deleteShopCompleteAdmin = onCall({ cors: true }, async (request) =>
   if (!shopId) throw new HttpsError('invalid-argument', 'shopId is required.');
 
   const nowIso = new Date().toISOString();
+  const actorEmail = request.auth?.token?.email || 'Super Admin';
   const shopRef = db.collection('shops').doc(shopId);
-  const [shopSnap, staffSnap] = await Promise.all([
+  const [shopSnap, staffSnap, ordersSnap] = await Promise.all([
     shopRef.get(),
     shopRef.collection('staff').get(),
+    shopRef.collection('orders').get(),
   ]);
   if (!shopSnap.exists) {
     throw new HttpsError('not-found', `Shop ${shopId} not found.`);
@@ -999,17 +1252,49 @@ export const deleteShopCompleteAdmin = onCall({ cors: true }, async (request) =>
     if (staffUid) affectedUids.add(String(staffUid));
   });
 
-  // Archive minimal non-PII retention metadata and preserve CNIC lock by default
-  await db.collection('archived_shops').doc(shopId).set({
+  // Preserve legally/operationally important order ledger records before deleting tenant collections
+  const preservableOrders = ordersSnap.docs.filter((o) => {
+    const st = String(o.data()?.orderStatus || '');
+    return st !== 'Cancelled';
+  });
+  const archivedShopRef = db.collection('archived_shops').doc(shopId);
+  await archivedShopRef.set({
     shopId,
     slug: shopData.slug || shopId,
     name: shopData.name || shopId,
+    businessType: shopData.businessType || 'general_store',
     city: shopData.city || '',
     cnicHash: shopData.cnicHash || null,
     cnicMasked: shopData.cnicMasked || null,
-    deletedBy: request.auth?.token?.email || 'Super Admin',
+    preservedOrdersCount: preservableOrders.length,
+    deletedBy: actorEmail,
     deletedAt: nowIso,
   });
+
+  for (let i = 0; i < preservableOrders.length; i += 400) {
+    const batch = db.batch();
+    preservableOrders.slice(i, i + 400).forEach((oSnap) => {
+      const oData = oSnap.data() || {};
+      batch.set(archivedShopRef.collection('orders').doc(oSnap.id), {
+        id: oSnap.id,
+        shopId,
+        orderNumber: oData.orderNumber || oSnap.id,
+        orderStatus: oData.orderStatus || 'Completed',
+        paymentMethod: oData.paymentMethod || 'cod',
+        paymentStatus: oData.paymentStatus || 'pending',
+        fulfillmentMethod: oData.fulfillmentMethod || 'delivery',
+        subtotal: Number(oData.subtotal || 0),
+        shippingFee: Number(oData.shippingFee || 0),
+        discount: Number(oData.discount || 0),
+        total: Number(oData.total || 0),
+        customerName: oData.customer?.name || '',
+        customerCity: oData.customer?.city || '',
+        createdAt: oData.createdAt || nowIso,
+        archivedAt: nowIso,
+      });
+    });
+    await batch.commit();
+  }
 
   if (shopData.cnicHash) {
     await db
@@ -1025,7 +1310,9 @@ export const deleteShopCompleteAdmin = onCall({ cors: true }, async (request) =>
       );
   }
 
+  // Delete shop doc + all nested subcollections (products, categories, settings, banners, orders, staff, etc.)
   await db.recursiveDelete(shopRef);
+
   await db.collection('shops_public').doc(shopId).delete().catch((err) => {
     if (err?.code !== 5) warnings.push(`shops_public delete: ${err?.message || err}`);
   });
@@ -1033,6 +1320,57 @@ export const deleteShopCompleteAdmin = onCall({ cors: true }, async (request) =>
     await db.collection('shop_slugs').doc(shopData.slug).delete().catch((err) => {
       if (err?.code !== 5) warnings.push(`shop_slugs delete: ${err?.message || err}`);
     });
+  }
+
+  // Clean up pending/accepted staff invites tied to this shop
+  try {
+    const invitesSnap = await db.collection('shop_invites').where('shopId', '==', shopId).get();
+    if (!invitesSnap.empty) {
+      const invDocs = invitesSnap.docs;
+      for (let i = 0; i < invDocs.length; i += 400) {
+        const batch = db.batch();
+        invDocs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      }
+    }
+  } catch (err: any) {
+    warnings.push(`shop_invites cleanup: ${err?.message || err}`);
+  }
+
+  // Clean up / unlink sales team & referral associations cleanly while retaining commission ledger integrity
+  try {
+    const [leadsSnap, attrSnap] = await Promise.all([
+      db.collection('salesLeads').where('convertedShopId', '==', shopId).get(),
+      db.collection('referralAttributions').doc(shopId).get(),
+    ]);
+    const refBatch = db.batch();
+    let refWrites = 0;
+    leadsSnap.forEach((leadDoc) => {
+      refBatch.update(leadDoc.ref, {
+        convertedShopId: FieldValue.delete(),
+        convertedShopName: FieldValue.delete(),
+        leadStatus: 'shop_deleted',
+        updatedAt: nowIso,
+      });
+      refWrites += 1;
+    });
+    if (attrSnap.exists) {
+      refBatch.set(
+        attrSnap.ref,
+        {
+          attributionStatus: 'shop_deleted',
+          shopDeletedAt: nowIso,
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
+      refWrites += 1;
+    }
+    if (refWrites > 0) {
+      await refBatch.commit();
+    }
+  } catch (err: any) {
+    warnings.push(`sales referral cleanup: ${err?.message || err}`);
   }
 
   // Delete shop memberships & rebuild custom claims for owner + all staff
@@ -1067,15 +1405,20 @@ export const deleteShopCompleteAdmin = onCall({ cors: true }, async (request) =>
   await db.collection('platform_activity_logs').doc(logId).set({
     id: logId,
     actorId: request.auth?.uid || 'super_admin',
-    actorEmail: request.auth?.token?.email || 'Super Admin',
+    actorEmail,
     action: 'Deleted Shop Permanently',
     targetType: 'shop',
     targetId: shopId,
-    details: `Deleted shop "${shopData.name || shopId}", cleared ${affectedUids.size} staff membership(s), retained CNIC registry lock`,
+    details: `Deleted shop "${shopData.name || shopId}", preserved ${preservableOrders.length} order ledger record(s), cleared ${affectedUids.size} staff membership(s), cleaned invites & sales associations`,
     createdAt: nowIso,
   });
 
-  return { ok: true, clearedStaffCount: affectedUids.size, warnings };
+  return {
+    ok: true,
+    clearedStaffCount: affectedUids.size,
+    preservedOrdersCount: preservableOrders.length,
+    warnings,
+  };
 });
 
 export const incrementProductUsage = onDocumentWritten(
@@ -1096,31 +1439,102 @@ export const incrementProductUsage = onDocumentWritten(
 );
 
 /**
- * Daily scheduled expiry checker: marks past-due active/trial subscriptions as 'expired'
- * in chunked batches (<= 400 writes/batch) without modifying merchant products/orders/settings.
+ * Daily scheduled expiry & Free Trial reminder checker:
+ * - Marks past-due active/trial subscriptions as 'expired' without deleting any merchant data
+ * - Writes deduplicated 7-day, 3-day, 1-day, and expiry notifications into shops/{shopId}/notifications
  */
 export const enforceExpiredSubscriptions = onSchedule('every 24 hours', async () => {
-  const nowIso = new Date().toISOString();
+  const now = new Date();
+  const nowMs = now.getTime();
+  const nowIso = now.toISOString();
   const activeSnap = await db
     .collection('shops')
     .where('subscription.status', 'in', ['active', 'trial'])
     .get();
 
-  const expiredDocs = activeSnap.docs.filter((docSnap) => {
-    const data = docSnap.data();
-    const expiry = data.subscription?.expiryDate;
-    return Boolean(expiry && expiry < nowIso && data.subscription?.planId !== 'free-starter');
-  });
+  const writes: Array<{ ref: FirebaseFirestore.DocumentReference; data: Record<string, any>; isSet?: boolean }> = [];
 
-  const CHUNK_SIZE = 400;
-  for (let i = 0; i < expiredDocs.length; i += CHUNK_SIZE) {
-    const chunk = expiredDocs.slice(i, i + CHUNK_SIZE);
-    const batch = db.batch();
-    chunk.forEach((docSnap) => {
-      batch.update(docSnap.ref, {
+  for (const docSnap of activeSnap.docs) {
+    const data = docSnap.data();
+    const sub = data.subscription || {};
+    if (sub.planId === 'free-starter' || sub.status === 'free') continue;
+    const expiry = String(sub.trialEndDate || sub.expiryDate || '');
+    const expiryMs = Date.parse(expiry);
+    if (!Number.isFinite(expiryMs)) continue;
+
+    const isTrial = Boolean(sub.isTrial || sub.status === 'trial' || sub.planId === 'free-trial');
+    const remindersSent = { ...(sub.trialRemindersSent || {}) };
+
+    if (expiryMs <= nowMs) {
+      const updatePatch: Record<string, any> = {
         'subscription.status': 'expired',
         updatedAt: nowIso,
-      });
+      };
+      if (isTrial && !sub.trialEndedReason) {
+        updatePatch['subscription.trialEndedReason'] = 'expired';
+      }
+      if (isTrial && !remindersSent.expired) {
+        updatePatch['subscription.trialRemindersSent.expired'] = nowIso;
+        const notifId = `trial_expired_${expiry.slice(0, 10)}`;
+        writes.push({
+          ref: docSnap.ref.collection('notifications').doc(notifId),
+          isSet: true,
+          data: {
+            id: notifId,
+            title: 'Free Trial Expired — Upgrade to Continue Editing',
+            message: 'Your SB Khush Free Trial has ended. All products, orders, and customer records remain safely preserved. Choose a paid plan to restore full access.',
+            type: 'system',
+            isRead: false,
+            link: '/dashboard/subscription',
+            createdAt: nowIso,
+          },
+        });
+      }
+      writes.push({ ref: docSnap.ref, data: updatePatch });
+      continue;
+    }
+
+    if (isTrial) {
+      const daysLeft = Math.ceil((expiryMs - nowMs) / 86400000);
+      const stage: 'd7' | 'd3' | 'd1' | null =
+        daysLeft <= 1 ? 'd1' : daysLeft <= 3 ? 'd3' : daysLeft <= 7 ? 'd7' : null;
+      if (stage && !remindersSent[stage]) {
+        const dayLabel = daysLeft <= 1 ? '1 day' : `${daysLeft} days`;
+        const notifId = `trial_rem_${stage}_${expiry.slice(0, 10)}`;
+        writes.push({
+          ref: docSnap.ref.collection('notifications').doc(notifId),
+          isSet: true,
+          data: {
+            id: notifId,
+            title: `Free Trial Reminder: ${dayLabel} remaining`,
+            message: `Your SB Khush Free Trial expires in ${dayLabel}. Upgrade anytime in Subscription & Plans to keep managing your shop uninterrupted.`,
+            type: 'system',
+            isRead: false,
+            link: '/dashboard/subscription',
+            createdAt: nowIso,
+          },
+        });
+        writes.push({
+          ref: docSnap.ref,
+          data: {
+            [`subscription.trialRemindersSent.${stage}`]: nowIso,
+            updatedAt: nowIso,
+          },
+        });
+      }
+    }
+  }
+
+  const CHUNK_SIZE = 400;
+  for (let i = 0; i < writes.length; i += CHUNK_SIZE) {
+    const chunk = writes.slice(i, i + CHUNK_SIZE);
+    const batch = db.batch();
+    chunk.forEach((op) => {
+      if (op.isSet) {
+        batch.set(op.ref, op.data, { merge: true });
+      } else {
+        batch.update(op.ref, op.data);
+      }
     });
     await batch.commit();
   }
@@ -1143,7 +1557,7 @@ async function deleteCollectionDocsChunked(collectionName: string): Promise<numb
   return refs.length;
 }
 
-export const purgeAllPlatformDataAdmin = onCall({ cors: true }, async (request) => {
+export const purgeAllPlatformDataAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -1179,8 +1593,11 @@ export const purgeAllPlatformDataAdmin = onCall({ cors: true }, async (request) 
   deletedCounts.demo_env = demoEnvCount;
   deletedCounts.demo_admins = await deleteCollectionDocsChunked('demo_admins');
 
-  // 3. Recursively delete all shops and subcollections
-  const shopsSnap = await db.collection('shops').get();
+  // 3. Recursively delete all shops and archived_shops (including subcollections)
+  const [shopsSnap, archivedSnap] = await Promise.all([
+    db.collection('shops').get(),
+    db.collection('archived_shops').get(),
+  ]);
   let shopsDeleted = 0;
   for (const shopDoc of shopsSnap.docs) {
     await db.recursiveDelete(shopDoc.ref);
@@ -1188,13 +1605,19 @@ export const purgeAllPlatformDataAdmin = onCall({ cors: true }, async (request) 
   }
   deletedCounts.shops = shopsDeleted;
 
+  let archivedDeleted = 0;
+  for (const archDoc of archivedSnap.docs) {
+    await db.recursiveDelete(archDoc.ref);
+    archivedDeleted += 1;
+  }
+  deletedCounts.archived_shops = archivedDeleted;
+
   // 4. Delete all operational, sales, referral, payment, log, support, and legacy collections
   const flatCollections = [
     'shops_public',
     'shop_slugs',
     'shop_invites',
     'cnic_registry',
-    'archived_shops',
     'platform_payments',
     'platform_payment_receipts',
     'platform_activity_logs',

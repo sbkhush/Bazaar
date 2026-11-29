@@ -20,6 +20,42 @@
   font-variant-numeric: tabular-nums;
 }
 
+.text-balance {
+  text-wrap: balance;
+}
+
+.font-display-serif {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.font-display-cormorant {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
+.font-display-oswald {
+  font-family: 'Oswald', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-display-grotesk {
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-display-outfit {
+  font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-display-manrope {
+  font-family: 'Manrope', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-body-dm {
+  font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-body-manrope {
+  font-family: 'Manrope', 'Plus Jakarta Sans', sans-serif;
+}
+
 .perspective-stage {
   perspective: 1400px;
 }
