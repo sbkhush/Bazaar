@@ -397,6 +397,7 @@ export default function App() {
               {/* Layer 1: SaaS Platform Marketing, Legal & Auth */}
               <Route path="/" element={<PlatformLandingPage />} />
               <Route path="/register" element={<RegisterShopPage />} />
+              <Route path="/merchant/register" element={<RegisterShopPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/merchant/login" element={<LoginPage />} />
               <Route path="/privacy-policy" element={<PlatformLegalPage type="privacy" />} />

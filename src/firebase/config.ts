@@ -38,6 +38,15 @@ let appCheckInitialized = false;
 let connectionPromise: Promise<void> | null = null;
 let lastConnectionError: string | undefined;
 let lastFirestoreReachable = true;
+let cloudFunctionsUnavailable = false;
+
+export function isCloudFunctionsUnavailable(): boolean {
+  return cloudFunctionsUnavailable;
+}
+
+export function markCloudFunctionsUnavailable(): void {
+  cloudFunctionsUnavailable = true;
+}
 
 function initOptionalAppCheck() {
   if (appCheckInitialized || typeof window === 'undefined') return;

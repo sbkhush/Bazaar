@@ -40,6 +40,15 @@ export class ApiClientError extends Error {
 }
 
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  const cleanPath = String(path || '').trim();
+  if (isStaticPagesHost() && !isExternalApiConfigured() && !/^https?:\/\//i.test(cleanPath)) {
+    throw new ApiClientError(
+      'Dedicated Express API server is not configured for this static host (VITE_API_BASE_URL is empty).',
+      405,
+      true
+    );
+  }
+
   const targetUrl = buildApiUrl(path);
   const response = await fetch(targetUrl, init);
   const contentType = String(response.headers.get('content-type') || '').toLowerCase();

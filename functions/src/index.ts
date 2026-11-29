@@ -336,7 +336,7 @@ export const onSalesMemberWritten = onDocumentWritten(
   }
 );
 
-export const syncMyCustomClaims = onCall(async (request) => {
+export const syncMyCustomClaims = onCall({ cors: true }, async (request) => {
   if (!request.auth?.uid) {
     throw new HttpsError('unauthenticated', 'Must be signed in.');
   }
@@ -347,7 +347,7 @@ export const syncMyCustomClaims = onCall(async (request) => {
  * Idempotent Transactional Payment Approval:
  * Prevents duplicate concurrent approvals from double-extending expiry dates.
  */
-export const approvePlatformPayment = onCall(async (request) => {
+export const approvePlatformPayment = onCall({ cors: true }, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -446,7 +446,7 @@ export const approvePlatformPayment = onCall(async (request) => {
   return result;
 });
 
-export const rejectPlatformPayment = onCall(async (request) => {
+export const rejectPlatformPayment = onCall({ cors: true }, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -489,7 +489,7 @@ export const rejectPlatformPayment = onCall(async (request) => {
   return { ok: true };
 });
 
-export const updateShopStatusAdmin = onCall(async (request) => {
+export const updateShopStatusAdmin = onCall({ cors: true }, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -521,7 +521,7 @@ export const updateShopStatusAdmin = onCall(async (request) => {
   return { ok: true, status };
 });
 
-export const assignShopSubscriptionAdmin = onCall(async (request) => {
+export const assignShopSubscriptionAdmin = onCall({ cors: true }, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -572,7 +572,7 @@ export const assignShopSubscriptionAdmin = onCall(async (request) => {
   return { ok: true, expiryDate: expiryIso };
 });
 
-export const registerShopWithCnic = onCall({ secrets: [cnicHmacSecret] }, async (request) => {
+export const registerShopWithCnic = onCall({ cors: true, secrets: [cnicHmacSecret] }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) {
     throw new HttpsError('unauthenticated', 'Please sign in before registering a shop.');
@@ -969,7 +969,7 @@ export const manageShopCnicAdmin = onCall({ secrets: [cnicHmacSecret] }, async (
   return { ok: true, cnicMasked, cnicStatus: 'verified' };
 });
 
-export const deleteShopCompleteAdmin = onCall(async (request) => {
+export const deleteShopCompleteAdmin = onCall({ cors: true }, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,
@@ -1143,7 +1143,7 @@ async function deleteCollectionDocsChunked(collectionName: string): Promise<numb
   return refs.length;
 }
 
-export const purgeAllPlatformDataAdmin = onCall(async (request) => {
+export const purgeAllPlatformDataAdmin = onCall({ cors: true }, async (request) => {
   await assertSuperAdmin(
     request.auth?.uid,
     request.auth?.token?.email,

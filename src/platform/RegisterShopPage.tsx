@@ -17,7 +17,11 @@ import {
   isValidShopSlug,
   sanitizeShopSlug,
 } from '../data/seedData';
-import { getIndustryMeta, getIndustryPublicPrefix } from '../config/industryConfig';
+import {
+  getIndustryMeta,
+  getIndustryPublicPrefix,
+  isKnownBusinessType,
+} from '../config/industryConfig';
 import { BillingCycle, BusinessType, PlatformSettings, SubscriptionPlan } from '../types';
 import {
   checkSlugAvailability,
@@ -38,7 +42,14 @@ import { BrandLogo } from '../components/common/BrandLogo';
 import { BRAND } from '../config/brand';
 
 export const RegisterShopPage: React.FC = () => {
-  const { currentUser, loginWithGoogle, registerWithEmail, refreshMemberships, setActiveShopId } = useAuth();
+  const {
+    currentUser,
+    loginWithGoogle,
+    loginWithEmail,
+    registerWithEmail,
+    refreshMemberships,
+    setActiveShopId,
+  } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -60,7 +71,10 @@ export const RegisterShopPage: React.FC = () => {
   const [ownerPhone, setOwnerPhone] = useState('');
   const [cnic, setCnic] = useState('');
   const [pendingCnicAudit, setPendingCnicAudit] = useState(false);
-  const [businessType, setBusinessType] = useState<BusinessType>('general_store');
+  const [businessType, setBusinessType] = useState<BusinessType>(() => {
+    const typeParam = searchParams.get('type');
+    return isKnownBusinessType(typeParam) ? typeParam : 'general_store';
+  });
   const [city, setCity] = useState('Karachi');
   const [address, setAddress] = useState('');
 
@@ -196,7 +210,22 @@ export const RegisterShopPage: React.FC = () => {
         if (!finalEmail || password.length < 6) {
           throw new Error('Please enter a valid email and a password of at least 6 characters.');
         }
-        await registerWithEmail(finalName, finalEmail, password, ownerPhone);
+        try {
+          await registerWithEmail(finalName, finalEmail, password, ownerPhone);
+        } catch (regErr: any) {
+          const regMsg = String(regErr?.message || '').toLowerCase();
+          if (regMsg.includes('already exists') || regMsg.includes('email-already-in-use')) {
+            try {
+              await loginWithEmail(finalEmail, password);
+            } catch {
+              throw new Error(
+                'An account with this email already exists. Enter your existing password or click "Sign In" above to register your store.'
+              );
+            }
+          } else {
+            throw regErr;
+          }
+        }
         uid = auth.currentUser?.uid;
         if (!uid) throw new Error('Account created, please try again.');
       }

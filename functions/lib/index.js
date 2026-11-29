@@ -290,7 +290,7 @@ exports.onSalesMemberWritten = (0, firestore_2.onDocumentWritten)({
         console.error('Failed syncing sales_role custom claims for member:', targetUid, err);
     }
 });
-exports.syncMyCustomClaims = (0, https_1.onCall)(async (request) => {
+exports.syncMyCustomClaims = (0, https_1.onCall)({ cors: true }, async (request) => {
     if (!request.auth?.uid) {
         throw new https_1.HttpsError('unauthenticated', 'Must be signed in.');
     }
@@ -300,7 +300,7 @@ exports.syncMyCustomClaims = (0, https_1.onCall)(async (request) => {
  * Idempotent Transactional Payment Approval:
  * Prevents duplicate concurrent approvals from double-extending expiry dates.
  */
-exports.approvePlatformPayment = (0, https_1.onCall)(async (request) => {
+exports.approvePlatformPayment = (0, https_1.onCall)({ cors: true }, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const paymentId = String(request.data?.paymentId || '').trim();
     if (!paymentId)
@@ -374,7 +374,7 @@ exports.approvePlatformPayment = (0, https_1.onCall)(async (request) => {
     });
     return result;
 });
-exports.rejectPlatformPayment = (0, https_1.onCall)(async (request) => {
+exports.rejectPlatformPayment = (0, https_1.onCall)({ cors: true }, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const paymentId = String(request.data?.paymentId || '').trim();
     const reason = String(request.data?.reason || 'Payment verification failed or TID invalid.').trim();
@@ -410,7 +410,7 @@ exports.rejectPlatformPayment = (0, https_1.onCall)(async (request) => {
     });
     return { ok: true };
 });
-exports.updateShopStatusAdmin = (0, https_1.onCall)(async (request) => {
+exports.updateShopStatusAdmin = (0, https_1.onCall)({ cors: true }, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const shopId = String(request.data?.shopId || '').trim();
     const status = String(request.data?.status || '').trim();
@@ -431,7 +431,7 @@ exports.updateShopStatusAdmin = (0, https_1.onCall)(async (request) => {
     await batch.commit();
     return { ok: true, status };
 });
-exports.assignShopSubscriptionAdmin = (0, https_1.onCall)(async (request) => {
+exports.assignShopSubscriptionAdmin = (0, https_1.onCall)({ cors: true }, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const { shopId, planId, billingCycle, durationDays, isFreeOverride, status, pricePaid } = request.data || {};
     if (!shopId || !planId) {
@@ -471,7 +471,7 @@ exports.assignShopSubscriptionAdmin = (0, https_1.onCall)(async (request) => {
     await batch.commit();
     return { ok: true, expiryDate: expiryIso };
 });
-exports.registerShopWithCnic = (0, https_1.onCall)({ secrets: [cnicHmacSecret] }, async (request) => {
+exports.registerShopWithCnic = (0, https_1.onCall)({ cors: true, secrets: [cnicHmacSecret] }, async (request) => {
     const uid = request.auth?.uid;
     if (!uid) {
         throw new https_1.HttpsError('unauthenticated', 'Please sign in before registering a shop.');
@@ -818,7 +818,7 @@ exports.manageShopCnicAdmin = (0, https_1.onCall)({ secrets: [cnicHmacSecret] },
     });
     return { ok: true, cnicMasked, cnicStatus: 'verified' };
 });
-exports.deleteShopCompleteAdmin = (0, https_1.onCall)(async (request) => {
+exports.deleteShopCompleteAdmin = (0, https_1.onCall)({ cors: true }, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     const shopId = String(request.data?.shopId || '').trim();
     if (!shopId)
@@ -970,7 +970,7 @@ async function deleteCollectionDocsChunked(collectionName) {
     }
     return refs.length;
 }
-exports.purgeAllPlatformDataAdmin = (0, https_1.onCall)(async (request) => {
+exports.purgeAllPlatformDataAdmin = (0, https_1.onCall)({ cors: true }, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);
     if (request.data?.confirm !== 'PURGE ALL DATA') {
         throw new https_1.HttpsError('invalid-argument', 'Confirmation phrase "PURGE ALL DATA" is required.');

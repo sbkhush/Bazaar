@@ -22,7 +22,13 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { auth, db, functions } from '../firebase/config';
+import {
+  auth,
+  db,
+  functions,
+  isCloudFunctionsUnavailable,
+  markCloudFunctionsUnavailable,
+} from '../firebase/config';
 import { mapFirebaseErrorMessage } from '../firebase/errorHandler';
 import {
   UserProfile,
@@ -79,7 +85,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export { SUPER_ADMIN_EMAIL };
+export { SUPER_ADMIN_EMAIL, markCloudFunctionsUnavailable };
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
@@ -116,19 +122,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {}
   }, []);
 
-let customClaimsEndpointUnavailable = false;
-
   const trySyncCustomClaims = async (user: FirebaseUser): Promise<boolean> => {
-    if (customClaimsEndpointUnavailable) return false;
+    if (isCloudFunctionsUnavailable()) return false;
     try {
       const fn = httpsCallable(functions, 'syncMyCustomClaims');
       await fn();
       await user.getIdToken(true);
       return true;
     } catch (err: any) {
-      const code = String(err?.code || '');
-      if (code === 'functions/internal' || code === 'functions/unavailable' || !code) {
-        customClaimsEndpointUnavailable = true;
+      const code = String(err?.code || '').toLowerCase();
+      const msg = String(err?.message || '').toLowerCase();
+      if (
+        code.includes('internal') ||
+        code.includes('unavailable') ||
+        code.includes('not-found') ||
+        code.includes('unimplemented') ||
+        !code ||
+        /fetch|cors|network/i.test(msg)
+      ) {
+        markCloudFunctionsUnavailable();
       }
       return false;
     }

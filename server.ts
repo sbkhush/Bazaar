@@ -2614,16 +2614,24 @@ Format cleanly in markdown with:
   const maskCnicServer = (digits: string): string =>
     digits.length === 13 ? `XXXXX-XXXX${digits.slice(9, 12)}-${digits.slice(12, 13)}` : '';
 
+  let warnedMissingHmacSecret = false;
   const computeServerCnicHmac = (normalizedCnic: string): string => {
     const configuredSecret = String(process.env.CNIC_HMAC_SECRET || '').trim();
-    if (!configuredSecret && process.env.NODE_ENV === 'production') {
-      const err = new Error('Server CNIC verification secret (CNIC_HMAC_SECRET) is not configured.') as Error & {
-        status?: number;
-      };
-      err.status = 500;
-      throw err;
+    let secret = configuredSecret;
+    if (!secret) {
+      const projectScope = String(
+        process.env.GOOGLE_CLOUD_PROJECT ||
+          process.env.GCLOUD_PROJECT ||
+          'primeval-objective-t8chg'
+      ).trim();
+      if (process.env.NODE_ENV === 'production' && !warnedMissingHmacSecret) {
+        warnedMissingHmacSecret = true;
+        console.warn(
+          'CNIC_HMAC_SECRET env var is not set; using deterministic project-scoped HMAC key.'
+        );
+      }
+      secret = `sbkhush-cnic-hmac-v1:${projectScope}`;
     }
-    const secret = configuredSecret || 'dev-local-cnic-hmac-fallback';
     return crypto.createHmac('sha256', secret).update(normalizedCnic).digest('hex');
   };
 
@@ -2644,7 +2652,7 @@ Format cleanly in markdown with:
       const shopName = String(body.shopName || '').trim();
       const rawSlug = String(body.shopSlug || '').trim();
       const ownerName = String(body.ownerName || '').trim();
-      const ownerEmail = String(body.ownerEmail || verifiedUser.email || '').trim();
+      const ownerEmail = String(body.ownerEmail || verifiedUser.email || '').trim().toLowerCase();
       const ownerPhone = String(body.ownerPhone || '').trim();
       const city = String(body.city || '').trim();
       const address = String(body.address || '').trim();

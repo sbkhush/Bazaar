@@ -14,12 +14,20 @@ import {
   runTransaction,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { db, auth, functions } from '../firebase/config';
+import {
+  db,
+  auth,
+  functions,
+  isCloudFunctionsUnavailable,
+  markCloudFunctionsUnavailable,
+} from '../firebase/config';
+import firebaseConfig from '../../firebase-applet-config.json';
 import { apiFetch } from '../utils/apiClient';
 import {
   DUPLICATE_CNIC_ERROR_MESSAGE,
   CNIC_AUDIT_BLOCK_MESSAGE,
   isValidCnic,
+  maskCnic,
   normalizeCnic,
 } from '../utils/cnic';
 import {
@@ -38,6 +46,8 @@ import {
 import {
   DEFAULT_SUBSCRIPTION_PLANS,
   DEFAULT_PLATFORM_SETTINGS,
+  INITIAL_SETTINGS,
+  getDefaultCategoriesForBusinessType,
   sanitizeShopSlug,
   isValidShopSlug,
 } from '../data/seedData';
@@ -585,6 +595,31 @@ export async function ownerHasPendingCnicAudit(ownerUid: string): Promise<boolea
   }
 }
 
+async function computeCnicRegistryHash(normalizedCnic: string): Promise<string> {
+  const input = `sbkhush-cnic-v1:${firebaseConfig.projectId}:${normalizedCnic}`;
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.subtle) {
+    const encoded = new TextEncoder().encode(input);
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', encoded);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  throw new Error('Secure Web Crypto SHA-256 is required to verify CNIC.');
+}
+
+function isCloudFunctionReachabilityError(err: any): boolean {
+  const code = String(err?.code || '').toLowerCase();
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    code.includes('internal') ||
+    code.includes('unavailable') ||
+    code.includes('not-found') ||
+    code.includes('unimplemented') ||
+    !code ||
+    /fetch|cors|network|failed to fetch/i.test(msg)
+  );
+}
+
 export async function registerNewShop(input: {
   ownerId: string;
   ownerName: string;
@@ -649,38 +684,45 @@ export async function registerNewShop(input: {
     billingCycle: input.billingCycle,
   };
 
-  // Primary atomic path: Firebase Cloud Function registerShopWithCnic (server-side HMAC + transaction)
-  try {
-    const registerFn = httpsCallable<typeof payload, { shop: Shop }>(functions, 'registerShopWithCnic');
-    const result = await registerFn(payload);
-    if (result?.data?.shop) {
-      registeredShop = result.data.shop;
-    }
-  } catch (cfErr: any) {
-    const code = String(cfErr?.code || '');
-    const msg = String(cfErr?.message || '');
-    // Reject duplicates, slug conflicts, or audit blocks immediately — NEVER bypass!
-    if (
-      code.includes('already-exists') ||
-      msg.includes('Only one shop can be registered against one CNIC')
-    ) {
-      throw new Error(
-        msg.toLowerCase().includes('slug') ? msg : DUPLICATE_CNIC_ERROR_MESSAGE
-      );
-    }
-    if (
-      code.includes('invalid-argument') ||
-      code.includes('permission-denied') ||
-      code.includes('failed-precondition') ||
-      code.includes('unauthenticated')
-    ) {
-      throw new Error(msg || 'CNIC shop registration rejected.');
-    }
-
-    // Reachability fallback 1: Trusted Express backend /api/shops/register
-    let backendReachable = false;
-    const idToken = await currentUser.getIdToken();
+  // Tier 1: Firebase Cloud Function registerShopWithCnic (server-side HMAC + transaction)
+  if (!isCloudFunctionsUnavailable()) {
     try {
+      const registerFn = httpsCallable<typeof payload, { shop: Shop }>(functions, 'registerShopWithCnic');
+      const result = await registerFn(payload);
+      if (result?.data?.shop) {
+        registeredShop = result.data.shop;
+      }
+    } catch (cfErr: any) {
+      const code = String(cfErr?.code || '');
+      const msg = String(cfErr?.message || '');
+      // Reject duplicates, slug conflicts, or audit blocks immediately — NEVER bypass!
+      if (
+        code.includes('already-exists') ||
+        msg.includes('Only one shop can be registered against one CNIC')
+      ) {
+        throw new Error(
+          msg.toLowerCase().includes('slug') ? msg : DUPLICATE_CNIC_ERROR_MESSAGE
+        );
+      }
+      if (
+        code.includes('invalid-argument') ||
+        code.includes('permission-denied') ||
+        code.includes('failed-precondition') ||
+        code.includes('unauthenticated')
+      ) {
+        throw new Error(msg || 'CNIC shop registration rejected.');
+      }
+      if (isCloudFunctionReachabilityError(cfErr)) {
+        markCloudFunctionsUnavailable();
+      }
+    }
+  }
+
+  // Tier 2: Express backend /api/shops/register (Cloud Run / VPS full-stack deployments)
+  if (!registeredShop) {
+    let backendReachable = false;
+    try {
+      const idToken = await currentUser.getIdToken();
       const apiRes = await apiFetch('/api/shops/register', {
         method: 'POST',
         headers: {
@@ -706,13 +748,298 @@ export async function registerNewShop(input: {
         backendReachable = false;
       } else if (backendReachable) {
         throw apiErr;
-      } else if (apiErr?.status === 400 || apiErr?.status === 401 || apiErr?.status === 403 || apiErr?.status === 409) {
+      } else if (
+        apiErr?.status === 400 ||
+        apiErr?.status === 401 ||
+        apiErr?.status === 403 ||
+        apiErr?.status === 409
+      ) {
         throw apiErr;
       }
     }
+  }
 
-    // Fail closed if neither Cloud Functions nor the trusted Express backend is reachable
-    if (!registeredShop) {
+  // Tier 3: Atomic 2-step Firestore batch fallback enforced by firestore.rules
+  // (for static Spark deployments like GitHub Pages where neither Cloud Functions nor Express API is hosted)
+  if (!registeredShop) {
+    try {
+      const cnicHash = await computeCnicRegistryHash(cnicCheck.normalized);
+      const cnicMasked = maskCnic(cnicCheck.normalized);
+      const cnicLast4 = cnicCheck.normalized.slice(-4);
+      const cleanSlug = slugCheck.cleanSlug;
+      const shopId = cleanSlug;
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const freePlan =
+        plans.find((p) => p.id === 'free-starter') || DEFAULT_SUBSCRIPTION_PLANS[0];
+      const expiryDate = new Date(
+        now.getTime() + (freePlan.durationDays || 36500) * 24 * 60 * 60 * 1000
+      ).toISOString();
+      const ownerEmailLower = payload.ownerEmail.toLowerCase();
+      const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer'].includes(businessType);
+
+      const newShop = stripUndefined<Shop>({
+        id: shopId,
+        slug: cleanSlug,
+        name: payload.shopName,
+        businessType,
+        ownerId: input.ownerId,
+        ownerName: payload.ownerName,
+        ownerEmail: ownerEmailLower,
+        ownerPhone: payload.ownerPhone,
+        city: payload.city,
+        address: payload.address,
+        cnicHash,
+        cnicMasked,
+        cnicLast4,
+        cnicVerified: true,
+        cnicStatus: 'verified',
+        cnicUpdatedAt: nowIso,
+        logoUrl: '',
+        status: 'active',
+        subscription: {
+          planId: 'free-starter',
+          planName: freePlan.name || 'Free Plan',
+          status: 'active',
+          billingCycle: 'monthly',
+          pricePaid: 0,
+          startDate: nowIso,
+          expiryDate,
+          autoRenew: false,
+        },
+        usage: {
+          productsCount: 0,
+          ordersCount: 0,
+          storageBytes: 0,
+          staffCount: 1,
+        },
+        theme: {
+          primaryColor: '#065f46',
+          accentColor: '#d97706',
+          heroTitle: `Welcome to ${payload.shopName}`,
+          heroSubtitle:
+            'Authentic curated essentials delivered across Pakistan with Cash on Delivery & Self-Pickup.',
+          showTestimonials: true,
+          showBuyingGuide: Boolean(freePlan.features?.buyingGuide),
+        },
+        onboardingChecklist: {
+          accountCreated: true,
+          logoUploaded: false,
+          paymentConfigured: false,
+          firstProductAdded: false,
+        },
+        lastActivityAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      const cnicRegistryPayload = {
+        hmacKey: cnicHash,
+        cnicLast4,
+        cnicMasked,
+        shopId,
+        shopSlug: cleanSlug,
+        shopName: payload.shopName,
+        ownerId: input.ownerId,
+        status: 'active',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const slugPayload = {
+        slug: cleanSlug,
+        shopId,
+        ownerId: input.ownerId,
+        name: payload.shopName,
+        createdAt: nowIso,
+      };
+
+      // Step 1: Atomic Firestore writeBatch with existsAfter / getAfter cross-doc enforcement in firestore.rules
+      const batch1 = writeBatch(db);
+      batch1.set(doc(db, 'cnic_registry', cnicHash), stripUndefined(cnicRegistryPayload));
+      batch1.set(doc(db, 'shop_slugs', cleanSlug), stripUndefined(slugPayload));
+      batch1.set(doc(db, 'shops', shopId), newShop);
+
+      try {
+        await batch1.commit();
+      } catch (batchErr: any) {
+        const bCode = String(batchErr?.code || '').toLowerCase();
+        const bMsg = String(batchErr?.message || '').toLowerCase();
+        if (
+          bCode.includes('permission-denied') ||
+          bCode.includes('already-exists') ||
+          bMsg.includes('permission') ||
+          bMsg.includes('insufficient permissions')
+        ) {
+          const existingSlug = await getDoc(doc(db, 'shop_slugs', cleanSlug)).catch(() => null);
+          if (existingSlug?.exists()) {
+            throw new Error('This shop URL slug is already taken.');
+          }
+          throw new Error(DUPLICATE_CNIC_ERROR_MESSAGE);
+        }
+        throw batchErr;
+      }
+
+      // Step 2: Provision public mirror, owner RBAC staff, memberships, settings, categories & audit log
+      const cleanPublicShop = buildValidShopPublicProjection(
+        shopId,
+        newShop,
+        undefined,
+        undefined,
+        { status: 'active', updatedAt: nowIso }
+      );
+
+      const ownerStaffPayload: StaffMember = {
+        uid: input.ownerId,
+        email: ownerEmailLower,
+        name: payload.ownerName,
+        role: 'shop_owner',
+        permissions: [
+          'overview',
+          'products',
+          'categories',
+          'orders',
+          'customers',
+          'inventory',
+          'coupons',
+          'banners',
+          'marketing_qr',
+          'appearance',
+          'settings',
+          'staff',
+          'reports',
+          'subscription',
+          'pos',
+          'suppliers',
+          'purchases',
+          'khata',
+          'payments_record',
+          'gym_members',
+          'gym_attendance',
+          'gym_trainers',
+          'clinic_appointments',
+          'clinic_patients',
+          'clinic_notes',
+          'clinic_doctors',
+          'carwash_queue',
+          'carwash_vehicles',
+          'carwash_packages',
+          'dealer_vehicles',
+          'dealer_private_pricing',
+          'dealer_leads',
+          'dealer_deals',
+        ],
+        status: 'active',
+        createdAt: nowIso,
+      };
+
+      const membershipPayload: ShopMembership = {
+        shopId,
+        shopName: payload.shopName,
+        shopSlug: cleanSlug,
+        role: 'shop_owner',
+        joinedAt: nowIso,
+      };
+
+      const publicSettingsPayload = stripUndefined({
+        siteName: payload.shopName,
+        logoUrl: '',
+        primaryColor: '#065f46',
+        accentColor: '#d97706',
+        announcement: isServiceIndustry
+          ? `Welcome to ${payload.shopName} — Book online or reach us on WhatsApp.`
+          : INITIAL_SETTINGS.announcement,
+        contactPhone: payload.ownerPhone,
+        whatsappNumber: payload.ownerPhone,
+        contactEmail: ownerEmailLower,
+        address: `${payload.address}, ${payload.city}`,
+        city: payload.city,
+        shippingFee: INITIAL_SETTINGS.shippingFee,
+        freeShippingThreshold: INITIAL_SETTINGS.freeShippingThreshold,
+        currency: INITIAL_SETTINGS.currency,
+        currencySymbol: INITIAL_SETTINGS.currencySymbol,
+        codEnabled: true,
+        aboutUs: INITIAL_SETTINGS.aboutUs,
+        selfPickupDetails: {
+          ...INITIAL_SETTINGS.selfPickupDetails,
+          title: `${payload.shopName} Outlet (${payload.city})`,
+          address: payload.address,
+          city: payload.city,
+          contactPhone: payload.ownerPhone,
+        },
+        socialLinks: INITIAL_SETTINGS.socialLinks,
+        easypaisaDetails: { enabled: false, accountTitle: '', accountNumber: '' },
+        jazzcashDetails: { enabled: false, accountTitle: '', accountNumber: '' },
+        bankDetails: { ...INITIAL_SETTINGS.bankDetails, accountTitle: payload.shopName },
+        updatedAt: nowIso,
+      });
+
+      const privateSettingsPayload = stripUndefined({
+        bankDetails: { ...INITIAL_SETTINGS.bankDetails, accountTitle: payload.shopName },
+        easypaisaDetails: {
+          ...INITIAL_SETTINGS.easypaisaDetails,
+          accountTitle: payload.shopName,
+          accountNumber: payload.ownerPhone,
+        },
+        jazzcashDetails: {
+          ...INITIAL_SETTINGS.jazzcashDetails,
+          accountTitle: payload.shopName,
+          accountNumber: payload.ownerPhone,
+        },
+        ownerBillingEmail: ownerEmailLower,
+        ownerPrivatePhone: payload.ownerPhone,
+        updatedAt: nowIso,
+      });
+
+      const commitStep2 = async () => {
+        const batch2 = writeBatch(db);
+        batch2.set(doc(db, 'shops_public', shopId), cleanPublicShop);
+        batch2.set(doc(db, 'shops', shopId, 'staff', input.ownerId), stripUndefined(ownerStaffPayload));
+        batch2.set(doc(db, 'users', input.ownerId, 'shopMemberships', shopId), stripUndefined(membershipPayload));
+        batch2.set(doc(db, 'shops', shopId, 'settings', 'public'), publicSettingsPayload);
+        batch2.set(doc(db, 'shops', shopId, 'settings', 'private'), privateSettingsPayload);
+
+        for (const cat of getDefaultCategoriesForBusinessType(businessType)) {
+          const catId = `cat_${cat.slug}`;
+          batch2.set(
+            doc(db, 'shops', shopId, 'categories', catId),
+            stripUndefined({ ...cat, id: catId, shopId })
+          );
+        }
+
+        const logId = `plog_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        batch2.set(doc(db, 'platform_activity_logs', logId), {
+          id: logId,
+          actorId: input.ownerId,
+          actorEmail: ownerEmailLower,
+          action: 'Registered Shop (CNIC Verified)',
+          targetType: 'shop',
+          targetId: shopId,
+          details: `Registered ${payload.shopName} in ${payload.city} with CNIC ${cnicMasked}`,
+          createdAt: nowIso,
+        });
+
+        await batch2.commit();
+      };
+
+      try {
+        await commitStep2();
+      } catch {
+        // Retry Step 2 once in case Firestore propagation lags slightly after Step 1
+        await commitStep2();
+      }
+
+      registeredShop = newShop;
+    } catch (fallbackErr: any) {
+      const msg = String(fallbackErr?.message || '');
+      if (
+        msg === DUPLICATE_CNIC_ERROR_MESSAGE ||
+        msg.toLowerCase().includes('slug') ||
+        msg.toLowerCase().includes('already taken') ||
+        msg.toLowerCase().includes('already associated')
+      ) {
+        throw fallbackErr;
+      }
       throw new Error(
         'Shop registration verification service is temporarily unreachable. Please try again or contact SB Khush Support.'
       );
@@ -771,19 +1098,24 @@ export async function updateShopStatus(shopId: string, status: ShopStatus): Prom
   const now = new Date().toISOString();
   try {
     let handledByAdminFn = false;
-    try {
-      const fn = httpsCallable<{ shopId: string; status: ShopStatus }, { ok: boolean }>(
-        functions,
-        'updateShopStatusAdmin'
-      );
-      const res = await fn({ shopId, status });
-      if (res?.data?.ok) {
-        handledByAdminFn = true;
-      }
-    } catch (cfErr: any) {
-      const code = String(cfErr?.code || '');
-      if (code.includes('invalid-argument') || code.includes('not-found')) {
-        throw cfErr;
+    if (!isCloudFunctionsUnavailable()) {
+      try {
+        const fn = httpsCallable<{ shopId: string; status: ShopStatus }, { ok: boolean }>(
+          functions,
+          'updateShopStatusAdmin'
+        );
+        const res = await fn({ shopId, status });
+        if (res?.data?.ok) {
+          handledByAdminFn = true;
+        }
+      } catch (cfErr: any) {
+        const code = String(cfErr?.code || '');
+        if (code.includes('invalid-argument') || code.includes('not-found')) {
+          throw cfErr;
+        }
+        if (isCloudFunctionReachabilityError(cfErr)) {
+          markCloudFunctionsUnavailable();
+        }
       }
     }
 
@@ -853,35 +1185,40 @@ export async function assignShopSubscription(
 
   try {
     let handledByAdminFn = false;
-    try {
-      const fn = httpsCallable<
-        {
-          shopId: string;
-          planId: string;
-          billingCycle: BillingCycle;
-          durationDays?: number;
-          isFreeOverride?: boolean;
-          status?: string;
-          pricePaid?: number;
-        },
-        { ok: boolean }
-      >(functions, 'assignShopSubscriptionAdmin');
-      const res = await fn({
-        shopId,
-        planId: plan.id,
-        billingCycle: params.billingCycle,
-        durationDays: days,
-        isFreeOverride: Boolean(params.isFreeOverride),
-        status: params.status || 'active',
-        pricePaid: subscription.pricePaid,
-      });
-      if (res?.data?.ok) {
-        handledByAdminFn = true;
-      }
-    } catch (cfErr: any) {
-      const code = String(cfErr?.code || '');
-      if (code.includes('invalid-argument')) {
-        throw cfErr;
+    if (!isCloudFunctionsUnavailable()) {
+      try {
+        const fn = httpsCallable<
+          {
+            shopId: string;
+            planId: string;
+            billingCycle: BillingCycle;
+            durationDays?: number;
+            isFreeOverride?: boolean;
+            status?: string;
+            pricePaid?: number;
+          },
+          { ok: boolean }
+        >(functions, 'assignShopSubscriptionAdmin');
+        const res = await fn({
+          shopId,
+          planId: plan.id,
+          billingCycle: params.billingCycle,
+          durationDays: days,
+          isFreeOverride: Boolean(params.isFreeOverride),
+          status: params.status || 'active',
+          pricePaid: subscription.pricePaid,
+        });
+        if (res?.data?.ok) {
+          handledByAdminFn = true;
+        }
+      } catch (cfErr: any) {
+        const code = String(cfErr?.code || '');
+        if (code.includes('invalid-argument')) {
+          throw cfErr;
+        }
+        if (isCloudFunctionReachabilityError(cfErr)) {
+          markCloudFunctionsUnavailable();
+        }
       }
     }
 

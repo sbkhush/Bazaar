@@ -166,14 +166,32 @@ describe('Security, API Client, Shop Deletion & Reliability Invariants', () => {
     expect(firestoreRulesSrc).toContain('match /archived_shops/{shopId}');
   });
 
-  it('treats HTML responses without VITE_API_BASE_URL as unconfigured backend and splits registration commits for Firestore rules', () => {
+  it('treats HTML responses and unconfigured static hosts cleanly and supports 3-tier atomic registration without weakening Firestore rules', () => {
     const registerShopPageSrc = fs.readFileSync(
       path.join(WORKSPACE_ROOT, 'src/platform/RegisterShopPage.tsx'),
       'utf-8'
     );
+    const indexHtmlSrc = fs.readFileSync(path.join(WORKSPACE_ROOT, 'index.html'), 'utf-8');
+    const pwaBannerSrc = fs.readFileSync(
+      path.join(WORKSPACE_ROOT, 'src/components/common/PWAStatusBanner.tsx'),
+      'utf-8'
+    );
+    const authCtxSrc = fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/context/AuthContext.tsx'), 'utf-8');
+    const appSrc = fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/App.tsx'), 'utf-8');
+
     expect(apiClientSrc).toContain("if (contentType.includes('text/html') && !normalizedApiBaseUrl)");
+    expect(apiClientSrc).toContain('isStaticPagesHost() && !isExternalApiConfigured()');
+    expect(platformServiceSrc).toContain('computeCnicRegistryHash');
+    expect(platformServiceSrc).toContain('batch1.commit()');
+    expect(platformServiceSrc).toContain('commitStep2');
     expect(registerShopPageSrc).toContain('const cnicValidation = isValidCnic(cnic)');
     expect(registerShopPageSrc).toContain('if (!cnicValidation.valid)');
+    expect(registerShopPageSrc).toContain('isKnownBusinessType');
+    expect(registerShopPageSrc).toContain('loginWithEmail(finalEmail, password)');
+    expect(indexHtmlSrc).toContain('%BASE_URL%favicon.svg');
+    expect(pwaBannerSrc).not.toContain('beforeinstallprompt');
+    expect(authCtxSrc).toContain('isCloudFunctionsUnavailable()');
+    expect(appSrc).toContain('path="/merchant/register"');
     expect(serverSrc).toContain('// Step 1: Atomic Firestore REST commit with exists=false preconditions');
     expect(serverSrc).toContain('// Step 2: Provision public mirror, owner RBAC staff');
   });
