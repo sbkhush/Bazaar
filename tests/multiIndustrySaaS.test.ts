@@ -50,7 +50,7 @@ function readWorkspaceFile(relPath: string): string {
 }
 
 describe('SB Khush Multi-Industry SaaS Expansion', () => {
-  it('supports all 10 required business categories consistently across seed options, industry config, and blueprint', () => {
+  it('supports all 12 required business categories consistently across seed options, industry config, and blueprint', () => {
     const expectedIds: BusinessType[] = [
       'general_store',
       'clothing',
@@ -61,6 +61,8 @@ describe('SB Khush Multi-Industry SaaS Expansion', () => {
       'clinic',
       'carwash',
       'car_dealer',
+      'barber_shop',
+      'milk_shop',
       'other_retail',
     ];
 

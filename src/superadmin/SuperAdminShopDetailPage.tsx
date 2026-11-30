@@ -8,6 +8,9 @@ import {
   CheckCircle2,
   PauseCircle,
   Trash2,
+  UserCheck,
+  MailCheck,
+  RefreshCw,
 } from 'lucide-react';
 import {
   getShopById,
@@ -22,6 +25,12 @@ import {
   manageShopCnic,
   manageShopTrial,
   getShopSubscriptionStatus,
+  lookupUserByEmailAdmin,
+  assignShopOwnerAdmin,
+  getShopMembersAdmin,
+  getMerchantInvitationsForShopAdmin,
+  resendMerchantInvitationAdmin,
+  revokeMerchantInvitationAdmin,
 } from '../services/platformService';
 import { buildIndustryPublicPath } from '../config/industryConfig';
 import {
@@ -40,6 +49,8 @@ import {
   StoreSettings,
   StaffMember,
   ShopInvite,
+  ShopMemberRecord,
+  MerchantInvitation,
   ActivityLog,
   SubscriptionPlan,
   PlatformPayment,
@@ -78,6 +89,8 @@ export const SuperAdminShopDetailPage: React.FC = () => {
     staff: [],
     invites: [],
   });
+  const [shopMembersList, setShopMembersList] = useState<ShopMemberRecord[]>([]);
+  const [merchantInvitations, setMerchantInvitations] = useState<MerchantInvitation[]>([]);
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [payments, setPayments] = useState<PlatformPayment[]>([]);
 
@@ -99,11 +112,26 @@ export const SuperAdminShopDetailPage: React.FC = () => {
   const [trialExtendDays, setTrialExtendDays] = useState(7);
   const [trialOverrideCnic, setTrialOverrideCnic] = useState(false);
 
+  // Merchant Ownership Transfer / Assignment state
+  const [assignEmail, setAssignEmail] = useState('');
+  const [assignOwnerName, setAssignOwnerName] = useState('');
+  const [assignOwnerPhone, setAssignOwnerPhone] = useState('');
+  const [removePreviousOwner, setRemovePreviousOwner] = useState(false);
+  const [assignLookupLoading, setAssignLookupLoading] = useState(false);
+  const [assignLookupResult, setAssignLookupResult] = useState<{
+    checkedEmail: string;
+    found: boolean;
+    uid?: string;
+    displayName?: string;
+  } | null>(null);
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [assignMessage, setAssignMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
   const loadAll = async () => {
     setLoading(true);
     setActionError(null);
     try {
-      const [s, pList, prods, ords, custs, stgs, stf, lg, pays] = await Promise.all([
+      const [s, pList, prods, ords, custs, stgs, stf, members, mInvites, lg, pays] = await Promise.all([
         getShopById(shopId),
         getSubscriptionPlans(),
         getShopProductsAdmin(shopId).catch(() => []),
@@ -111,6 +139,8 @@ export const SuperAdminShopDetailPage: React.FC = () => {
         getShopCustomers(shopId).catch(() => []),
         getShopSettings(shopId),
         getShopStaff(shopId).catch(() => ({ staff: [], invites: [] })),
+        getShopMembersAdmin(shopId).catch(() => []),
+        getMerchantInvitationsForShopAdmin(shopId).catch(() => []),
         getShopActivityLogs(shopId),
         getPaymentsByShop(shopId),
       ]);
@@ -121,6 +151,8 @@ export const SuperAdminShopDetailPage: React.FC = () => {
       setCustomers(custs);
       setSettings(stgs);
       setStaffData(stf);
+      setShopMembersList(members);
+      setMerchantInvitations(mInvites);
       setLogs(lg);
       setPayments(pays);
       if (s?.subscription?.planId) setSelectedPlanId(s.subscription.planId);
@@ -269,6 +301,206 @@ export const SuperAdminShopDetailPage: React.FC = () => {
                   <p className="text-lg font-extrabold text-[#065F46] mt-1 tabular-nums">
                     {formatPKR(orders.filter((o) => o.orderStatus !== 'Cancelled').reduce((s, o) => s + Number(o.total || 0), 0))}
                   </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Merchant Ownership & Access Management */}
+            <div className="pt-5 border-t border-slate-200 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                    <UserCheck className="w-4 h-4 text-[#065F46]" />
+                    Merchant Ownership &amp; Login Binding
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Primary access is bound to Firebase UID (<code className="font-mono">ownerUid</code> / <code className="font-mono">merchantUid</code>) with normalized lowercase email lookup.
+                  </p>
+                </div>
+                {(() => {
+                  const hasUid = Boolean(shop.ownerUid || shop.merchantUid || shop.ownerId);
+                  const assignStatus =
+                    shop.assignmentStatus ||
+                    (hasUid
+                      ? 'assigned'
+                      : shop.merchantEmail || shop.ownerEmail
+                      ? 'pending_merchant_activation'
+                      : 'unassigned');
+                  return (
+                    <span
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase ${
+                        assignStatus === 'assigned'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : assignStatus === 'pending_merchant_activation'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {assignStatus.replace(/_/g, ' ')}
+                    </span>
+                  );
+                })()}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div>
+                  <p className="text-[11px] text-slate-500">Primary Owner UID</p>
+                  <p className="font-mono font-bold text-slate-900 break-all mt-0.5">
+                    {shop.ownerUid || shop.merchantUid || shop.ownerId || 'Pending Activation'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-500">Merchant Login Email</p>
+                  <p className="font-semibold text-slate-900 break-all mt-0.5">
+                    {shop.merchantEmail || shop.ownerEmail || 'Not Set'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-500">Shop / Sub Status</p>
+                  <p className="font-bold uppercase text-slate-900 mt-0.5">
+                    {shop.shopStatus || shop.status} · {shop.subscriptionStatus || shop.subscription?.status || 'active'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] text-slate-500">Merchant Last Login</p>
+                  <p className="font-semibold text-slate-900 mt-0.5">
+                    {shop.merchantLastLoginAt ? new Date(shop.merchantLastLoginAt).toLocaleString() : 'Never logged in'}
+                  </p>
+                </div>
+              </div>
+
+              {assignMessage && (
+                <div
+                  className={`p-3 rounded-lg text-xs font-medium ${
+                    assignMessage.type === 'success'
+                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border border-rose-200 text-rose-700'
+                  }`}
+                >
+                  {assignMessage.text}
+                </div>
+              )}
+
+              <div className="p-4 border border-slate-200 rounded-xl space-y-3">
+                <h5 className="font-bold text-slate-900">Assign or Transfer Shop Ownership</h5>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Target Merchant Email *
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        value={assignEmail}
+                        onChange={(e) => {
+                          setAssignEmail(e.target.value);
+                          setAssignLookupResult(null);
+                        }}
+                        placeholder="new-owner@example.com"
+                        className="flex-1 px-3 py-2 border border-slate-200 rounded-lg"
+                      />
+                      <button
+                        type="button"
+                        disabled={assignLookupLoading || !assignEmail.trim()}
+                        onClick={async () => {
+                          setAssignLookupLoading(true);
+                          setAssignMessage(null);
+                          try {
+                            const res = await lookupUserByEmailAdmin(assignEmail.trim().toLowerCase());
+                            setAssignLookupResult({
+                              checkedEmail: res.email,
+                              found: res.found,
+                              uid: res.uid,
+                              displayName: res.displayName,
+                            });
+                            if (res.found && res.displayName && !assignOwnerName.trim()) {
+                              setAssignOwnerName(res.displayName);
+                            }
+                            if (res.found && res.phoneNumber && !assignOwnerPhone.trim()) {
+                              setAssignOwnerPhone(res.phoneNumber);
+                            }
+                          } catch (err: any) {
+                            setAssignMessage({ type: 'error', text: err?.message || 'Email lookup failed.' });
+                          } finally {
+                            setAssignLookupLoading(false);
+                          }
+                        }}
+                        className="px-3 py-2 border border-slate-300 hover:bg-slate-50 rounded-lg font-semibold whitespace-nowrap"
+                      >
+                        {assignLookupLoading ? 'Checking...' : 'Check Account'}
+                      </button>
+                    </div>
+                    {assignLookupResult && (
+                      <p
+                        className={`mt-1 text-[11px] font-semibold ${
+                          assignLookupResult.found ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {assignLookupResult.found
+                          ? `Registered Firebase user found (UID: ${assignLookupResult.uid}). Ownership will assign immediately.`
+                          : 'Email not registered yet. Saving will create a Pending Activation invitation for verified signup/login.'}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Owner Display Name</label>
+                    <input
+                      type="text"
+                      value={assignOwnerName}
+                      onChange={(e) => setAssignOwnerName(e.target.value)}
+                      placeholder="Optional"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <label className="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={removePreviousOwner}
+                      onChange={(e) => setRemovePreviousOwner(e.target.checked)}
+                    />
+                    Revoke previous owner&apos;s membership &amp; dashboard access
+                  </label>
+                  <button
+                    type="button"
+                    disabled={assignBusy || !assignEmail.trim()}
+                    onClick={async () => {
+                      setAssignBusy(true);
+                      setAssignMessage(null);
+                      try {
+                        const res = await assignShopOwnerAdmin({
+                          shopId: shop.id,
+                          targetEmail: assignEmail.trim().toLowerCase(),
+                          ownerName: assignOwnerName.trim() || undefined,
+                          ownerPhone: assignOwnerPhone.trim() || undefined,
+                          removePreviousOwner,
+                        });
+                        setAssignMessage({
+                          type: 'success',
+                          text: res.assignedImmediately
+                            ? `Ownership assigned directly to ${res.merchantEmail} (UID: ${res.ownerUid}).`
+                            : `Created Pending Activation invitation for ${res.merchantEmail}. They will claim access on verified sign-in.`,
+                        });
+                        setAssignEmail('');
+                        setAssignOwnerName('');
+                        setAssignOwnerPhone('');
+                        setAssignLookupResult(null);
+                        await loadAll();
+                      } catch (err: any) {
+                        setAssignMessage({
+                          type: 'error',
+                          text: err?.message || 'Failed to assign shop ownership.',
+                        });
+                      } finally {
+                        setAssignBusy(false);
+                      }
+                    }}
+                    className="px-4 py-2 bg-[#065F46] hover:bg-emerald-900 disabled:opacity-50 text-white rounded-lg font-bold"
+                  >
+                    {assignBusy ? 'Assigning...' : 'Assign / Transfer Owner'}
+                  </button>
                 </div>
               </div>
             </div>
@@ -613,27 +845,146 @@ export const SuperAdminShopDetailPage: React.FC = () => {
         )}
 
         {tab === 'Staff / Members' && (
-          <div className="space-y-4">
-            <h3 className="text-sm font-bold text-slate-900">Active Team Members ({staffData.staff.length})</h3>
-            <div className="divide-y divide-slate-100">
-              {staffData.staff.map((st) => (
-                <div key={st.uid} className="py-2.5 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-slate-900">{st.name}</p>
-                    <p className="text-[11px] text-slate-500">{st.email}</p>
-                  </div>
-                  <span className="font-bold uppercase text-[#065F46]">{st.role}</span>
+          <div className="space-y-6">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 mb-2">
+                Unified Shop Members ({shopMembersList.length})
+              </h3>
+              {shopMembersList.length === 0 ? (
+                <p className="text-slate-500">No unified shopMembers documents indexed yet.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                  {shopMembersList.map((m) => (
+                    <div key={m.id} className="p-3 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-900">{m.displayName || m.email || m.uid}</p>
+                        <p className="text-[11px] text-slate-500">
+                          {m.email} · <span className="font-mono">UID: {m.uid}</span>
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold uppercase text-[10px]">
+                          {m.status}
+                        </span>
+                        <span className="font-bold uppercase text-[#065F46]">{m.role}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
-            {staffData.invites.length > 0 && (
-              <div className="pt-2">
-                <h4 className="font-bold text-slate-700 mb-1">Pending Invites ({staffData.invites.length})</h4>
-                {staffData.invites.map((inv) => (
-                  <p key={inv.id} className="text-slate-600">{inv.email} — {inv.role}</p>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Merchant Owner Activation Invitations ({merchantInvitations.length})
+                </h3>
+                {(shop.merchantEmail || shop.ownerEmail) && (
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={async () => {
+                      setActionBusy(true);
+                      try {
+                        const res = await resendMerchantInvitationAdmin(shop.id);
+                        showToast(`Invitation refreshed for ${res.invitation.merchantEmail}.`, 'success');
+                        await loadAll();
+                      } catch (err: any) {
+                        showToast(err?.message || 'Could not resend invitation.', 'error');
+                      } finally {
+                        setActionBusy(false);
+                      }
+                    }}
+                    className="px-3 py-1.5 border border-slate-300 hover:bg-slate-50 rounded-lg font-bold inline-flex items-center gap-1.5"
+                  >
+                    <MailCheck className="w-3.5 h-3.5" /> Resend / Create Owner Invite
+                  </button>
+                )}
+              </div>
+              {merchantInvitations.length === 0 ? (
+                <p className="text-slate-500">No pending or historical merchant owner invitations.</p>
+              ) : (
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                  {merchantInvitations.map((inv) => (
+                    <div key={inv.id} className="p-3 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-bold text-slate-900">{inv.merchantEmail}</p>
+                        <p className="text-[11px] text-slate-500">
+                          Status: <strong className="uppercase">{inv.status}</strong> · Created{' '}
+                          {new Date(inv.createdAt).toLocaleString()}
+                          {inv.resentAt ? ` · Resent ${new Date(inv.resentAt).toLocaleString()}` : ''}
+                        </p>
+                      </div>
+                      {inv.status === 'pending' && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={async () => {
+                              setActionBusy(true);
+                              try {
+                                await resendMerchantInvitationAdmin(shop.id);
+                                showToast(`Resent invitation to ${inv.merchantEmail}.`, 'success');
+                                await loadAll();
+                              } catch (err: any) {
+                                showToast(err?.message || 'Failed to resend.', 'error');
+                              } finally {
+                                setActionBusy(false);
+                              }
+                            }}
+                            className="px-2.5 py-1 border border-slate-300 rounded-lg font-semibold hover:bg-slate-50 flex items-center gap-1"
+                          >
+                            <RefreshCw className="w-3 h-3" /> Resend
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionBusy}
+                            onClick={async () => {
+                              setActionBusy(true);
+                              try {
+                                await revokeMerchantInvitationAdmin(inv.id);
+                                showToast(`Revoked invitation for ${inv.merchantEmail}.`, 'success');
+                                await loadAll();
+                              } catch (err: any) {
+                                showToast(err?.message || 'Failed to revoke.', 'error');
+                              } finally {
+                                setActionBusy(false);
+                              }
+                            }}
+                            className="px-2.5 py-1 border border-rose-300 text-rose-700 rounded-lg font-semibold hover:bg-rose-50"
+                          >
+                            Revoke
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Active Tenant Staff ({staffData.staff.length})</h3>
+              <div className="divide-y divide-slate-100">
+                {staffData.staff.map((st) => (
+                  <div key={st.uid} className="py-2.5 flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-slate-900">{st.name}</p>
+                      <p className="text-[11px] text-slate-500">{st.email}</p>
+                    </div>
+                    <span className="font-bold uppercase text-[#065F46]">{st.role}</span>
+                  </div>
                 ))}
               </div>
-            )}
+              {staffData.invites.length > 0 && (
+                <div className="pt-2">
+                  <h4 className="font-bold text-slate-700 mb-1">Pending Staff Invites ({staffData.invites.length})</h4>
+                  {staffData.invites.map((inv) => (
+                    <p key={inv.id} className="text-slate-600">{inv.email} — {inv.role}</p>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

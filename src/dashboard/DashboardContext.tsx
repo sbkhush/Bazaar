@@ -62,6 +62,7 @@ interface DashboardContextType {
   trialInfo: TrialContextInfo;
   platformWhatsapp: string;
   loading: boolean;
+  loadError: string | null;
   isReadOnly: boolean;
   userRole: StaffRole;
   isSuspended: boolean;
@@ -74,18 +75,32 @@ interface DashboardContextType {
 const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
 
 export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentUser, loading: authLoading, isSuperAdmin, shopMemberships, activeShopId } = useAuth();
+  const {
+    currentUser,
+    loading: authLoading,
+    isSuperAdmin,
+    shopMemberships,
+    assignedShops,
+    workspaceResolutionState,
+    activeShopId,
+  } = useAuth();
   const [searchParams] = useSearchParams();
   const inspectShopId = searchParams.get('inspectShopId');
 
   const isInspecting = Boolean(inspectShopId && isSuperAdmin);
   const validatedActiveShopId =
-    activeShopId && (isSuperAdmin || shopMemberships.some((m) => m.shopId === activeShopId))
+    activeShopId &&
+    (isSuperAdmin ||
+      shopMemberships.some((m) => m.shopId === activeShopId) ||
+      assignedShops.some((s) => s.id === activeShopId))
       ? activeShopId
       : null;
   const resolvedShopId = isInspecting
     ? inspectShopId!
-    : validatedActiveShopId || shopMemberships[0]?.shopId || (isSuperAdmin ? DEFAULT_SHOP_ID : '');
+    : validatedActiveShopId ||
+      shopMemberships[0]?.shopId ||
+      assignedShops[0]?.id ||
+      (isSuperAdmin ? DEFAULT_SHOP_ID : '');
 
   const [shop, setShop] = useState<Shop | null>(null);
   const [settings, setSettings] = useState<StoreSettings>(INITIAL_SETTINGS);
@@ -96,17 +111,20 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [userRole, setUserRole] = useState<StaffRole>('shop_owner');
   const [permissions, setPermissions] = useState<StaffPermission[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const syncedTrialShopRef = useRef<string | null>(null);
 
   const loadWorkspace = useCallback(async () => {
-    if (authLoading) return;
+    if (authLoading || (Boolean(currentUser) && workspaceResolutionState === 'loading')) return;
     if (!resolvedShopId || !currentUser) {
       setShop(null);
+      setLoadError(null);
       setLoading(false);
       return;
     }
 
     setLoading(true);
+    setLoadError(null);
     try {
       const s = await getShopById(resolvedShopId);
       if (!s) {
@@ -173,7 +191,11 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         syncShopTrialNotifications(s).catch(() => {});
       }
 
-      if (isInspecting || isSuperAdmin || s?.ownerId === currentUser?.uid) {
+      const isUidOwner =
+        s?.ownerUid === currentUser?.uid ||
+        s?.merchantUid === currentUser?.uid ||
+        s?.ownerId === currentUser?.uid;
+      if (isInspecting || isSuperAdmin || isUidOwner) {
         setUserRole('shop_owner');
         setPermissions([]);
       } else if (currentUser?.uid) {
@@ -184,13 +206,14 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           setPermissions((data.permissions as StaffPermission[]) || ['overview']);
         }
       }
-    } catch (err) {
+    } catch (err: any) {
       console.warn('Dashboard workspace load note:', err);
+      setLoadError(err?.message || 'Unable to load store workspace from database.');
       setShop(null);
     } finally {
       setLoading(false);
     }
-  }, [authLoading, resolvedShopId, isInspecting, isSuperAdmin, currentUser]);
+  }, [authLoading, workspaceResolutionState, resolvedShopId, isInspecting, isSuperAdmin, currentUser]);
 
   useEffect(() => {
     loadWorkspace();
@@ -244,6 +267,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         trialInfo,
         platformWhatsapp,
         loading,
+        loadError,
         isReadOnly: isInspecting,
         userRole,
         isSuspended,

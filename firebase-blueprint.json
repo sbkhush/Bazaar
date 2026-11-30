@@ -137,6 +137,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string" },
+        "shopId": { "type": "string" },
         "slug": { "type": "string" },
         "name": { "type": "string" },
         "businessType": {
@@ -157,13 +158,19 @@
           ]
         },
         "ownerId": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "merchantUid": { "type": "string" },
         "ownerName": { "type": "string" },
         "ownerEmail": { "type": "string" },
+        "merchantEmail": { "type": "string" },
         "ownerPhone": { "type": "string" },
         "city": { "type": "string" },
         "address": { "type": "string" },
         "logoUrl": { "type": "string" },
         "status": { "type": "string", "enum": ["active", "inactive", "suspended"] },
+        "shopStatus": { "type": "string", "enum": ["active", "inactive", "suspended"] },
+        "subscriptionStatus": { "type": "string", "enum": ["trial", "free", "active", "expired", "suspended", "cancelled"] },
+        "assignmentStatus": { "type": "string", "enum": ["assigned", "pending_merchant_activation", "unassigned"] },
         "subscription": { "type": "object" },
         "usage": { "type": "object" },
         "theme": { "type": "object" },
@@ -176,10 +183,55 @@
         "cnicStatus": { "type": "string", "enum": ["verified", "pending_audit", "released"] },
         "cnicUpdatedAt": { "type": "string" },
         "lastActivityAt": { "type": "string" },
+        "merchantLastLoginAt": { "type": "string" },
+        "invitedAt": { "type": "string" },
+        "activatedAt": { "type": "string" },
         "createdAt": { "type": "string" },
         "updatedAt": { "type": "string" }
       },
-      "required": ["id", "slug", "name", "ownerId", "status", "subscription"]
+      "required": ["id", "slug", "name", "status", "subscription"]
+    },
+    "ShopMember": {
+      "title": "Unified Shop Membership Index",
+      "description": "Top-level relational link between shops and authorized user UIDs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "shopName": { "type": "string" },
+        "shopSlug": { "type": "string" },
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["shop_owner", "shop_admin", "manager", "doctor", "trainer", "salesperson", "shop_staff"] },
+        "permissions": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "invited", "inactive", "revoked"] },
+        "joinedAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "shopId", "uid", "role", "status"]
+    },
+    "MerchantInvitation": {
+      "title": "Merchant Shop Ownership Invitation",
+      "description": "Pending merchant activation invitation allowing verified email holders to claim an assigned shop",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "shopName": { "type": "string" },
+        "shopSlug": { "type": "string" },
+        "merchantEmail": { "type": "string" },
+        "merchantName": { "type": "string" },
+        "role": { "type": "string", "enum": ["shop_owner"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked", "expired"] },
+        "invitedByUid": { "type": "string" },
+        "invitedByEmail": { "type": "string" },
+        "acceptedByUid": { "type": "string" },
+        "acceptedAt": { "type": "string" },
+        "revokedAt": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "shopId", "merchantEmail", "role", "status"]
     },
     "CnicRegistry": {
       "title": "Global CNIC Uniqueness Index",
@@ -294,6 +346,8 @@
       "properties": {
         "uid": { "type": "string" },
         "email": { "type": "string" },
+        "emailLower": { "type": "string" },
+        "emailVerified": { "type": "boolean" },
         "displayName": { "type": "string" },
         "phoneNumber": { "type": "string" },
         "role": {
@@ -315,6 +369,7 @@
         },
         "isBlocked": { "type": "boolean" },
         "addresses": { "type": "array" },
+        "lastLoginAt": { "type": "string" },
         "createdAt": { "type": "string" }
       },
       "required": ["uid", "email"]
@@ -706,6 +761,14 @@
     },
     "/users/{userId}/shopMemberships/{shopId}": {
       "description": "User's authorized shop memberships for fast workspace resolution"
+    },
+    "/shopMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/ShopMember" },
+      "description": "Top-level normalized shop membership index keyed by {shopId}_{uid}"
+    },
+    "/merchantInvitations/{inviteId}": {
+      "schema": { "$ref": "#/entities/MerchantInvitation" },
+      "description": "Super Admin issued merchant shop ownership invitations for unregistered or unverified emails"
     },
     "/salesSettings/{docId}": {
       "description": "Global sales commission tiers, attribution rules, and portal URL settings"

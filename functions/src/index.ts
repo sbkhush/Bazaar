@@ -208,12 +208,24 @@ function toCleanShopPublic(
   });
 }
 
+const ALL_OWNER_PERMISSIONS = [
+  'overview', 'products', 'categories', 'orders', 'customers',
+  'inventory', 'coupons', 'banners', 'marketing_qr', 'appearance', 'settings',
+  'staff', 'reports', 'subscription', 'pos', 'suppliers', 'purchases', 'khata',
+  'payments_record', 'gym_members', 'gym_attendance', 'gym_trainers',
+  'clinic_appointments', 'clinic_patients', 'clinic_notes', 'clinic_doctors',
+  'carwash_queue', 'carwash_vehicles', 'carwash_packages',
+  'dealer_vehicles', 'dealer_private_pricing', 'dealer_leads', 'dealer_deals',
+  'barber_services', 'barber_staff', 'barber_appointments', 'barber_customers',
+  'dairy_subscriptions', 'dairy_deliveries', 'dairy_ledger',
+];
+
 async function assertSuperAdmin(uid?: string, email?: string, emailVerified?: boolean, tokenClaims?: Record<string, any>) {
   if (!uid) {
     throw new HttpsError('unauthenticated', 'Authentication required.');
   }
   if (tokenClaims?.super_admin === true) return;
-  if (email === SUPER_ADMIN_EMAIL && emailVerified) return;
+  if (String(email || '').trim().toLowerCase() === SUPER_ADMIN_EMAIL && emailVerified) return;
 
   const adminSnap = await db.collection('platform_admins').doc(uid).get();
   if (adminSnap.exists) return;
@@ -236,9 +248,16 @@ async function rebuildCustomClaimsForUser(
   const isSuper =
     adminSnap.exists ||
     (legacyAdminSnap.exists && legacyAdminSnap.data()?.role === 'super_admin') ||
-    (userRecord.email === SUPER_ADMIN_EMAIL && Boolean(userRecord.emailVerified));
+    (String(userRecord.email || '').trim().toLowerCase() === SUPER_ADMIN_EMAIL && Boolean(userRecord.emailVerified));
 
-  const membershipsSnap = await db.collection('users').doc(uid).collection('shopMemberships').get();
+  const [membershipsSnap, shopMembersSnap, ownedByOwnerId, ownedByOwnerUid, ownedByMerchantUid] = await Promise.all([
+    db.collection('users').doc(uid).collection('shopMemberships').get(),
+    db.collection('shopMembers').where('uid', '==', uid).where('status', '==', 'active').get(),
+    db.collection('shops').where('ownerId', '==', uid).get(),
+    db.collection('shops').where('ownerUid', '==', uid).get(),
+    db.collection('shops').where('merchantUid', '==', uid).get(),
+  ]);
+
   const shops: Record<string, string> = {};
   membershipsSnap.forEach((docSnap) => {
     const data = docSnap.data();
@@ -251,6 +270,23 @@ async function rebuildCustomClaimsForUser(
       shops[docSnap.id] = data.role;
     }
   });
+  shopMembersSnap.forEach((docSnap) => {
+    const data = docSnap.data();
+    if (
+      data?.shopId &&
+      data?.role &&
+      ['shop_owner', 'shop_admin', 'manager', 'shop_staff', 'doctor', 'trainer', 'salesperson'].includes(
+        data.role
+      )
+    ) {
+      shops[String(data.shopId)] = data.role;
+    }
+  });
+  for (const snap of [ownedByOwnerId, ownedByOwnerUid, ownedByMerchantUid]) {
+    snap.forEach((docSnap) => {
+      shops[docSnap.id] = 'shop_owner';
+    });
+  }
 
   // Never allow super_admin role to originate from salesMembers
   let salesRole: string | null = null;
@@ -336,6 +372,24 @@ export const onShopStaffWritten = onDocumentWritten(
       await rebuildCustomClaimsForUser(staffUid);
     } catch (err) {
       console.error('Failed syncing custom claims for staff:', staffUid, err);
+    }
+  }
+);
+
+export const onShopMemberWritten = onDocumentWritten(
+  {
+    document: 'shopMembers/{memberId}',
+    database: FIRESTORE_DB_ID,
+  },
+  async (event) => {
+    const afterUid = event.data?.after.data()?.uid as string | undefined;
+    const beforeUid = event.data?.before.data()?.uid as string | undefined;
+    const targetUid = afterUid || beforeUid;
+    if (!targetUid) return;
+    try {
+      await rebuildCustomClaimsForUser(targetUid);
+    } catch (err) {
+      console.error('Failed syncing custom claims for shopMember:', targetUid, err);
     }
   }
 );
@@ -434,6 +488,8 @@ export const approvePlatformPayment = onCall(CALLABLE_CORS_OPTIONS, async (reque
 
     tx.update(shopRef, {
       status: 'active',
+      shopStatus: 'active',
+      subscriptionStatus: 'active',
       subscription: stripUndefinedFields({
         planId: payment.planId,
         planName: payment.planName,
@@ -544,7 +600,7 @@ export const updateShopStatusAdmin = onCall(CALLABLE_CORS_OPTIONS, async (reques
 
   const nowIso = new Date().toISOString();
   const batch = db.batch();
-  batch.update(db.collection('shops').doc(shopId), { status, updatedAt: nowIso });
+  batch.update(db.collection('shops').doc(shopId), { status, shopStatus: status, updatedAt: nowIso });
   batch.set(
     db.collection('shops_public').doc(shopId),
     toCleanShopPublic(shopId, shopSnap.data()!, pubSnap.exists ? pubSnap.data() : undefined, status, nowIso)
@@ -581,13 +637,16 @@ export const assignShopSubscriptionAdmin = onCall(CALLABLE_CORS_OPTIONS, async (
   const expiryIso = new Date(now.getTime() + days * 86400000).toISOString();
 
   const isTrialAssign = status === 'trial' || plan.id === 'free-trial';
+  const resolvedSubStatus = status || (plan.id === 'free-starter' ? 'free' : 'active');
   const batch = db.batch();
   batch.update(db.collection('shops').doc(cleanShopId), {
     status: 'active',
+    shopStatus: 'active',
+    subscriptionStatus: resolvedSubStatus,
     subscription: stripUndefinedFields({
       planId: plan.id,
       planName: plan.name,
-      status: status || (plan.id === 'free-starter' ? 'free' : 'active'),
+      status: resolvedSubStatus,
       billingCycle: billingCycle || 'monthly',
       pricePaid: isFreeOverride || isTrialAssign ? 0 : Number(pricePaid ?? (billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice)),
       startDate: nowIso,
@@ -732,6 +791,8 @@ export const manageShopTrialAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request
 
     tx.update(shopRef, {
       status: 'active',
+      shopStatus: 'active',
+      subscriptionStatus: nextSubscription.status,
       subscription: nextSubscription,
       updatedAt: nowIso,
     });
@@ -893,17 +954,24 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
 
     const shopDoc = {
       id: shopId,
+      shopId,
       slug: cleanSlug,
       name: shopName,
       businessType,
       ownerId: uid,
+      ownerUid: uid,
+      merchantUid: uid,
       ownerName,
       ownerEmail,
+      merchantEmail: ownerEmail,
       ownerPhone,
       city,
       address,
       logoUrl: '',
       status: 'active' as const,
+      shopStatus: 'active' as const,
+      subscriptionStatus: subscriptionPayload.status,
+      assignmentStatus: 'assigned' as const,
       cnicMasked,
       cnicLast4,
       cnicHash: hmacKey,
@@ -936,6 +1004,8 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
         firstProductAdded: false,
       },
       lastActivityAt: nowIso,
+      merchantLastLoginAt: nowIso,
+      activatedAt: nowIso,
       createdAt: nowIso,
       updatedAt: nowIso,
     };
@@ -971,19 +1041,24 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
       email: ownerEmail,
       name: ownerName,
       role: 'shop_owner',
-      permissions: [
-        'overview', 'products', 'categories', 'orders', 'customers',
-        'inventory', 'coupons', 'banners', 'marketing_qr', 'appearance', 'settings',
-        'staff', 'reports', 'subscription', 'pos', 'suppliers', 'purchases', 'khata',
-        'payments_record', 'gym_members', 'gym_attendance', 'gym_trainers',
-        'clinic_appointments', 'clinic_patients', 'clinic_notes', 'clinic_doctors',
-        'carwash_queue', 'carwash_vehicles', 'carwash_packages',
-        'dealer_vehicles', 'dealer_private_pricing', 'dealer_leads', 'dealer_deals',
-        'barber_services', 'barber_staff', 'barber_appointments', 'barber_customers',
-        'dairy_subscriptions', 'dairy_deliveries', 'dairy_ledger',
-      ],
+      permissions: ALL_OWNER_PERMISSIONS,
       status: 'active',
       createdAt: nowIso,
+    });
+
+    tx.set(db.collection('shopMembers').doc(`${shopId}_${uid}`), {
+      id: `${shopId}_${uid}`,
+      shopId,
+      shopName,
+      shopSlug: cleanSlug,
+      uid,
+      email: ownerEmail,
+      name: ownerName,
+      role: 'shop_owner',
+      permissions: ALL_OWNER_PERMISSIONS,
+      status: 'active',
+      joinedAt: nowIso,
+      updatedAt: nowIso,
     });
 
     if (eligibleForFreeTrial) {
@@ -1080,6 +1155,1039 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
 
   await rebuildCustomClaimsForUser(uid).catch((e) => console.warn('Claim rebuild after register note:', e));
   return { shop: newShop };
+});
+
+// ====================================================
+// SUPER ADMIN USER LOOKUP, ASSIGNED SHOP CREATION, TRANSFER & INVITATIONS
+// ====================================================
+
+export const lookupUserByEmailAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
+  await assertSuperAdmin(
+    request.auth?.uid,
+    request.auth?.token?.email,
+    request.auth?.token?.email_verified,
+    request.auth?.token
+  );
+  const emailLower = String(request.data?.email || '').trim().toLowerCase();
+  if (!emailLower || !emailLower.includes('@')) {
+    throw new HttpsError('invalid-argument', 'Valid email address is required.');
+  }
+
+  try {
+    const userRecord = await auth.getUserByEmail(emailLower);
+    const userSnap = await db.collection('users').doc(userRecord.uid).get();
+    const userData = userSnap.exists ? userSnap.data() : undefined;
+    return {
+      exists: true,
+      uid: userRecord.uid,
+      email: String(userRecord.email || emailLower).trim().toLowerCase(),
+      displayName: userRecord.displayName || userData?.displayName || '',
+      emailVerified: Boolean(userRecord.emailVerified),
+      disabled: Boolean(userRecord.disabled),
+      role: userData?.role || 'customer',
+    };
+  } catch (err: any) {
+    if (err?.code === 'auth/user-not-found') {
+      const usersSnap = await db.collection('users').where('emailLower', '==', emailLower).limit(1).get();
+      if (!usersSnap.empty) {
+        const uData = usersSnap.docs[0].data();
+        return {
+          exists: true,
+          uid: usersSnap.docs[0].id,
+          email: emailLower,
+          displayName: uData?.displayName || '',
+          emailVerified: Boolean(uData?.emailVerified),
+          disabled: Boolean(uData?.isBlocked),
+          role: uData?.role || 'customer',
+        };
+      }
+      return {
+        exists: false,
+        uid: null,
+        email: emailLower,
+        displayName: '',
+        emailVerified: false,
+        disabled: false,
+      };
+    }
+    throw err;
+  }
+});
+
+export const createShopAndAssignMerchantAdmin = onCall(
+  withCallableCors({ secrets: [cnicHmacSecret] }),
+  async (request) => {
+    await assertSuperAdmin(
+      request.auth?.uid,
+      request.auth?.token?.email,
+      request.auth?.token?.email_verified,
+      request.auth?.token
+    );
+
+    const data = (request.data || {}) as Record<string, any>;
+    const shopName = String(data.shopName || '').trim();
+    const rawSlug = String(data.shopSlug || shopName).trim();
+    const ownerName = String(data.ownerName || data.merchantName || '').trim();
+    const merchantEmail = String(data.merchantEmail || data.ownerEmail || '').trim().toLowerCase();
+    const ownerPhone = String(data.ownerPhone || '').trim();
+    const city = String(data.city || 'Lahore').trim();
+    const address = String(data.address || '').trim();
+    const businessType = ALLOWED_BUSINESS_TYPES.has(String(data.businessType || ''))
+      ? String(data.businessType)
+      : 'general_store';
+    const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop'].includes(businessType);
+    const requestedPlanId = String(data.planId || 'free-trial').trim();
+    const trialDaysOverride = Number(data.trialDays || 14);
+    const explicitTargetUid = String(data.targetUid || '').trim();
+
+    if (!shopName || !merchantEmail || !merchantEmail.includes('@')) {
+      throw new HttpsError('invalid-argument', 'Shop name and valid merchant login email are required.');
+    }
+
+    const cleanSlug = resolveCleanSlug(rawSlug, rawSlug);
+    const shopId = cleanSlug;
+    const now = new Date();
+    const nowIso = now.toISOString();
+
+    // Resolve Auth UID by email (or explicit UID)
+    let resolvedUid = explicitTargetUid;
+    let resolvedDisplayName = ownerName;
+    if (!resolvedUid) {
+      try {
+        const authUser = await auth.getUserByEmail(merchantEmail);
+        resolvedUid = authUser.uid;
+        if (!resolvedDisplayName) resolvedDisplayName = authUser.displayName || '';
+      } catch (err: any) {
+        if (err?.code !== 'auth/user-not-found') throw err;
+        const usersSnap = await db.collection('users').where('emailLower', '==', merchantEmail).limit(1).get();
+        if (!usersSnap.empty) {
+          resolvedUid = usersSnap.docs[0].id;
+          if (!resolvedDisplayName) resolvedDisplayName = usersSnap.docs[0].data()?.displayName || '';
+        }
+      }
+    }
+    if (!resolvedDisplayName) {
+      resolvedDisplayName = merchantEmail.split('@')[0];
+    }
+
+    const normalizedCnic = data.cnic ? normalizeCnicServer(data.cnic) : '';
+    let hmacKey = '';
+    let cnicMasked = '';
+    let cnicLast4 = '';
+    if (normalizedCnic) {
+      if (!isValidCnicServer(normalizedCnic)) {
+        throw new HttpsError('invalid-argument', 'Please enter a valid 13-digit Pakistani CNIC.');
+      }
+      hmacKey = computeCnicHmacServer(normalizedCnic);
+      cnicMasked = maskCnicServer(normalizedCnic);
+      cnicLast4 = normalizedCnic.slice(-4);
+    }
+
+    const slugRef = db.collection('shop_slugs').doc(cleanSlug);
+    const shopRef = db.collection('shops').doc(shopId);
+    const shopPubRef = db.collection('shops_public').doc(shopId);
+    const planRef = db.collection('platform_plans').doc(requestedPlanId);
+    const settingsRef = db.collection('platform_settings').doc('general');
+    const cnicRef = hmacKey ? db.collection('cnic_registry').doc(hmacKey) : null;
+
+    const assignmentStatus: 'assigned' | 'pending_merchant_activation' = resolvedUid
+      ? 'assigned'
+      : 'pending_merchant_activation';
+    const inviteId = `minv_${shopId}_${crypto.randomBytes(4).toString('hex')}`;
+
+    const result = await db.runTransaction(async (tx) => {
+      const [slugSnap, shopSnap, planSnap, settingsSnap, cnicSnap] = await Promise.all([
+        tx.get(slugRef),
+        tx.get(shopRef),
+        tx.get(planRef),
+        tx.get(settingsRef),
+        cnicRef ? tx.get(cnicRef) : Promise.resolve(null),
+      ]);
+
+      if (slugSnap.exists || shopSnap.exists) {
+        throw new HttpsError('already-exists', `Shop URL slug "${cleanSlug}" is already taken.`);
+      }
+      if (cnicSnap && cnicSnap.exists && cnicSnap.data()?.status !== 'released') {
+        throw new HttpsError('already-exists', DUPLICATE_CNIC_ERROR_MESSAGE);
+      }
+
+      const planData = planSnap.exists ? planSnap.data() : null;
+      const freeTrialCfg = settingsSnap.exists ? settingsSnap.data()?.freeTrialConfig || {} : {};
+      const isTrial = requestedPlanId === 'free-trial';
+      const durationDays = isTrial
+        ? Math.max(1, Math.min(90, trialDaysOverride || Number(freeTrialCfg.durationDays) || 14))
+        : Number(planData?.durationDays || (requestedPlanId === 'free-starter' ? 36500 : 30));
+      const expiryIso = new Date(now.getTime() + durationDays * 86400000).toISOString();
+      const subStatus = isTrial ? 'trial' : requestedPlanId === 'free-starter' ? 'free' : 'active';
+
+      const subscriptionPayload = stripUndefinedFields({
+        planId: planData?.id || requestedPlanId,
+        planName: planData?.name || (isTrial ? `${durationDays}-Day Free Trial` : 'Starter Plan'),
+        status: subStatus,
+        billingCycle: 'monthly',
+        pricePaid: 0,
+        startDate: nowIso,
+        expiryDate: expiryIso,
+        autoRenew: false,
+        isFreeOverride: !isTrial && requestedPlanId !== 'free-starter',
+        isTrial,
+        trialStartDate: isTrial ? nowIso : undefined,
+        trialEndDate: isTrial ? expiryIso : undefined,
+        trialDurationDays: isTrial ? durationDays : undefined,
+        isTrialUsed: isTrial,
+      });
+
+      const shopDoc = stripUndefinedFields({
+        id: shopId,
+        shopId,
+        slug: cleanSlug,
+        name: shopName,
+        businessType,
+        ownerId: resolvedUid || '',
+        ownerUid: resolvedUid || '',
+        merchantUid: resolvedUid || '',
+        ownerName: resolvedDisplayName,
+        ownerEmail: merchantEmail,
+        merchantEmail,
+        ownerPhone: ownerPhone || '',
+        city,
+        address: address || city,
+        logoUrl: '',
+        status: 'active',
+        shopStatus: 'active',
+        subscriptionStatus: subStatus,
+        assignmentStatus,
+        cnicMasked: cnicMasked || undefined,
+        cnicLast4: cnicLast4 || undefined,
+        cnicHash: hmacKey || undefined,
+        cnicVerified: Boolean(hmacKey),
+        cnicStatus: hmacKey ? 'verified' : 'pending_audit',
+        cnicUpdatedAt: hmacKey ? nowIso : undefined,
+        subscription: subscriptionPayload,
+        usage: {
+          productsCount: 0,
+          ordersCount: 0,
+          storageBytes: 0,
+          staffCount: resolvedUid ? 1 : 0,
+        },
+        theme: {
+          primaryColor: '#065f46',
+          accentColor: '#d97706',
+          heroTitle: `Welcome to ${shopName}`,
+          heroSubtitle: 'Authentic curated essentials delivered across Pakistan with Cash on Delivery & Self-Pickup.',
+          showTestimonials: true,
+          showBuyingGuide: Boolean(planData?.features?.buyingGuide),
+        },
+        onboardingChecklist: {
+          accountCreated: true,
+          logoUploaded: false,
+          paymentConfigured: false,
+          firstProductAdded: false,
+        },
+        invitedAt: resolvedUid ? undefined : nowIso,
+        activatedAt: resolvedUid ? nowIso : undefined,
+        lastActivityAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      if (cnicRef && hmacKey) {
+        tx.set(cnicRef, {
+          hmacKey,
+          ownerId: resolvedUid || '',
+          shopId,
+          shopName,
+          cnicMasked,
+          cnicLast4,
+          status: 'active',
+          freeTrialUsed: isTrial,
+          freeTrialUsedAt: isTrial ? nowIso : undefined,
+          freeTrialShopId: isTrial ? shopId : undefined,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      }
+
+      tx.set(slugRef, {
+        slug: cleanSlug,
+        shopId,
+        ownerId: resolvedUid || '',
+        name: shopName,
+        createdAt: nowIso,
+      });
+
+      tx.set(shopRef, shopDoc);
+      tx.set(shopPubRef, toCleanShopPublic(shopId, shopDoc, undefined, 'active', nowIso));
+
+      if (resolvedUid) {
+        tx.set(shopRef.collection('staff').doc(resolvedUid), {
+          uid: resolvedUid,
+          email: merchantEmail,
+          name: resolvedDisplayName,
+          role: 'shop_owner',
+          permissions: ALL_OWNER_PERMISSIONS,
+          status: 'active',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+        tx.set(db.collection('shopMembers').doc(`${shopId}_${resolvedUid}`), {
+          id: `${shopId}_${resolvedUid}`,
+          shopId,
+          shopName,
+          shopSlug: cleanSlug,
+          uid: resolvedUid,
+          email: merchantEmail,
+          name: resolvedDisplayName,
+          role: 'shop_owner',
+          permissions: ALL_OWNER_PERMISSIONS,
+          status: 'active',
+          joinedAt: nowIso,
+          updatedAt: nowIso,
+        });
+        tx.set(db.collection('users').doc(resolvedUid).collection('shopMemberships').doc(shopId), {
+          shopId,
+          shopName,
+          shopSlug: cleanSlug,
+          role: 'shop_owner',
+          joinedAt: nowIso,
+        });
+        tx.set(
+          db.collection('users').doc(resolvedUid),
+          {
+            uid: resolvedUid,
+            email: merchantEmail,
+            emailLower: merchantEmail,
+            displayName: resolvedDisplayName,
+            role: 'shop_owner',
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        );
+      } else {
+        tx.set(db.collection('merchantInvitations').doc(inviteId), {
+          id: inviteId,
+          shopId,
+          shopName,
+          shopSlug: cleanSlug,
+          merchantEmail,
+          merchantName: resolvedDisplayName,
+          merchantPhone: ownerPhone || '',
+          role: 'shop_owner',
+          status: 'pending',
+          invitedByUid: request.auth!.uid,
+          invitedByEmail: request.auth?.token?.email || SUPER_ADMIN_EMAIL,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+      }
+
+      tx.set(shopRef.collection('settings').doc('public'), {
+        siteName: shopName,
+        logoUrl: '',
+        primaryColor: '#065f46',
+        accentColor: '#d97706',
+        announcement: isServiceIndustry
+          ? `Welcome to ${shopName} — Book online or reach us on WhatsApp.`
+          : 'Welcome to our online store — Cash on Delivery, EasyPaisa, JazzCash & Store Pickup available.',
+        contactPhone: ownerPhone,
+        whatsappNumber: ownerPhone,
+        contactEmail: merchantEmail,
+        address: `${address || city}, ${city}`,
+        city,
+        shippingFee: 200,
+        freeShippingThreshold: 3500,
+        currency: 'PKR',
+        currencySymbol: 'Rs.',
+        codEnabled: true,
+        easypaisaDetails: { enabled: false, accountTitle: '', accountNumber: '' },
+        jazzcashDetails: { enabled: false, accountTitle: '', accountNumber: '' },
+        bankDetails: { enabled: false, bankName: '', accountTitle: shopName, accountNumber: '', iban: '' },
+        selfPickupDetails: {
+          enabled: false,
+          title: `${shopName} Outlet (${city})`,
+          address: address || city,
+          city,
+          timings: 'Mon – Sat: 11:00 AM – 9:00 PM',
+          contactPhone: ownerPhone,
+          preparationTime: '30–45 mins',
+          requireAdvancePayment: false,
+          cashOnPickupEnabled: true,
+          advanceDays: 5,
+        },
+        aboutUs: `${shopName} serves customers in ${city} and across Pakistan.`,
+        socialLinks: {},
+        updatedAt: nowIso,
+      });
+
+      tx.set(shopRef.collection('settings').doc('private'), {
+        bankDetails: { enabled: false, bankName: '', accountTitle: shopName, accountNumber: '', iban: '' },
+        easypaisaDetails: { enabled: false, accountTitle: shopName, accountNumber: ownerPhone },
+        jazzcashDetails: { enabled: false, accountTitle: shopName, accountNumber: ownerPhone },
+        ownerBillingEmail: merchantEmail,
+        ownerPrivatePhone: ownerPhone,
+        updatedAt: nowIso,
+      });
+
+      for (const cat of getDefaultCategoriesForBusinessTypeServer(businessType)) {
+        const catId = `cat_${cat.slug}`;
+        tx.set(shopRef.collection('categories').doc(catId), {
+          ...cat,
+          id: catId,
+          shopId,
+        });
+      }
+
+      const logId = `plog_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+      tx.set(db.collection('platform_activity_logs').doc(logId), {
+        id: logId,
+        actorId: request.auth!.uid,
+        actorEmail: request.auth?.token?.email || SUPER_ADMIN_EMAIL,
+        action: resolvedUid ? 'Created & Assigned Shop to Merchant' : 'Created Shop with Pending Merchant Invitation',
+        targetType: 'shop',
+        targetId: shopId,
+        details: `Created "${shopName}" for ${merchantEmail} (${resolvedUid ? `UID ${resolvedUid}` : 'Pending Activation'})`,
+        createdAt: nowIso,
+      });
+
+      return {
+        shop: shopDoc,
+        assignmentStatus,
+        resolvedUid: resolvedUid || null,
+        inviteId: resolvedUid ? null : inviteId,
+      };
+    });
+
+    if (result.resolvedUid) {
+      await rebuildCustomClaimsForUser(result.resolvedUid).catch((e) =>
+        console.warn('Claim rebuild after admin shop assign note:', e)
+      );
+    }
+
+    return result;
+  }
+);
+
+export const assignOrTransferShopOwnerAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
+  await assertSuperAdmin(
+    request.auth?.uid,
+    request.auth?.token?.email,
+    request.auth?.token?.email_verified,
+    request.auth?.token
+  );
+
+  const shopId = String(request.data?.shopId || '').trim();
+  const targetEmail = String(request.data?.targetEmail || '').trim().toLowerCase();
+  const explicitUid = String(request.data?.targetUid || '').trim();
+  const ownerName = String(request.data?.ownerName || '').trim();
+  const ownerPhone = String(request.data?.ownerPhone || '').trim();
+  const removePreviousOwner = request.data?.removePreviousOwner !== false;
+
+  if (!shopId || !targetEmail || !targetEmail.includes('@')) {
+    throw new HttpsError('invalid-argument', 'shopId and valid targetEmail are required.');
+  }
+
+  let resolvedUid = explicitUid;
+  let resolvedName = ownerName;
+  if (!resolvedUid) {
+    try {
+      const authUser = await auth.getUserByEmail(targetEmail);
+      resolvedUid = authUser.uid;
+      if (!resolvedName) resolvedName = authUser.displayName || '';
+    } catch (err: any) {
+      if (err?.code !== 'auth/user-not-found') throw err;
+      const usersSnap = await db.collection('users').where('emailLower', '==', targetEmail).limit(1).get();
+      if (!usersSnap.empty) {
+        resolvedUid = usersSnap.docs[0].id;
+        if (!resolvedName) resolvedName = usersSnap.docs[0].data()?.displayName || '';
+      }
+    }
+  }
+  if (!resolvedName) resolvedName = targetEmail.split('@')[0];
+
+  const nowIso = new Date().toISOString();
+  const shopRef = db.collection('shops').doc(shopId);
+  const existingInvitesSnap = await db
+    .collection('merchantInvitations')
+    .where('shopId', '==', shopId)
+    .where('status', '==', 'pending')
+    .get();
+  const existingOwnerMembersSnap = await db
+    .collection('shopMembers')
+    .where('shopId', '==', shopId)
+    .where('role', '==', 'shop_owner')
+    .get();
+
+  const previousOwnerUids = new Set<string>();
+  const inviteId = `minv_${shopId}_${crypto.randomBytes(4).toString('hex')}`;
+
+  await db.runTransaction(async (tx) => {
+    const shopSnap = await tx.get(shopRef);
+    if (!shopSnap.exists) {
+      throw new HttpsError('not-found', `Shop ${shopId} not found.`);
+    }
+    const shopData = shopSnap.data()!;
+    const prevUid = String(shopData.ownerUid || shopData.merchantUid || shopData.ownerId || '').trim();
+    if (prevUid && prevUid !== resolvedUid) {
+      previousOwnerUids.add(prevUid);
+    }
+    existingOwnerMembersSnap.forEach((docSnap) => {
+      const u = String(docSnap.data()?.uid || '').trim();
+      if (u && u !== resolvedUid) previousOwnerUids.add(u);
+    });
+
+    // Revoke stale pending invitations for this shop
+    existingInvitesSnap.forEach((invDoc) => {
+      tx.update(invDoc.ref, {
+        status: 'revoked',
+        revokedAt: nowIso,
+        updatedAt: nowIso,
+      });
+    });
+
+    if (removePreviousOwner) {
+      for (const oldUid of previousOwnerUids) {
+        tx.delete(shopRef.collection('staff').doc(oldUid));
+        tx.delete(db.collection('shopMembers').doc(`${shopId}_${oldUid}`));
+        tx.delete(db.collection('users').doc(oldUid).collection('shopMemberships').doc(shopId));
+      }
+    }
+
+    if (resolvedUid) {
+      tx.update(
+        shopRef,
+        stripUndefinedFields({
+          ownerId: resolvedUid,
+          ownerUid: resolvedUid,
+          merchantUid: resolvedUid,
+          ownerEmail: targetEmail,
+          merchantEmail: targetEmail,
+          ownerName: resolvedName,
+          ownerPhone: ownerPhone || shopData.ownerPhone || '',
+          assignmentStatus: 'assigned',
+          activatedAt: nowIso,
+          updatedAt: nowIso,
+        })
+      );
+      if (shopData.slug) {
+        tx.set(
+          db.collection('shop_slugs').doc(shopData.slug),
+          { ownerId: resolvedUid },
+          { merge: true }
+        );
+      }
+      tx.set(shopRef.collection('staff').doc(resolvedUid), {
+        uid: resolvedUid,
+        email: targetEmail,
+        name: resolvedName,
+        role: 'shop_owner',
+        permissions: ALL_OWNER_PERMISSIONS,
+        status: 'active',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+      tx.set(db.collection('shopMembers').doc(`${shopId}_${resolvedUid}`), {
+        id: `${shopId}_${resolvedUid}`,
+        shopId,
+        shopName: shopData.name || shopId,
+        shopSlug: shopData.slug || shopId,
+        uid: resolvedUid,
+        email: targetEmail,
+        name: resolvedName,
+        role: 'shop_owner',
+        permissions: ALL_OWNER_PERMISSIONS,
+        status: 'active',
+        joinedAt: nowIso,
+        updatedAt: nowIso,
+      });
+      tx.set(db.collection('users').doc(resolvedUid).collection('shopMemberships').doc(shopId), {
+        shopId,
+        shopName: shopData.name || shopId,
+        shopSlug: shopData.slug || shopId,
+        role: 'shop_owner',
+        joinedAt: nowIso,
+      });
+      tx.set(
+        db.collection('users').doc(resolvedUid),
+        {
+          uid: resolvedUid,
+          email: targetEmail,
+          emailLower: targetEmail,
+          displayName: resolvedName,
+          role: 'shop_owner',
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
+    } else {
+      tx.update(
+        shopRef,
+        stripUndefinedFields({
+          ownerId: '',
+          ownerUid: '',
+          merchantUid: '',
+          ownerEmail: targetEmail,
+          merchantEmail: targetEmail,
+          ownerName: resolvedName,
+          ownerPhone: ownerPhone || shopData.ownerPhone || '',
+          assignmentStatus: 'pending_merchant_activation',
+          invitedAt: nowIso,
+          updatedAt: nowIso,
+        })
+      );
+      tx.set(db.collection('merchantInvitations').doc(inviteId), {
+        id: inviteId,
+        shopId,
+        shopName: shopData.name || shopId,
+        shopSlug: shopData.slug || shopId,
+        merchantEmail: targetEmail,
+        merchantName: resolvedName,
+        merchantPhone: ownerPhone || shopData.ownerPhone || '',
+        role: 'shop_owner',
+        status: 'pending',
+        invitedByUid: request.auth!.uid,
+        invitedByEmail: request.auth?.token?.email || SUPER_ADMIN_EMAIL,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    }
+
+    const logId = `plog_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    tx.set(db.collection('platform_activity_logs').doc(logId), {
+      id: logId,
+      actorId: request.auth!.uid,
+      actorEmail: request.auth?.token?.email || SUPER_ADMIN_EMAIL,
+      action: resolvedUid ? 'Transferred Shop Ownership' : 'Assigned Shop to Pending Email',
+      targetType: 'shop',
+      targetId: shopId,
+      details: `Assigned shop ${shopId} to ${targetEmail} (${resolvedUid ? `UID ${resolvedUid}` : 'Pending Activation'})`,
+      createdAt: nowIso,
+    });
+  });
+
+  const uidsToRebuild = new Set<string>(previousOwnerUids);
+  if (resolvedUid) uidsToRebuild.add(resolvedUid);
+  await Promise.all(
+    Array.from(uidsToRebuild).map((u) =>
+      rebuildCustomClaimsForUser(u).catch((err) => console.warn(`Claim rebuild (${u}):`, err))
+    )
+  );
+
+  return {
+    ok: true,
+    shopId,
+    assignmentStatus: resolvedUid ? 'assigned' : 'pending_merchant_activation',
+    ownerUid: resolvedUid || null,
+    merchantEmail: targetEmail,
+    inviteId: resolvedUid ? null : inviteId,
+  };
+});
+
+export const resendMerchantInvitationAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
+  await assertSuperAdmin(
+    request.auth?.uid,
+    request.auth?.token?.email,
+    request.auth?.token?.email_verified,
+    request.auth?.token
+  );
+  const shopId = String(request.data?.shopId || '').trim();
+  if (!shopId) throw new HttpsError('invalid-argument', 'shopId is required.');
+
+  const nowIso = new Date().toISOString();
+  const shopSnap = await db.collection('shops').doc(shopId).get();
+  if (!shopSnap.exists) throw new HttpsError('not-found', `Shop ${shopId} not found.`);
+  const shopData = shopSnap.data()!;
+  const merchantEmail = String(shopData.merchantEmail || shopData.ownerEmail || '').trim().toLowerCase();
+  if (!merchantEmail) throw new HttpsError('failed-precondition', 'Shop has no merchant email to invite.');
+
+  const pendingSnap = await db
+    .collection('merchantInvitations')
+    .where('shopId', '==', shopId)
+    .where('status', '==', 'pending')
+    .get();
+
+  if (!pendingSnap.empty) {
+    const batch = db.batch();
+    pendingSnap.docs.forEach((d) => batch.update(d.ref, { merchantEmail, updatedAt: nowIso }));
+    await batch.commit();
+    return { ok: true, inviteId: pendingSnap.docs[0].id, merchantEmail };
+  }
+
+  const inviteId = `minv_${shopId}_${crypto.randomBytes(4).toString('hex')}`;
+  await db.collection('merchantInvitations').doc(inviteId).set({
+    id: inviteId,
+    shopId,
+    shopName: shopData.name || shopId,
+    shopSlug: shopData.slug || shopId,
+    merchantEmail,
+    merchantName: shopData.ownerName || merchantEmail.split('@')[0],
+    merchantPhone: shopData.ownerPhone || '',
+    role: 'shop_owner',
+    status: 'pending',
+    invitedByUid: request.auth!.uid,
+    invitedByEmail: request.auth?.token?.email || SUPER_ADMIN_EMAIL,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+  await db.collection('shops').doc(shopId).update({
+    assignmentStatus: 'pending_merchant_activation',
+    invitedAt: nowIso,
+    updatedAt: nowIso,
+  });
+
+  return { ok: true, inviteId, merchantEmail };
+});
+
+export const revokeMerchantInvitationAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
+  await assertSuperAdmin(
+    request.auth?.uid,
+    request.auth?.token?.email,
+    request.auth?.token?.email_verified,
+    request.auth?.token
+  );
+  const inviteId = String(request.data?.inviteId || '').trim();
+  if (!inviteId) throw new HttpsError('invalid-argument', 'inviteId is required.');
+
+  const nowIso = new Date().toISOString();
+  const invRef = db.collection('merchantInvitations').doc(inviteId);
+  const invSnap = await invRef.get();
+  if (!invSnap.exists) throw new HttpsError('not-found', 'Invitation not found.');
+  const invData = invSnap.data()!;
+
+  const batch = db.batch();
+  batch.update(invRef, {
+    status: 'revoked',
+    revokedAt: nowIso,
+    updatedAt: nowIso,
+  });
+  if (invData.shopId) {
+    const shopSnap = await db.collection('shops').doc(String(invData.shopId)).get();
+    if (shopSnap.exists && shopSnap.data()?.assignmentStatus === 'pending_merchant_activation') {
+      batch.update(shopSnap.ref, {
+        assignmentStatus: 'unassigned',
+        updatedAt: nowIso,
+      });
+    }
+  }
+  await batch.commit();
+  return { ok: true };
+});
+
+export const claimMerchantInvitation = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
+  const uid = request.auth?.uid;
+  const email = String(request.auth?.token?.email || '').trim().toLowerCase();
+  const emailVerified = Boolean(request.auth?.token?.email_verified);
+  if (!uid || !email) {
+    throw new HttpsError('unauthenticated', 'Please sign in first.');
+  }
+  if (!emailVerified) {
+    throw new HttpsError('failed-precondition', 'Please verify your email address before activating shop ownership.');
+  }
+
+  const inviteId = String(request.data?.inviteId || '').trim();
+  const pendingSnap = inviteId
+    ? await db.collection('merchantInvitations').doc(inviteId).get()
+    : null;
+
+  const targetInvites: FirebaseFirestore.DocumentSnapshot[] = [];
+  if (pendingSnap) {
+    if (!pendingSnap.exists) throw new HttpsError('not-found', 'Merchant invitation not found.');
+    targetInvites.push(pendingSnap);
+  } else {
+    const qSnap = await db
+      .collection('merchantInvitations')
+      .where('merchantEmail', '==', email)
+      .where('status', '==', 'pending')
+      .get();
+    qSnap.docs.forEach((d) => targetInvites.push(d));
+  }
+
+  const nowIso = new Date().toISOString();
+  const activatedShopIds: string[] = [];
+
+  for (const invDoc of targetInvites) {
+    const inv = invDoc.data();
+    if (!inv || inv.status !== 'pending') continue;
+    if (String(inv.merchantEmail || '').trim().toLowerCase() !== email) {
+      throw new HttpsError('permission-denied', 'This invitation belongs to a different email address.');
+    }
+
+    const shopId = String(inv.shopId || '').trim();
+    if (!shopId) continue;
+
+    await db.runTransaction(async (tx) => {
+      const shopRef = db.collection('shops').doc(shopId);
+      const [freshInvSnap, shopSnap] = await Promise.all([tx.get(invDoc.ref), tx.get(shopRef)]);
+      if (!freshInvSnap.exists || freshInvSnap.data()?.status !== 'pending') return;
+      if (!shopSnap.exists) return;
+      const shopData = shopSnap.data()!;
+      const existingOwner = String(shopData.ownerUid || shopData.ownerId || '').trim();
+      if (existingOwner && existingOwner !== uid) {
+        throw new HttpsError('failed-precondition', 'This shop has already been assigned to another account.');
+      }
+
+      const displayName = String(request.auth?.token?.name || inv.merchantName || shopData.ownerName || email.split('@')[0]);
+      tx.update(shopRef, {
+        ownerId: uid,
+        ownerUid: uid,
+        merchantUid: uid,
+        ownerName: displayName,
+        ownerEmail: email,
+        merchantEmail: email,
+        assignmentStatus: 'assigned',
+        activatedAt: nowIso,
+        merchantLastLoginAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      if (shopData.slug) {
+        tx.set(db.collection('shop_slugs').doc(shopData.slug), { ownerId: uid }, { merge: true });
+      }
+
+      tx.set(shopRef.collection('staff').doc(uid), {
+        uid,
+        email,
+        name: displayName,
+        role: 'shop_owner',
+        permissions: ALL_OWNER_PERMISSIONS,
+        status: 'active',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      tx.set(db.collection('shopMembers').doc(`${shopId}_${uid}`), {
+        id: `${shopId}_${uid}`,
+        shopId,
+        shopName: shopData.name || inv.shopName || shopId,
+        shopSlug: shopData.slug || inv.shopSlug || shopId,
+        uid,
+        email,
+        name: displayName,
+        role: 'shop_owner',
+        permissions: ALL_OWNER_PERMISSIONS,
+        status: 'active',
+        joinedAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      tx.set(db.collection('users').doc(uid).collection('shopMemberships').doc(shopId), {
+        shopId,
+        shopName: shopData.name || inv.shopName || shopId,
+        shopSlug: shopData.slug || inv.shopSlug || shopId,
+        role: 'shop_owner',
+        joinedAt: nowIso,
+      });
+
+      tx.set(
+        db.collection('users').doc(uid),
+        {
+          uid,
+          email,
+          emailLower: email,
+          emailVerified: true,
+          role: 'shop_owner',
+          lastLoginAt: nowIso,
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
+
+      tx.update(invDoc.ref, {
+        status: 'accepted',
+        acceptedByUid: uid,
+        acceptedAt: nowIso,
+        updatedAt: nowIso,
+      });
+    });
+
+    activatedShopIds.push(shopId);
+  }
+
+  if (activatedShopIds.length > 0) {
+    await rebuildCustomClaimsForUser(uid).catch((e) => console.warn('Claim rebuild after invite claim:', e));
+  }
+
+  return { ok: true, activatedShopIds };
+});
+
+export const migrateShopOwnershipSchemaAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request) => {
+  await assertSuperAdmin(
+    request.auth?.uid,
+    request.auth?.token?.email,
+    request.auth?.token?.email_verified,
+    request.auth?.token
+  );
+
+  const nowIso = new Date().toISOString();
+  const shopsSnap = await db.collection('shops').get();
+  let updatedShops = 0;
+  let syncedMembers = 0;
+  let createdInvites = 0;
+  const uidsToRebuild = new Set<string>();
+
+  for (const shopDoc of shopsSnap.docs) {
+    const shopId = shopDoc.id;
+    const s = shopDoc.data() || {};
+    const emailLower = String(s.merchantEmail || s.ownerEmail || '').trim().toLowerCase();
+    let ownerUid = String(s.ownerUid || s.merchantUid || s.ownerId || '').trim();
+
+    if (!ownerUid && emailLower) {
+      try {
+        const authUser = await auth.getUserByEmail(emailLower);
+        ownerUid = authUser.uid;
+      } catch {
+        const usersSnap = await db.collection('users').where('emailLower', '==', emailLower).limit(1).get();
+        if (!usersSnap.empty) {
+          ownerUid = usersSnap.docs[0].id;
+        }
+      }
+    }
+
+    const assignmentStatus = ownerUid
+      ? 'assigned'
+      : emailLower
+      ? 'pending_merchant_activation'
+      : 'unassigned';
+
+    const patch = stripUndefinedFields({
+      shopId,
+      ownerId: ownerUid,
+      ownerUid,
+      merchantUid: ownerUid,
+      ownerEmail: emailLower || s.ownerEmail || '',
+      merchantEmail: emailLower || s.merchantEmail || '',
+      shopStatus: s.shopStatus || s.status || 'active',
+      subscriptionStatus: s.subscriptionStatus || s.subscription?.status || 'free',
+      assignmentStatus,
+      updatedAt: nowIso,
+    });
+
+    const batch = db.batch();
+    batch.set(shopDoc.ref, patch, { merge: true });
+    updatedShops += 1;
+
+    if (ownerUid) {
+      uidsToRebuild.add(ownerUid);
+      const ownerName = String(s.ownerName || emailLower.split('@')[0] || 'Merchant');
+      batch.set(
+        shopDoc.ref.collection('staff').doc(ownerUid),
+        {
+          uid: ownerUid,
+          email: emailLower || s.ownerEmail || '',
+          name: ownerName,
+          role: 'shop_owner',
+          permissions: ALL_OWNER_PERMISSIONS,
+          status: 'active',
+          createdAt: s.createdAt || nowIso,
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
+      batch.set(
+        db.collection('shopMembers').doc(`${shopId}_${ownerUid}`),
+        {
+          id: `${shopId}_${ownerUid}`,
+          shopId,
+          shopName: s.name || shopId,
+          shopSlug: s.slug || shopId,
+          uid: ownerUid,
+          email: emailLower || s.ownerEmail || '',
+          name: ownerName,
+          role: 'shop_owner',
+          permissions: ALL_OWNER_PERMISSIONS,
+          status: 'active',
+          joinedAt: s.createdAt || nowIso,
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
+      batch.set(
+        db.collection('users').doc(ownerUid).collection('shopMemberships').doc(shopId),
+        {
+          shopId,
+          shopName: s.name || shopId,
+          shopSlug: s.slug || shopId,
+          role: 'shop_owner',
+          joinedAt: s.createdAt || nowIso,
+        },
+        { merge: true }
+      );
+      syncedMembers += 1;
+    } else if (emailLower) {
+      const existingInv = await db
+        .collection('merchantInvitations')
+        .where('shopId', '==', shopId)
+        .where('status', '==', 'pending')
+        .limit(1)
+        .get();
+      if (existingInv.empty) {
+        const inviteId = `minv_${shopId}_${crypto.randomBytes(4).toString('hex')}`;
+        batch.set(db.collection('merchantInvitations').doc(inviteId), {
+          id: inviteId,
+          shopId,
+          shopName: s.name || shopId,
+          shopSlug: s.slug || shopId,
+          merchantEmail: emailLower,
+          merchantName: s.ownerName || emailLower.split('@')[0],
+          merchantPhone: s.ownerPhone || '',
+          role: 'shop_owner',
+          status: 'pending',
+          invitedByUid: request.auth!.uid,
+          invitedByEmail: request.auth?.token?.email || SUPER_ADMIN_EMAIL,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+        createdInvites += 1;
+      }
+    }
+
+    // Backfill all active staff into top-level shopMembers and user shopMemberships
+    const staffSnap = await shopDoc.ref.collection('staff').get();
+    staffSnap.forEach((stDoc) => {
+      const st = stDoc.data() || {};
+      const stUid = String(st.uid || stDoc.id || '').trim();
+      if (!stUid || st.status === 'inactive') return;
+      uidsToRebuild.add(stUid);
+      batch.set(
+        db.collection('shopMembers').doc(`${shopId}_${stUid}`),
+        {
+          id: `${shopId}_${stUid}`,
+          shopId,
+          shopName: s.name || shopId,
+          shopSlug: s.slug || shopId,
+          uid: stUid,
+          email: String(st.email || '').trim().toLowerCase(),
+          name: st.name || '',
+          role: st.role || 'shop_staff',
+          permissions: Array.isArray(st.permissions) ? st.permissions : [],
+          status: st.status || 'active',
+          joinedAt: st.createdAt || nowIso,
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
+      batch.set(
+        db.collection('users').doc(stUid).collection('shopMemberships').doc(shopId),
+        {
+          shopId,
+          shopName: s.name || shopId,
+          shopSlug: s.slug || shopId,
+          role: st.role || 'shop_staff',
+          permissions: Array.isArray(st.permissions) ? st.permissions : [],
+          joinedAt: st.createdAt || nowIso,
+        },
+        { merge: true }
+      );
+      syncedMembers += 1;
+    });
+
+    await batch.commit();
+  }
+
+  for (const u of uidsToRebuild) {
+    await rebuildCustomClaimsForUser(u).catch(() => {});
+  }
+
+  return { ok: true, updatedShops, syncedMembers, createdInvites };
 });
 
 export const manageShopCnicAdmin = onCall(withCallableCors({ secrets: [cnicHmacSecret] }), async (request) => {
@@ -1246,6 +2354,8 @@ export const deleteShopCompleteAdmin = onCall(CALLABLE_CORS_OPTIONS, async (requ
 
   const affectedUids = new Set<string>();
   if (shopData.ownerId) affectedUids.add(String(shopData.ownerId));
+  if (shopData.ownerUid) affectedUids.add(String(shopData.ownerUid));
+  if (shopData.merchantUid) affectedUids.add(String(shopData.merchantUid));
   staffSnap.forEach((docSnap) => {
     if (docSnap.id) affectedUids.add(docSnap.id);
     const staffUid = docSnap.data()?.uid;
@@ -1322,19 +2432,29 @@ export const deleteShopCompleteAdmin = onCall(CALLABLE_CORS_OPTIONS, async (requ
     });
   }
 
-  // Clean up pending/accepted staff invites tied to this shop
+  // Clean up pending/accepted staff invites, merchant invitations, and shopMembers tied to this shop
   try {
-    const invitesSnap = await db.collection('shop_invites').where('shopId', '==', shopId).get();
-    if (!invitesSnap.empty) {
-      const invDocs = invitesSnap.docs;
-      for (let i = 0; i < invDocs.length; i += 400) {
-        const batch = db.batch();
-        invDocs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
-        await batch.commit();
-      }
+    const [invitesSnap, merchantInvitesSnap, shopMembersSnap] = await Promise.all([
+      db.collection('shop_invites').where('shopId', '==', shopId).get(),
+      db.collection('merchantInvitations').where('shopId', '==', shopId).get(),
+      db.collection('shopMembers').where('shopId', '==', shopId).get(),
+    ]);
+    const extraDocs = [
+      ...invitesSnap.docs,
+      ...merchantInvitesSnap.docs,
+      ...shopMembersSnap.docs,
+    ];
+    shopMembersSnap.docs.forEach((d) => {
+      const mUid = d.data()?.uid;
+      if (mUid) affectedUids.add(String(mUid));
+    });
+    for (let i = 0; i < extraDocs.length; i += 400) {
+      const batch = db.batch();
+      extraDocs.slice(i, i + 400).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
     }
   } catch (err: any) {
-    warnings.push(`shop_invites cleanup: ${err?.message || err}`);
+    warnings.push(`shop_invites/members cleanup: ${err?.message || err}`);
   }
 
   // Clean up / unlink sales team & referral associations cleanly while retaining commission ledger integrity
@@ -1468,6 +2588,7 @@ export const enforceExpiredSubscriptions = onSchedule('every 24 hours', async ()
     if (expiryMs <= nowMs) {
       const updatePatch: Record<string, any> = {
         'subscription.status': 'expired',
+        subscriptionStatus: 'expired',
         updatedAt: nowIso,
       };
       if (isTrial && !sub.trialEndedReason) {
@@ -1617,6 +2738,8 @@ export const purgeAllPlatformDataAdmin = onCall(CALLABLE_CORS_OPTIONS, async (re
     'shops_public',
     'shop_slugs',
     'shop_invites',
+    'shopMembers',
+    'merchantInvitations',
     'cnic_registry',
     'platform_payments',
     'platform_payment_receipts',

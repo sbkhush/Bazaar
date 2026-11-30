@@ -1,4 +1,11 @@
-import type { SalesLead, SalesMember, SalesMemberRole, ShopMembership } from '../types';
+import type {
+  MerchantInvitation,
+  SalesLead,
+  SalesMember,
+  SalesMemberRole,
+  Shop,
+  ShopMembership,
+} from '../types';
 
 export type AuthorizedPortalRole =
   | 'super_admin'
@@ -82,14 +89,17 @@ export function canAccessPortalRoute(
 ): boolean {
   const normalized = pathname.trim().toLowerCase();
 
-  // Public auth entry routes are always reachable
+  // Public auth entry & workspace selection/activation routes
   if (
     normalized === '/sales-manager/login' ||
     normalized === '/salesman/login' ||
     normalized === '/referral/login' ||
     normalized === '/referral/register' ||
     normalized === '/login' ||
-    normalized === '/register'
+    normalized === '/register' ||
+    normalized === '/select-shop' ||
+    normalized === '/activate-shop' ||
+    normalized === '/restricted'
   ) {
     return true;
   }
@@ -231,4 +241,206 @@ export function canCreateOrPromotePrivilegedRole(params: {
     return { allowed: false, reason: 'Non-negotiable security policy: sales team accounts can never hold super_admin role.' };
   }
   return { allowed: true };
+}
+
+export type WorkspaceResolutionState = 'loading' | 'ready' | 'error';
+
+export interface MerchantLoginResolution {
+  destination:
+    | '/super-admin'
+    | '/sales-manager'
+    | '/salesman'
+    | '/referral'
+    | '/restricted'
+    | '/activate-shop'
+    | '/select-shop'
+    | '/dashboard'
+    | '/register'
+    | '/login'
+    | null;
+  reason:
+    | 'unauthenticated'
+    | 'loading'
+    | 'database_error'
+    | 'user_blocked'
+    | 'super_admin'
+    | 'sales_portal'
+    | 'all_shops_suspended'
+    | 'pending_activation'
+    | 'multiple_shops'
+    | 'single_shop'
+    | 'no_shop';
+  shops: Shop[];
+  memberships: ShopMembership[];
+  pendingInvites: MerchantInvitation[];
+  activeShopId?: string | null;
+  hasSuperAdminAndShop?: boolean;
+  error?: string | null;
+}
+
+export function resolveMerchantLoginRoute(params: {
+  user: { uid: string; email?: string | null; emailVerified?: boolean } | null;
+  isBlocked: boolean;
+  isSuperAdmin: boolean;
+  salesMember: Pick<SalesMember, 'role' | 'accountStatus'> | null;
+  workspaceResolutionState: WorkspaceResolutionState;
+  workspaceError?: string | null;
+  assignedShops: Shop[];
+  shopMemberships: ShopMembership[];
+  pendingMerchantInvites: MerchantInvitation[];
+  activeShopId?: string | null;
+}): MerchantLoginResolution {
+  const {
+    user,
+    isBlocked,
+    isSuperAdmin,
+    salesMember,
+    workspaceResolutionState,
+    workspaceError,
+    assignedShops,
+    shopMemberships,
+    pendingMerchantInvites,
+    activeShopId,
+  } = params;
+
+  if (!user || !user.uid) {
+    return {
+      destination: '/login',
+      reason: 'unauthenticated',
+      shops: [],
+      memberships: [],
+      pendingInvites: [],
+    };
+  }
+
+  if (isBlocked) {
+    return {
+      destination: '/restricted',
+      reason: 'user_blocked',
+      shops: assignedShops,
+      memberships: shopMemberships,
+      pendingInvites: pendingMerchantInvites,
+    };
+  }
+
+  if (isSuperAdmin) {
+    return {
+      destination: '/super-admin',
+      reason: 'super_admin',
+      shops: assignedShops,
+      memberships: shopMemberships,
+      pendingInvites: pendingMerchantInvites,
+      hasSuperAdminAndShop: assignedShops.length > 0 || shopMemberships.length > 0,
+    };
+  }
+
+  if (
+    salesMember &&
+    (salesMember.accountStatus === 'active' || salesMember.accountStatus === 'invited')
+  ) {
+    if (salesMember.role === 'sales_manager') {
+      return {
+        destination: '/sales-manager',
+        reason: 'sales_portal',
+        shops: assignedShops,
+        memberships: shopMemberships,
+        pendingInvites: pendingMerchantInvites,
+      };
+    }
+    if (salesMember.role === 'referral_agent') {
+      return {
+        destination: '/referral',
+        reason: 'sales_portal',
+        shops: assignedShops,
+        memberships: shopMemberships,
+        pendingInvites: pendingMerchantInvites,
+      };
+    }
+    if (salesMember.role === 'salesman' || salesMember.role === 'senior_salesman') {
+      return {
+        destination: '/salesman',
+        reason: 'sales_portal',
+        shops: assignedShops,
+        memberships: shopMemberships,
+        pendingInvites: pendingMerchantInvites,
+      };
+    }
+  }
+
+  if (workspaceResolutionState === 'loading') {
+    return {
+      destination: null,
+      reason: 'loading',
+      shops: assignedShops,
+      memberships: shopMemberships,
+      pendingInvites: pendingMerchantInvites,
+    };
+  }
+
+  // CRITICAL: NEVER redirect an authenticated user to /register ("Create a New Store") on Firestore query failure.
+  if (workspaceResolutionState === 'error') {
+    return {
+      destination: null,
+      reason: 'database_error',
+      shops: assignedShops,
+      memberships: shopMemberships,
+      pendingInvites: pendingMerchantInvites,
+      error: workspaceError || 'Unable to verify your store workspace right now. Please retry.',
+    };
+  }
+
+  if (
+    assignedShops.length > 0 &&
+    assignedShops.every((s) => (s.shopStatus || s.status) === 'suspended')
+  ) {
+    return {
+      destination: '/restricted',
+      reason: 'all_shops_suspended',
+      shops: assignedShops,
+      memberships: shopMemberships,
+      pendingInvites: pendingMerchantInvites,
+    };
+  }
+
+  const effectiveShopCount = Math.max(assignedShops.length, shopMemberships.length);
+
+  if (effectiveShopCount === 0 && pendingMerchantInvites.length > 0) {
+    return {
+      destination: '/activate-shop',
+      reason: 'pending_activation',
+      shops: assignedShops,
+      memberships: shopMemberships,
+      pendingInvites: pendingMerchantInvites,
+    };
+  }
+
+  if (effectiveShopCount > 1) {
+    return {
+      destination: '/select-shop',
+      reason: 'multiple_shops',
+      shops: assignedShops,
+      memberships: shopMemberships,
+      pendingInvites: pendingMerchantInvites,
+      activeShopId: activeShopId || assignedShops[0]?.id || shopMemberships[0]?.shopId || null,
+    };
+  }
+
+  if (effectiveShopCount === 1) {
+    return {
+      destination: '/dashboard',
+      reason: 'single_shop',
+      shops: assignedShops,
+      memberships: shopMemberships,
+      pendingInvites: pendingMerchantInvites,
+      activeShopId: assignedShops[0]?.id || shopMemberships[0]?.shopId || null,
+    };
+  }
+
+  return {
+    destination: '/register',
+    reason: 'no_shop',
+    shops: [],
+    memberships: [],
+    pendingInvites: [],
+  };
 }

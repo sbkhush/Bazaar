@@ -222,14 +222,20 @@ async function resolveTrustedServerRole(user: VerifiedFirebaseUser): Promise<{
       return { role: 'salesman', salesMember: member };
     }
   }
-  const ownedShops = await restQueryWhereEqual('shops', 'ownerId', user.uid, user.idToken, {
-    limitCount: 1,
-  }).catch(() => []);
-  if (ownedShops.length > 0) {
-    return { role: 'merchant', salesMember: null };
-  }
-  const memberships = await restListCollection(['users', user.uid, 'shopMemberships'], user.idToken).catch(() => []);
-  if (memberships.length > 0) {
+  const [ownedByOwnerId, ownedByOwnerUid, ownedByMerchantUid, shopMembers, memberships] = await Promise.all([
+    restQueryWhereEqual('shops', 'ownerId', user.uid, user.idToken, { limitCount: 1 }).catch(() => []),
+    restQueryWhereEqual('shops', 'ownerUid', user.uid, user.idToken, { limitCount: 1 }).catch(() => []),
+    restQueryWhereEqual('shops', 'merchantUid', user.uid, user.idToken, { limitCount: 1 }).catch(() => []),
+    restQueryWhereEqual('shopMembers', 'uid', user.uid, user.idToken, { limitCount: 5 }).catch(() => []),
+    restListCollection(['users', user.uid, 'shopMemberships'], user.idToken).catch(() => []),
+  ]);
+  if (
+    ownedByOwnerId.length > 0 ||
+    ownedByOwnerUid.length > 0 ||
+    ownedByMerchantUid.length > 0 ||
+    shopMembers.some((m: any) => m.status === 'active') ||
+    memberships.length > 0
+  ) {
     return { role: 'merchant', salesMember: null };
   }
   return { role: 'customer', salesMember: null };
@@ -237,12 +243,20 @@ async function resolveTrustedServerRole(user: VerifiedFirebaseUser): Promise<{
 
 async function isAuthorizedShopMember(user: VerifiedFirebaseUser, shopId: string): Promise<boolean> {
   if (await isAuthorizedSuperAdmin(user)) return true;
-  const [shopDoc, staffDoc] = await Promise.all([
+  const [shopDoc, staffDoc, memberDoc] = await Promise.all([
     restGetDoc(['shops', shopId], user.idToken).catch(() => null),
     restGetDoc(['shops', shopId, 'staff', user.uid], user.idToken).catch(() => null),
+    restGetDoc(['shopMembers', `${shopId}_${user.uid}`], user.idToken).catch(() => null),
   ]);
-  if (shopDoc?.ownerId === user.uid) return true;
+  if (
+    shopDoc?.ownerId === user.uid ||
+    shopDoc?.ownerUid === user.uid ||
+    shopDoc?.merchantUid === user.uid
+  ) {
+    return true;
+  }
   if (staffDoc?.status === 'active') return true;
+  if (memberDoc?.status === 'active') return true;
   return false;
 }
 
@@ -2735,12 +2749,16 @@ Format cleanly in markdown with:
 
       const newShop = stripUndefined({
         id: shopId,
+        shopId,
         slug: cleanSlug,
         name: shopName,
         businessType,
         ownerId: verifiedUser.uid,
+        ownerUid: verifiedUser.uid,
+        merchantUid: verifiedUser.uid,
         ownerName,
         ownerEmail,
+        merchantEmail: ownerEmail,
         ownerPhone,
         city,
         address,
@@ -2752,6 +2770,9 @@ Format cleanly in markdown with:
         cnicUpdatedAt: nowIso,
         logoUrl: '',
         status: 'active',
+        shopStatus: 'active',
+        subscriptionStatus: eligibleForFreeTrial ? 'trial' : 'free',
+        assignmentStatus: 'assigned',
         subscription: eligibleForFreeTrial
           ? {
               planId: 'free-trial',
@@ -2806,6 +2827,8 @@ Format cleanly in markdown with:
           firstProductAdded: false,
         },
         lastActivityAt: nowIso,
+        merchantLastLoginAt: nowIso,
+        activatedAt: nowIso,
         createdAt: nowIso,
         updatedAt: nowIso,
       });
@@ -3006,6 +3029,24 @@ Format cleanly in markdown with:
             type: 'set',
             pathSegments: ['shops', shopId, 'staff', verifiedUser.uid],
             data: ownerStaffPayload,
+          },
+          {
+            type: 'set',
+            pathSegments: ['shopMembers', `${shopId}_${verifiedUser.uid}`],
+            data: {
+              id: `${shopId}_${verifiedUser.uid}`,
+              shopId,
+              shopName,
+              shopSlug: cleanSlug,
+              uid: verifiedUser.uid,
+              email: ownerEmail,
+              name: ownerName,
+              role: 'shop_owner',
+              permissions: ownerStaffPayload.permissions,
+              status: 'active',
+              joinedAt: nowIso,
+              updatedAt: nowIso,
+            },
           },
           {
             type: 'set',
@@ -3319,7 +3360,13 @@ Format cleanly in markdown with:
         {
           type: 'update',
           pathSegments: ['shops', shopId],
-          data: { status: 'active', subscription: nextSubscription, updatedAt: nowIso },
+          data: {
+            status: 'active',
+            shopStatus: 'active',
+            subscriptionStatus: nextSubscription.status,
+            subscription: nextSubscription,
+            updatedAt: nowIso,
+          },
         },
         {
           type: 'set',
@@ -3353,6 +3400,452 @@ Format cleanly in markdown with:
       return res.json({ ok: true, subscription: nextSubscription });
     } catch (err: any) {
       return res.status(err?.status || 500).json({ error: err?.message || 'Trial update failed.' });
+    }
+  });
+
+  // ====================================================
+  // SUPER ADMIN SHOP OWNERSHIP ASSIGNMENT, USER LOOKUP & INVITATIONS
+  // ====================================================
+
+  const SERVER_ALL_OWNER_PERMISSIONS = [
+    'overview', 'products', 'categories', 'orders', 'customers',
+    'inventory', 'coupons', 'banners', 'marketing_qr', 'appearance', 'settings',
+    'staff', 'reports', 'subscription', 'pos', 'suppliers', 'purchases', 'khata',
+    'payments_record', 'gym_members', 'gym_attendance', 'gym_trainers',
+    'clinic_appointments', 'clinic_patients', 'clinic_notes', 'clinic_doctors',
+    'carwash_queue', 'carwash_vehicles', 'carwash_packages',
+    'dealer_vehicles', 'dealer_private_pricing', 'dealer_leads', 'dealer_deals',
+    'barber_services', 'barber_staff', 'barber_appointments', 'barber_customers',
+    'dairy_subscriptions', 'dairy_deliveries', 'dairy_ledger',
+  ];
+
+  async function findUserByEmailViaFirestore(emailLower: string, idToken: string) {
+    const [byLower, byEmail] = await Promise.all([
+      restQueryWhereEqual<Record<string, any>>('users', 'emailLower', emailLower, idToken, { limitCount: 1 }).catch(() => []),
+      restQueryWhereEqual<Record<string, any>>('users', 'email', emailLower, idToken, { limitCount: 1 }).catch(() => []),
+    ]);
+    return byLower[0] || byEmail[0] || null;
+  }
+
+  app.post('/api/super-admin/users/lookup', async (req, res) => {
+    const verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+    if (!verifiedUser || !(await isAuthorizedSuperAdmin(verifiedUser))) {
+      return res.status(403).json({ error: 'Forbidden: Super Admin authentication required.' });
+    }
+    const emailLower = String(req.body?.email || '').trim().toLowerCase();
+    if (!emailLower || !emailLower.includes('@')) {
+      return res.status(400).json({ error: 'Valid email address is required.' });
+    }
+    try {
+      const userDoc = await findUserByEmailViaFirestore(emailLower, verifiedUser.idToken);
+      if (userDoc) {
+        return res.json({
+          exists: true,
+          uid: userDoc.uid || userDoc.id,
+          email: emailLower,
+          displayName: userDoc.displayName || '',
+          emailVerified: Boolean(userDoc.emailVerified),
+          disabled: Boolean(userDoc.isBlocked),
+          role: userDoc.role || 'customer',
+        });
+      }
+      return res.json({
+        exists: false,
+        uid: null,
+        email: emailLower,
+        displayName: '',
+        emailVerified: false,
+        disabled: false,
+      });
+    } catch (err: any) {
+      return res.status(err?.status || 500).json({ error: err?.message || 'User lookup failed.' });
+    }
+  });
+
+  app.post('/api/super-admin/shops/create-assigned', async (req, res) => {
+    const verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+    if (!verifiedUser || !(await isAuthorizedSuperAdmin(verifiedUser))) {
+      return res.status(403).json({ error: 'Forbidden: Super Admin authentication required.' });
+    }
+    try {
+      const body = (req.body || {}) as Record<string, any>;
+      const shopName = String(body.shopName || '').trim();
+      const cleanSlug = sanitizeShopSlug(String(body.shopSlug || shopName).trim());
+      const merchantEmail = String(body.merchantEmail || body.ownerEmail || '').trim().toLowerCase();
+      const explicitUid = String(body.targetUid || '').trim();
+      const ownerPhone = String(body.ownerPhone || '').trim();
+      const city = String(body.city || 'Lahore').trim();
+      const address = String(body.address || city).trim();
+      const businessType = String(body.businessType || 'general_store').trim();
+      const requestedPlanId = String(body.planId || 'free-trial').trim();
+      const trialDays = Math.max(1, Math.min(90, Number(body.trialDays || 14)));
+
+      if (!shopName || !merchantEmail || !merchantEmail.includes('@') || !isValidShopSlug(cleanSlug)) {
+        return res.status(400).json({ error: 'Valid shop name, slug, and merchant email are required.' });
+      }
+
+      const [existingShop, existingSlug, matchedUser] = await Promise.all([
+        restGetDoc(['shops', cleanSlug], verifiedUser.idToken).catch(() => null),
+        restGetDoc(['shop_slugs', cleanSlug], verifiedUser.idToken).catch(() => null),
+        explicitUid
+          ? Promise.resolve({ id: explicitUid, uid: explicitUid, displayName: body.ownerName })
+          : findUserByEmailViaFirestore(merchantEmail, verifiedUser.idToken),
+      ]);
+
+      if (existingShop || existingSlug) {
+        return res.status(409).json({ error: `Shop URL slug "${cleanSlug}" is already taken.` });
+      }
+
+      const resolvedUid = String(explicitUid || matchedUser?.uid || matchedUser?.id || '').trim();
+      const resolvedName = String(body.ownerName || body.merchantName || matchedUser?.displayName || merchantEmail.split('@')[0]).trim();
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const isTrial = requestedPlanId === 'free-trial';
+      const durationDays = isTrial ? trialDays : requestedPlanId === 'free-starter' ? 36500 : 30;
+      const expiryIso = new Date(now.getTime() + durationDays * 86400000).toISOString();
+      const subStatus = isTrial ? 'trial' : requestedPlanId === 'free-starter' ? 'free' : 'active';
+      const assignmentStatus = resolvedUid ? 'assigned' : 'pending_merchant_activation';
+      const shopId = cleanSlug;
+
+      const planDoc = await restGetDoc<Record<string, any>>(['platform_plans', requestedPlanId], verifiedUser.idToken).catch(() => null);
+      const shopDoc = stripUndefined({
+        id: shopId,
+        shopId,
+        slug: cleanSlug,
+        name: shopName,
+        businessType,
+        ownerId: resolvedUid || '',
+        ownerUid: resolvedUid || '',
+        merchantUid: resolvedUid || '',
+        ownerName: resolvedName,
+        ownerEmail: merchantEmail,
+        merchantEmail,
+        ownerPhone,
+        city,
+        address,
+        logoUrl: '',
+        status: 'active',
+        shopStatus: 'active',
+        subscriptionStatus: subStatus,
+        assignmentStatus,
+        cnicStatus: 'pending_audit',
+        cnicVerified: false,
+        subscription: stripUndefined({
+          planId: planDoc?.id || requestedPlanId,
+          planName: planDoc?.name || (isTrial ? `${durationDays}-Day Free Trial` : 'Starter Plan'),
+          status: subStatus,
+          billingCycle: 'monthly',
+          pricePaid: 0,
+          startDate: nowIso,
+          expiryDate: expiryIso,
+          autoRenew: false,
+          isTrial,
+          trialStartDate: isTrial ? nowIso : undefined,
+          trialEndDate: isTrial ? expiryIso : undefined,
+          trialDurationDays: isTrial ? durationDays : undefined,
+          isTrialUsed: isTrial,
+        }),
+        usage: { productsCount: 0, ordersCount: 0, storageBytes: 0, staffCount: resolvedUid ? 1 : 0 },
+        theme: {
+          primaryColor: '#065f46',
+          accentColor: '#d97706',
+          heroTitle: `Welcome to ${shopName}`,
+          heroSubtitle: 'Authentic curated essentials delivered across Pakistan.',
+          showTestimonials: true,
+          showBuyingGuide: Boolean(planDoc?.features?.buyingGuide),
+        },
+        onboardingChecklist: { accountCreated: true, logoUploaded: false, paymentConfigured: false, firstProductAdded: false },
+        invitedAt: resolvedUid ? undefined : nowIso,
+        activatedAt: resolvedUid ? nowIso : undefined,
+        lastActivityAt: nowIso,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      const ops: Parameters<typeof restCommitWrites>[0] = [
+        { type: 'create', pathSegments: ['shop_slugs', cleanSlug], data: { slug: cleanSlug, shopId, ownerId: resolvedUid || '', name: shopName, createdAt: nowIso } },
+        { type: 'create', pathSegments: ['shops', shopId], data: shopDoc },
+        {
+          type: 'set',
+          pathSegments: ['shops_public', shopId],
+          data: { id: shopId, slug: cleanSlug, name: shopName, businessType, logoUrl: '', city, storefrontAddress: `${address}, ${city}`, status: 'active', theme: shopDoc.theme, createdAt: nowIso, updatedAt: nowIso },
+        },
+        {
+          type: 'set',
+          pathSegments: ['shops', shopId, 'settings', 'public'],
+          data: { ...INITIAL_SETTINGS, siteName: shopName, contactPhone: ownerPhone, whatsappNumber: ownerPhone, contactEmail: merchantEmail, address: `${address}, ${city}`, city, updatedAt: nowIso },
+        },
+        {
+          type: 'set',
+          pathSegments: ['shops', shopId, 'settings', 'private'],
+          data: { bankDetails: INITIAL_SETTINGS.bankDetails, easypaisaDetails: INITIAL_SETTINGS.easypaisaDetails, jazzcashDetails: INITIAL_SETTINGS.jazzcashDetails, ownerBillingEmail: merchantEmail, ownerPrivatePhone: ownerPhone, updatedAt: nowIso },
+        },
+        ...getDefaultCategoriesForBusinessType(businessType as any).map((cat) => {
+          const catId = `cat_${cat.slug}`;
+          return { type: 'set' as const, pathSegments: ['shops', shopId, 'categories', catId], data: stripUndefined({ ...cat, id: catId, shopId }) };
+        }),
+      ];
+
+      let inviteId: string | null = null;
+      if (resolvedUid) {
+        ops.push(
+          { type: 'set', pathSegments: ['shops', shopId, 'staff', resolvedUid], data: { uid: resolvedUid, email: merchantEmail, name: resolvedName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', createdAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['shopMembers', `${shopId}_${resolvedUid}`], data: { id: `${shopId}_${resolvedUid}`, shopId, shopName, shopSlug: cleanSlug, uid: resolvedUid, email: merchantEmail, name: resolvedName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', joinedAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['users', resolvedUid, 'shopMemberships', shopId], data: { shopId, shopName, shopSlug: cleanSlug, role: 'shop_owner', joinedAt: nowIso } }
+        );
+      } else {
+        inviteId = `minv_${shopId}_${crypto.randomBytes(4).toString('hex')}`;
+        ops.push({
+          type: 'set',
+          pathSegments: ['merchantInvitations', inviteId],
+          data: { id: inviteId, shopId, shopName, shopSlug: cleanSlug, merchantEmail, merchantName: resolvedName, merchantPhone: ownerPhone, role: 'shop_owner', status: 'pending', invitedByUid: verifiedUser.uid, invitedByEmail: verifiedUser.email, createdAt: nowIso, updatedAt: nowIso },
+        });
+      }
+
+      await restCommitWrites(ops, verifiedUser.idToken);
+      return res.json({ shop: shopDoc, assignmentStatus, resolvedUid: resolvedUid || null, inviteId });
+    } catch (err: any) {
+      return res.status(err?.status || 500).json({ error: err?.message || 'Failed to create assigned shop.' });
+    }
+  });
+
+  app.post('/api/super-admin/shops/:shopId/assign-owner', async (req, res) => {
+    const verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+    if (!verifiedUser || !(await isAuthorizedSuperAdmin(verifiedUser))) {
+      return res.status(403).json({ error: 'Forbidden: Super Admin authentication required.' });
+    }
+    const shopId = sanitizeShopId(req.params.shopId);
+    const targetEmail = String(req.body?.targetEmail || '').trim().toLowerCase();
+    const explicitUid = String(req.body?.targetUid || '').trim();
+    const removePreviousOwner = req.body?.removePreviousOwner !== false;
+
+    if (!shopId || !targetEmail || !targetEmail.includes('@')) {
+      return res.status(400).json({ error: 'Valid shopId and targetEmail are required.' });
+    }
+
+    try {
+      const shopDoc = await restGetDoc<Record<string, any>>(['shops', shopId], verifiedUser.idToken);
+      if (!shopDoc) return res.status(404).json({ error: `Shop "${shopId}" not found.` });
+
+      const matchedUser = explicitUid ? null : await findUserByEmailViaFirestore(targetEmail, verifiedUser.idToken);
+      const resolvedUid = String(explicitUid || matchedUser?.uid || matchedUser?.id || '').trim();
+      const resolvedName = String(req.body?.ownerName || matchedUser?.displayName || targetEmail.split('@')[0]).trim();
+      const nowIso = new Date().toISOString();
+
+      const [pendingInvs, shopMembers] = await Promise.all([
+        restQueryWhereEqual<Record<string, any>>('merchantInvitations', 'shopId', shopId, verifiedUser.idToken).catch(() => []),
+        restQueryWhereEqual<Record<string, any>>('shopMembers', 'shopId', shopId, verifiedUser.idToken).catch(() => []),
+      ]);
+
+      const ops: Parameters<typeof restCommitWrites>[0] = [];
+      pendingInvs.filter((i) => i.status === 'pending').forEach((inv) => {
+        ops.push({ type: 'update', pathSegments: ['merchantInvitations', inv.id], data: { status: 'revoked', revokedAt: nowIso, updatedAt: nowIso } });
+      });
+
+      if (removePreviousOwner) {
+        const oldUids = new Set<string>();
+        [shopDoc.ownerId, shopDoc.ownerUid, shopDoc.merchantUid].forEach((u) => {
+          if (u && String(u) !== resolvedUid) oldUids.add(String(u));
+        });
+        shopMembers.filter((m) => m.role === 'shop_owner' && m.uid && m.uid !== resolvedUid).forEach((m) => oldUids.add(String(m.uid)));
+        oldUids.forEach((oldUid) => {
+          ops.push(
+            { type: 'delete', pathSegments: ['shops', shopId, 'staff', oldUid] },
+            { type: 'delete', pathSegments: ['shopMembers', `${shopId}_${oldUid}`] },
+            { type: 'delete', pathSegments: ['users', oldUid, 'shopMemberships', shopId] }
+          );
+        });
+      }
+
+      let inviteId: string | null = null;
+      if (resolvedUid) {
+        ops.push(
+          { type: 'update', pathSegments: ['shops', shopId], data: { ownerId: resolvedUid, ownerUid: resolvedUid, merchantUid: resolvedUid, ownerEmail: targetEmail, merchantEmail: targetEmail, ownerName: resolvedName, assignmentStatus: 'assigned', activatedAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['shops', shopId, 'staff', resolvedUid], data: { uid: resolvedUid, email: targetEmail, name: resolvedName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', createdAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['shopMembers', `${shopId}_${resolvedUid}`], data: { id: `${shopId}_${resolvedUid}`, shopId, shopName: shopDoc.name || shopId, shopSlug: shopDoc.slug || shopId, uid: resolvedUid, email: targetEmail, name: resolvedName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', joinedAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['users', resolvedUid, 'shopMemberships', shopId], data: { shopId, shopName: shopDoc.name || shopId, shopSlug: shopDoc.slug || shopId, role: 'shop_owner', joinedAt: nowIso } }
+        );
+      } else {
+        inviteId = `minv_${shopId}_${crypto.randomBytes(4).toString('hex')}`;
+        ops.push(
+          { type: 'update', pathSegments: ['shops', shopId], data: { ownerId: '', ownerUid: '', merchantUid: '', ownerEmail: targetEmail, merchantEmail: targetEmail, ownerName: resolvedName, assignmentStatus: 'pending_merchant_activation', invitedAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['merchantInvitations', inviteId], data: { id: inviteId, shopId, shopName: shopDoc.name || shopId, shopSlug: shopDoc.slug || shopId, merchantEmail: targetEmail, merchantName: resolvedName, merchantPhone: shopDoc.ownerPhone || '', role: 'shop_owner', status: 'pending', invitedByUid: verifiedUser.uid, invitedByEmail: verifiedUser.email, createdAt: nowIso, updatedAt: nowIso } }
+        );
+      }
+
+      await restCommitWrites(ops, verifiedUser.idToken);
+      return res.json({ ok: true, shopId, assignmentStatus: resolvedUid ? 'assigned' : 'pending_merchant_activation', ownerUid: resolvedUid || null, merchantEmail: targetEmail, inviteId });
+    } catch (err: any) {
+      return res.status(err?.status || 500).json({ error: err?.message || 'Owner assignment failed.' });
+    }
+  });
+
+  app.post('/api/super-admin/shops/:shopId/invitations/resend', async (req, res) => {
+    const verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+    if (!verifiedUser || !(await isAuthorizedSuperAdmin(verifiedUser))) {
+      return res.status(403).json({ error: 'Forbidden: Super Admin authentication required.' });
+    }
+    const shopId = sanitizeShopId(req.params.shopId);
+    try {
+      const shopDoc = await restGetDoc<Record<string, any>>(['shops', shopId], verifiedUser.idToken);
+      if (!shopDoc) return res.status(404).json({ error: `Shop "${shopId}" not found.` });
+      const merchantEmail = String(shopDoc.merchantEmail || shopDoc.ownerEmail || '').trim().toLowerCase();
+      if (!merchantEmail) return res.status(400).json({ error: 'Shop has no merchant email configured.' });
+      const nowIso = new Date().toISOString();
+      const existingInvs = await restQueryWhereEqual<Record<string, any>>('merchantInvitations', 'shopId', shopId, verifiedUser.idToken).catch(() => []);
+      const pending = existingInvs.find((i) => i.status === 'pending');
+      if (pending) {
+        await restCommitWrites([{ type: 'update', pathSegments: ['merchantInvitations', pending.id], data: { merchantEmail, updatedAt: nowIso } }], verifiedUser.idToken);
+        return res.json({ ok: true, inviteId: pending.id, merchantEmail });
+      }
+      const inviteId = `minv_${shopId}_${crypto.randomBytes(4).toString('hex')}`;
+      await restCommitWrites([
+        { type: 'set', pathSegments: ['merchantInvitations', inviteId], data: { id: inviteId, shopId, shopName: shopDoc.name || shopId, shopSlug: shopDoc.slug || shopId, merchantEmail, merchantName: shopDoc.ownerName || merchantEmail.split('@')[0], role: 'shop_owner', status: 'pending', invitedByUid: verifiedUser.uid, invitedByEmail: verifiedUser.email, createdAt: nowIso, updatedAt: nowIso } },
+        { type: 'update', pathSegments: ['shops', shopId], data: { assignmentStatus: 'pending_merchant_activation', invitedAt: nowIso, updatedAt: nowIso } },
+      ], verifiedUser.idToken);
+      return res.json({ ok: true, inviteId, merchantEmail });
+    } catch (err: any) {
+      return res.status(err?.status || 500).json({ error: err?.message || 'Failed to resend invitation.' });
+    }
+  });
+
+  app.post('/api/super-admin/invitations/:inviteId/revoke', async (req, res) => {
+    const verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+    if (!verifiedUser || !(await isAuthorizedSuperAdmin(verifiedUser))) {
+      return res.status(403).json({ error: 'Forbidden: Super Admin authentication required.' });
+    }
+    const inviteId = sanitizeDocId(req.params.inviteId);
+    if (!inviteId) return res.status(400).json({ error: 'Valid inviteId is required.' });
+    try {
+      const invDoc = await restGetDoc<Record<string, any>>(['merchantInvitations', inviteId], verifiedUser.idToken);
+      if (!invDoc) return res.status(404).json({ error: 'Invitation not found.' });
+      const nowIso = new Date().toISOString();
+      const ops: Parameters<typeof restCommitWrites>[0] = [
+        { type: 'update', pathSegments: ['merchantInvitations', inviteId], data: { status: 'revoked', revokedAt: nowIso, updatedAt: nowIso } },
+      ];
+      if (invDoc.shopId) {
+        const shopDoc = await restGetDoc<Record<string, any>>(['shops', String(invDoc.shopId)], verifiedUser.idToken).catch(() => null);
+        if (shopDoc?.assignmentStatus === 'pending_merchant_activation') {
+          ops.push({ type: 'update', pathSegments: ['shops', String(invDoc.shopId)], data: { assignmentStatus: 'unassigned', updatedAt: nowIso } });
+        }
+      }
+      await restCommitWrites(ops, verifiedUser.idToken);
+      return res.json({ ok: true });
+    } catch (err: any) {
+      return res.status(err?.status || 500).json({ error: err?.message || 'Failed to revoke invitation.' });
+    }
+  });
+
+  app.post('/api/super-admin/shops/migrate-ownership', async (req, res) => {
+    const verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+    if (!verifiedUser || !(await isAuthorizedSuperAdmin(verifiedUser))) {
+      return res.status(403).json({ error: 'Forbidden: Super Admin authentication required.' });
+    }
+    try {
+      const shops = await restListCollection<Record<string, any>>(['shops'], verifiedUser.idToken);
+      const nowIso = new Date().toISOString();
+      let updatedShops = 0;
+      let syncedMembers = 0;
+      let createdInvites = 0;
+      const ops: Parameters<typeof restCommitWrites>[0] = [];
+
+      for (const s of shops) {
+        const shopId = s.id;
+        const emailLower = String(s.merchantEmail || s.ownerEmail || '').trim().toLowerCase();
+        let ownerUid = String(s.ownerUid || s.merchantUid || s.ownerId || '').trim();
+        if (!ownerUid && emailLower) {
+          const matchedUser = await findUserByEmailViaFirestore(emailLower, verifiedUser.idToken);
+          if (matchedUser?.uid || matchedUser?.id) ownerUid = String(matchedUser.uid || matchedUser.id);
+        }
+        const assignmentStatus = ownerUid ? 'assigned' : emailLower ? 'pending_merchant_activation' : 'unassigned';
+        ops.push({
+          type: 'set',
+          pathSegments: ['shops', shopId],
+          merge: true,
+          data: {
+            shopId,
+            ownerId: ownerUid,
+            ownerUid,
+            merchantUid: ownerUid,
+            ownerEmail: emailLower || s.ownerEmail || '',
+            merchantEmail: emailLower || s.merchantEmail || '',
+            shopStatus: s.shopStatus || s.status || 'active',
+            subscriptionStatus: s.subscriptionStatus || s.subscription?.status || 'free',
+            assignmentStatus,
+            updatedAt: nowIso,
+          },
+        });
+        updatedShops += 1;
+
+        if (ownerUid) {
+          const ownerName = String(s.ownerName || emailLower.split('@')[0] || 'Merchant');
+          ops.push(
+            { type: 'set', pathSegments: ['shops', shopId, 'staff', ownerUid], merge: true, data: { uid: ownerUid, email: emailLower || s.ownerEmail || '', name: ownerName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', createdAt: s.createdAt || nowIso, updatedAt: nowIso } },
+            { type: 'set', pathSegments: ['shopMembers', `${shopId}_${ownerUid}`], merge: true, data: { id: `${shopId}_${ownerUid}`, shopId, shopName: s.name || shopId, shopSlug: s.slug || shopId, uid: ownerUid, email: emailLower || s.ownerEmail || '', name: ownerName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', joinedAt: s.createdAt || nowIso, updatedAt: nowIso } },
+            { type: 'set', pathSegments: ['users', ownerUid, 'shopMemberships', shopId], merge: true, data: { shopId, shopName: s.name || shopId, shopSlug: s.slug || shopId, role: 'shop_owner', joinedAt: s.createdAt || nowIso } }
+          );
+          syncedMembers += 1;
+        } else if (emailLower) {
+          const invs = await restQueryWhereEqual<Record<string, any>>('merchantInvitations', 'shopId', shopId, verifiedUser.idToken).catch(() => []);
+          if (!invs.some((i) => i.status === 'pending')) {
+            const inviteId = `minv_${shopId}_${crypto.randomBytes(4).toString('hex')}`;
+            ops.push({ type: 'set', pathSegments: ['merchantInvitations', inviteId], data: { id: inviteId, shopId, shopName: s.name || shopId, shopSlug: s.slug || shopId, merchantEmail: emailLower, merchantName: s.ownerName || emailLower.split('@')[0], role: 'shop_owner', status: 'pending', invitedByUid: verifiedUser.uid, invitedByEmail: verifiedUser.email, createdAt: nowIso, updatedAt: nowIso } });
+            createdInvites += 1;
+          }
+        }
+      }
+
+      for (let i = 0; i < ops.length; i += 200) {
+        await restCommitWrites(ops.slice(i, i + 200), verifiedUser.idToken);
+      }
+      return res.json({ ok: true, updatedShops, syncedMembers, createdInvites });
+    } catch (err: any) {
+      return res.status(err?.status || 500).json({ error: err?.message || 'Ownership migration failed.' });
+    }
+  });
+
+  app.post('/api/merchant/invitations/claim', async (req, res) => {
+    const verifiedUser = await verifyFirebaseIdToken(req.headers.authorization);
+    if (!verifiedUser) return res.status(401).json({ error: 'Authentication required.' });
+    if (!verifiedUser.emailVerified) {
+      return res.status(403).json({ error: 'Please verify your email address before activating shop ownership.' });
+    }
+    try {
+      const inviteId = sanitizeDocId(req.body?.inviteId);
+      const emailLower = verifiedUser.email;
+      const pending = inviteId
+        ? [await restGetDoc<Record<string, any>>(['merchantInvitations', inviteId], verifiedUser.idToken)].filter(Boolean) as Record<string, any>[]
+        : (await restQueryWhereEqual<Record<string, any>>('merchantInvitations', 'merchantEmail', emailLower, verifiedUser.idToken)).filter((i) => i.status === 'pending');
+
+      const nowIso = new Date().toISOString();
+      const activatedShopIds: string[] = [];
+
+      for (const inv of pending) {
+        if (inv.status !== 'pending') continue;
+        if (String(inv.merchantEmail || '').trim().toLowerCase() !== emailLower) {
+          return res.status(403).json({ error: 'This invitation belongs to a different email address.' });
+        }
+        const shopId = String(inv.shopId || '').trim();
+        if (!shopId) continue;
+        const shopDoc = await restGetDoc<Record<string, any>>(['shops', shopId], verifiedUser.idToken);
+        if (!shopDoc) continue;
+        const existingOwner = String(shopDoc.ownerUid || shopDoc.ownerId || '').trim();
+        if (existingOwner && existingOwner !== verifiedUser.uid) continue;
+
+        const displayName = String(inv.merchantName || shopDoc.ownerName || emailLower.split('@')[0]);
+        await restCommitWrites([
+          { type: 'update', pathSegments: ['shops', shopId], data: { ownerId: verifiedUser.uid, ownerUid: verifiedUser.uid, merchantUid: verifiedUser.uid, ownerName: displayName, assignmentStatus: 'assigned', activatedAt: nowIso, merchantLastLoginAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['shops', shopId, 'staff', verifiedUser.uid], data: { uid: verifiedUser.uid, email: emailLower, name: displayName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', createdAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['shopMembers', `${shopId}_${verifiedUser.uid}`], data: { id: `${shopId}_${verifiedUser.uid}`, shopId, shopName: shopDoc.name || shopId, shopSlug: shopDoc.slug || shopId, uid: verifiedUser.uid, email: emailLower, name: displayName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', joinedAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['users', verifiedUser.uid, 'shopMemberships', shopId], data: { shopId, shopName: shopDoc.name || shopId, shopSlug: shopDoc.slug || shopId, role: 'shop_owner', joinedAt: nowIso } },
+          { type: 'update', pathSegments: ['merchantInvitations', inv.id], data: { status: 'accepted', acceptedByUid: verifiedUser.uid, acceptedAt: nowIso, updatedAt: nowIso } },
+        ], verifiedUser.idToken);
+        activatedShopIds.push(shopId);
+      }
+
+      return res.json({ ok: true, activatedShopIds });
+    } catch (err: any) {
+      return res.status(err?.status || 500).json({ error: err?.message || 'Failed to activate merchant invitation.' });
     }
   });
 
@@ -3437,19 +3930,26 @@ Format cleanly in markdown with:
       }
 
       const nowIso = new Date().toISOString();
-      const [staffDocs, orderDocs, inviteDocs, leadDocs, attrDoc] = await Promise.all([
+      const [staffDocs, orderDocs, inviteDocs, merchantInviteDocs, shopMemberDocs, leadDocs, attrDoc] = await Promise.all([
         restListCollection<Record<string, any>>(['shops', shopId, 'staff'], verifiedUser.idToken).catch(() => []),
         restListCollection<Record<string, any>>(['shops', shopId, 'orders'], verifiedUser.idToken).catch(() => []),
         restQueryWhereEqual<Record<string, any>>('shop_invites', 'shopId', shopId, verifiedUser.idToken).catch(() => []),
+        restQueryWhereEqual<Record<string, any>>('merchantInvitations', 'shopId', shopId, verifiedUser.idToken).catch(() => []),
+        restQueryWhereEqual<Record<string, any>>('shopMembers', 'shopId', shopId, verifiedUser.idToken).catch(() => []),
         restQueryWhereEqual<Record<string, any>>('salesLeads', 'convertedShopId', shopId, verifiedUser.idToken).catch(() => []),
         restGetDoc<Record<string, any>>(['referralAttributions', shopId], verifiedUser.idToken).catch(() => null),
       ]);
 
       const affectedUids = new Set<string>();
       if (shopDoc.ownerId) affectedUids.add(String(shopDoc.ownerId));
+      if (shopDoc.ownerUid) affectedUids.add(String(shopDoc.ownerUid));
+      if (shopDoc.merchantUid) affectedUids.add(String(shopDoc.merchantUid));
       staffDocs.forEach((s) => {
         if (s.id) affectedUids.add(String(s.id));
         if (s.uid) affectedUids.add(String(s.uid));
+      });
+      shopMemberDocs.forEach((m) => {
+        if (m.uid) affectedUids.add(String(m.uid));
       });
 
       const preservableOrders = orderDocs.filter((o) => String(o.orderStatus || '') !== 'Cancelled');
@@ -3528,6 +4028,12 @@ Format cleanly in markdown with:
       }
       inviteDocs.forEach((inv) => {
         writeOps.push({ type: 'delete', pathSegments: ['shop_invites', inv.id] });
+      });
+      merchantInviteDocs.forEach((inv) => {
+        writeOps.push({ type: 'delete', pathSegments: ['merchantInvitations', inv.id] });
+      });
+      shopMemberDocs.forEach((sm) => {
+        writeOps.push({ type: 'delete', pathSegments: ['shopMembers', sm.id] });
       });
       leadDocs.forEach((lead) => {
         writeOps.push({
@@ -3673,6 +4179,8 @@ Format cleanly in markdown with:
         'shops_public',
         'shop_slugs',
         'shop_invites',
+        'shopMembers',
+        'merchantInvitations',
         'cnic_registry',
         'platform_payments',
         'platform_payment_receipts',

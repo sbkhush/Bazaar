@@ -1,6 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Lock, Mail, Loader2, ShieldCheck, Store, ArrowRight } from 'lucide-react';
+import {
+  Lock,
+  Mail,
+  Loader2,
+  ShieldCheck,
+  Store,
+  ArrowRight,
+  AlertTriangle,
+  RefreshCw,
+  LogOut,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { DEFAULT_SHOP_ID } from '../data/seedData';
 import { BrandLogo } from '../components/common/BrandLogo';
@@ -10,15 +20,18 @@ export const LoginPage: React.FC = () => {
   const {
     currentUser,
     isSuperAdmin,
-    isSalesManager,
-    isSalesman,
-    isReferralAgent,
-    authorizedRole,
-    authorizedHomePath,
+    isBlocked,
     shopMemberships,
+    assignedShops,
+    pendingMerchantInvites,
+    workspaceResolutionState,
+    workspaceError,
+    retryWorkspaceResolution,
+    handleMerchantLogin,
     loginWithEmail,
     loginWithGoogle,
     resetPassword,
+    logout,
     loading,
   } = useAuth();
   const navigate = useNavigate();
@@ -29,35 +42,31 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
 
-  // Automatic strict workspace routing based on verified role
+  const loginResolution = currentUser ? handleMerchantLogin() : null;
+
+  // Automatic strict workspace routing based on verified UID, memberships, invites, and role
   useEffect(() => {
-    if (loading || !currentUser) return;
-    if (isSuperAdmin && shopMemberships.length === 0) {
-      navigate('/super-admin', { replace: true });
-    } else if (isSalesManager || isSalesman || isReferralAgent) {
-      navigate(authorizedHomePath, { replace: true });
-    } else if (!isSuperAdmin && shopMemberships.length > 0) {
-      navigate('/dashboard', { replace: true });
+    if (loading || !currentUser || !loginResolution) return;
+    if (workspaceResolutionState === 'loading' || workspaceResolutionState === 'error') return;
+
+    if (loginResolution.reason === 'super_admin') {
+      if (!loginResolution.hasSuperAdminAndShop) {
+        navigate('/super-admin', { replace: true });
+      }
+      return;
     }
-  }, [
-    currentUser,
-    isSuperAdmin,
-    isSalesManager,
-    isSalesman,
-    isReferralAgent,
-    authorizedRole,
-    authorizedHomePath,
-    shopMemberships,
-    loading,
-    navigate,
-  ]);
+
+    if (loginResolution.destination) {
+      navigate(loginResolution.destination, { replace: true });
+    }
+  }, [currentUser, loading, workspaceResolutionState, loginResolution, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      await loginWithEmail(email.trim(), password);
+      await loginWithEmail(email.trim().toLowerCase(), password);
     } catch (err: any) {
       setError(err?.message || 'Invalid email or password.');
     } finally {
@@ -83,7 +92,7 @@ export const LoginPage: React.FC = () => {
       return;
     }
     try {
-      await resetPassword(email.trim());
+      await resetPassword(email.trim().toLowerCase());
       setResetSent(true);
       setError(null);
     } catch (err: any) {
@@ -91,16 +100,71 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  if (currentUser && (loading || workspaceResolutionState === 'loading')) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] flex flex-col items-center justify-center p-4 gap-3">
+        <Loader2 className="w-7 h-7 animate-spin text-[#065F46]" />
+        <p className="text-xs font-semibold text-slate-600">
+          Verifying your merchant workspace...
+        </p>
+      </div>
+    );
+  }
+
+  if (!loading && currentUser && workspaceResolutionState === 'error') {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-white border border-rose-200 rounded-2xl p-7 text-center space-y-4">
+          <AlertTriangle className="w-10 h-10 text-rose-600 mx-auto" />
+          <h1 className="text-lg font-extrabold text-slate-900">
+            Unable to Verify Store Workspace
+          </h1>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            {workspaceError ||
+              'Database connection could not be verified for your account. Your stores remain completely safe.'}
+          </p>
+          <div className="flex gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => retryWorkspaceResolution()}
+              className="flex-1 py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Retry Connection
+            </button>
+            <button
+              type="button"
+              onClick={() => logout()}
+              className="px-4 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" /> Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!loading && currentUser) {
+    const shopCount = Math.max(assignedShops.length, shopMemberships.length);
     return (
       <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-7 space-y-5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#065F46]">
-              Signed In
-            </p>
-            <h1 className="text-xl font-extrabold text-slate-900 mt-1">{currentUser.email}</h1>
-            <p className="text-xs text-slate-500 mt-1">Select your workspace to continue.</p>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#065F46]">
+                Signed In {isBlocked ? '(Restricted)' : ''}
+              </p>
+              <h1 className="text-xl font-extrabold text-slate-900 mt-1">{currentUser.email}</h1>
+              <p className="text-xs text-slate-500 mt-1">Select your workspace to continue.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => logout()}
+              className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
+              title="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
 
           <div className="space-y-2.5">
@@ -114,7 +178,7 @@ export const LoginPage: React.FC = () => {
                   <div>
                     <p className="text-sm font-bold text-slate-900">Super Admin Portal</p>
                     <p className="text-[11px] text-slate-600">
-                      Manage all tenant shops, plans & payments
+                      Manage all tenant shops, plans &amp; payments
                     </p>
                   </div>
                 </div>
@@ -122,21 +186,43 @@ export const LoginPage: React.FC = () => {
               </Link>
             )}
 
-            {shopMemberships.length > 0 && (
+            {shopCount > 0 && (
               <Link
-                to="/dashboard"
+                to={shopCount > 1 ? '/select-shop' : '/dashboard'}
                 className="w-full p-4 rounded-xl border border-slate-200 hover:border-slate-400 flex items-center justify-between transition"
               >
                 <div className="flex items-center gap-3">
                   <Store className="w-5 h-5 text-slate-800" />
                   <div>
-                    <p className="text-sm font-bold text-slate-900">Shop Admin Dashboard</p>
+                    <p className="text-sm font-bold text-slate-900">
+                      {shopCount > 1 ? `Select Store Workspace (${shopCount})` : 'Shop Admin Dashboard'}
+                    </p>
                     <p className="text-[11px] text-slate-500">
                       {shopMemberships.map((m) => m.shopName).join(', ')}
                     </p>
                   </div>
                 </div>
                 <ArrowRight className="w-4 h-4 text-slate-500" />
+              </Link>
+            )}
+
+            {pendingMerchantInvites.length > 0 && (
+              <Link
+                to="/activate-shop"
+                className="w-full p-4 rounded-xl border border-amber-300 bg-amber-50/70 hover:bg-amber-50 flex items-center justify-between transition"
+              >
+                <div className="flex items-center gap-3">
+                  <Store className="w-5 h-5 text-amber-700" />
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">
+                      Activate Assigned Store ({pendingMerchantInvites.length})
+                    </p>
+                    <p className="text-[11px] text-amber-800">
+                      {pendingMerchantInvites.map((i) => i.shopName).join(', ')}
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-amber-700" />
               </Link>
             )}
 

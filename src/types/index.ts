@@ -99,17 +99,21 @@ export interface ShopMembership {
 export interface UserProfile {
   uid: string;
   email: string;
+  emailLower?: string;
+  emailVerified?: boolean;
   displayName: string;
   phoneNumber?: string;
   photoURL?: string;
   role: UserRole;
   isBlocked?: boolean;
   addresses: UserAddress[];
+  lastLoginAt?: string;
   createdAt: string;
   updatedAt?: string;
 }
 
 export type ShopStatus = 'active' | 'inactive' | 'suspended';
+export type ShopAssignmentStatus = 'assigned' | 'pending_merchant_activation' | 'unassigned';
 export type SubscriptionStatus = 'trial' | 'free' | 'active' | 'expired' | 'suspended' | 'cancelled';
 export type BillingCycle = 'monthly' | 'yearly';
 
@@ -221,12 +225,16 @@ export interface ShopTheme {
 
 export interface Shop {
   id: string;
+  shopId?: string;
   slug: string;
   name: string;
   businessType?: BusinessType;
   ownerId: string;
+  ownerUid?: string;
+  merchantUid?: string;
   ownerName: string;
   ownerEmail: string;
+  merchantEmail?: string;
   ownerPhone: string;
   city: string;
   address: string;
@@ -238,6 +246,9 @@ export interface Shop {
   cnicUpdatedAt?: string;
   logoUrl?: string;
   status: ShopStatus;
+  shopStatus?: ShopStatus;
+  subscriptionStatus?: SubscriptionStatus;
+  assignmentStatus?: ShopAssignmentStatus;
   subscription: ShopSubscription;
   usage: ShopUsage;
   theme?: ShopTheme;
@@ -245,6 +256,49 @@ export interface Shop {
   onboardingChecklist?: Record<string, boolean>;
   defaultBranchId?: string;
   lastActivityAt?: string;
+  merchantLastLoginAt?: string;
+  invitedAt?: string;
+  activatedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ShopMemberRecord {
+  id: string;
+  shopId: string;
+  shopName: string;
+  shopSlug: string;
+  uid: string;
+  email: string;
+  name?: string;
+  displayName?: string;
+  role: StaffRole;
+  permissions: StaffPermission[];
+  status: 'active' | 'invited' | 'inactive' | 'revoked';
+  assignmentStatus?: ShopAssignmentStatus;
+  joinedAt: string;
+  updatedAt?: string;
+}
+
+export interface MerchantInvitation {
+  id: string;
+  shopId: string;
+  shopName: string;
+  shopSlug: string;
+  businessType?: BusinessType;
+  merchantEmail: string;
+  merchantName?: string;
+  merchantPhone?: string;
+  ownerName?: string;
+  ownerPhone?: string;
+  role: 'shop_owner';
+  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  invitedByUid: string;
+  invitedByEmail: string;
+  acceptedByUid?: string;
+  acceptedAt?: string;
+  resentAt?: string;
+  revokedAt?: string;
   createdAt: string;
   updatedAt?: string;
 }

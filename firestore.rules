@@ -13,7 +13,8 @@ service cloud.firestore {
 
     function isSuperAdminEmail() {
       return isSignedIn() &&
-        ('email' in request.auth.token && request.auth.token.email == 'hasanaamir815@gmail.com') &&
+        ('email' in request.auth.token && request.auth.token.email is string &&
+         request.auth.token.email.lower() == 'hasanaamir815@gmail.com') &&
         ('email_verified' in request.auth.token && request.auth.token.email_verified == true);
     }
 
@@ -78,9 +79,14 @@ service cloud.firestore {
 
     function isShopOwner(shopId) {
       return isSignedIn() && (
-        (exists(/databases/$(database)/documents/shops/$(shopId)) &&
-         'ownerId' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
-         get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid) ||
+        (exists(/databases/$(database)/documents/shops/$(shopId)) && (
+          ('ownerId' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
+           get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid) ||
+          ('ownerUid' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
+           get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid) ||
+          ('merchantUid' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
+           get(/databases/$(database)/documents/shops/$(shopId)).data.merchantUid == request.auth.uid)
+        )) ||
         (exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
          'role' in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data &&
          'status' in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data &&
@@ -307,7 +313,8 @@ service cloud.firestore {
         isSignedIn() && (
           ('email' in request.auth.token && request.auth.token.email is string &&
             'email' in resource.data && resource.data.email is string &&
-            resource.data.email.lower() == request.auth.token.email.lower()) ||
+            (resource.data.email == request.auth.token.email.lower() ||
+             resource.data.email == request.auth.token.email)) ||
           ('shopId' in resource.data && isShopAdmin(resource.data.shopId))
         )
       );
@@ -419,9 +426,18 @@ service cloud.firestore {
           isSuperAdmin() ||
           isShopOwner(shopId) ||
           (isShopAdmin(shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
-          (request.auth.uid == userId && incoming().role == 'shop_owner' &&
-            exists(/databases/$(database)/documents/shops/$(shopId)) &&
-            get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid) ||
+          (request.auth.uid == userId && incoming().role == 'shop_owner' && (
+            (exists(/databases/$(database)/documents/shops/$(shopId)) && (
+              get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid ||
+              ('ownerUid' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
+               get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid) ||
+              ('merchantUid' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
+               get(/databases/$(database)/documents/shops/$(shopId)).data.merchantUid == request.auth.uid)
+            )) ||
+            (existsAfter(/databases/$(database)/documents/shops/$(shopId)) &&
+              getAfter(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid)
+          )) ||
           (request.auth.uid == userId &&
             exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(userId)) &&
             incoming().role == get(/databases/$(database)/documents/shops/$(shopId)/staff/$(userId)).data.role)
@@ -433,17 +449,102 @@ service cloud.firestore {
     }
 
     // ====================================================
+    // UNIFIED TOP-LEVEL SHOP MEMBERS & MERCHANT INVITATIONS
+    // ====================================================
+
+    match /shopMembers/{memberId} {
+      allow get: if isValidId(memberId) && (
+        isSuperAdmin() ||
+        (isSignedIn() && (
+          ('uid' in resource.data && resource.data.uid == request.auth.uid) ||
+          ('shopId' in resource.data && isShopAdmin(resource.data.shopId))
+        ))
+      );
+      allow list: if isSuperAdmin() || (
+        isSignedIn() && (
+          ('uid' in resource.data && resource.data.uid == request.auth.uid) ||
+          ('shopId' in resource.data && isShopAdmin(resource.data.shopId))
+        )
+      );
+      allow create, update: if isValidId(memberId) && isSignedIn() && (
+        isSuperAdmin() ||
+        (incoming().shopId is string && incoming().uid is string &&
+          memberId == (incoming().shopId + '_' + incoming().uid) && (
+            isShopOwner(incoming().shopId) ||
+            (isShopAdmin(incoming().shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
+            (incoming().uid == request.auth.uid && incoming().role == 'shop_owner' && incoming().status == 'active' && (
+              (exists(/databases/$(database)/documents/shops/$(incoming().shopId)) && (
+                get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.ownerId == request.auth.uid ||
+                ('ownerUid' in get(/databases/$(database)/documents/shops/$(incoming().shopId)).data &&
+                 get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.ownerUid == request.auth.uid) ||
+                ('merchantUid' in get(/databases/$(database)/documents/shops/$(incoming().shopId)).data &&
+                 get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.merchantUid == request.auth.uid)
+              )) ||
+              (existsAfter(/databases/$(database)/documents/shops/$(incoming().shopId)) &&
+                getAfter(/databases/$(database)/documents/shops/$(incoming().shopId)).data.ownerId == request.auth.uid &&
+                getAfter(/databases/$(database)/documents/shops/$(incoming().shopId)).data.ownerUid == request.auth.uid)
+            )) ||
+            (incoming().uid == request.auth.uid &&
+              exists(/databases/$(database)/documents/shops/$(incoming().shopId)/staff/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/shops/$(incoming().shopId)/staff/$(request.auth.uid)).data.status == 'active' &&
+              incoming().role == get(/databases/$(database)/documents/shops/$(incoming().shopId)/staff/$(request.auth.uid)).data.role)
+          ))
+      );
+      allow delete: if isValidId(memberId) && isSignedIn() && (
+        isSuperAdmin() ||
+        ('shopId' in existing() && isShopAdmin(existing().shopId))
+      );
+    }
+
+    match /merchantInvitations/{inviteId} {
+      allow get: if isValidId(inviteId) && (
+        isSuperAdmin() ||
+        (isSignedIn() && (
+          ('email' in request.auth.token && request.auth.token.email is string &&
+            'merchantEmail' in resource.data && resource.data.merchantEmail is string &&
+            resource.data.merchantEmail.lower() == request.auth.token.email.lower()) ||
+          ('shopId' in resource.data && isShopOwner(resource.data.shopId))
+        ))
+      );
+      allow list: if isSuperAdmin() || (
+        isSignedIn() &&
+        'email' in request.auth.token && request.auth.token.email is string &&
+        'merchantEmail' in resource.data && resource.data.merchantEmail is string &&
+        (resource.data.merchantEmail == request.auth.token.email.lower() ||
+         resource.data.merchantEmail == request.auth.token.email)
+      );
+      allow create, delete: if isValidId(inviteId) && isSuperAdmin();
+      allow update: if isValidId(inviteId) && isSignedIn() && (
+        isSuperAdmin() ||
+        (existing().status == 'pending' &&
+          'email_verified' in request.auth.token && request.auth.token.email_verified == true &&
+          'email' in request.auth.token && request.auth.token.email is string &&
+          'merchantEmail' in existing() && existing().merchantEmail is string &&
+          existing().merchantEmail.lower() == request.auth.token.email.lower() &&
+          incoming().status == 'accepted' &&
+          incoming().acceptedByUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedAt', 'acceptedByUid', 'updatedAt']))
+      );
+    }
+
+    // ====================================================
     // TENANT SHOPS (PRIVATE) & SCOPED SUBCOLLECTIONS
     // ====================================================
 
     match /shops/{shopId} {
       // Strictly NO public read on master shops/{shopId} (protects ownerEmail, ownerPhone, subscription, usage)
       allow get: if isValidId(shopId) && (isSuperAdmin() || isShopMember(shopId));
-      allow list: if isSuperAdmin() || (isSignedIn() && 'ownerId' in resource.data && resource.data.ownerId == request.auth.uid);
+      allow list: if isSuperAdmin() || (isSignedIn() && (
+        ('ownerId' in resource.data && resource.data.ownerId == request.auth.uid) ||
+        ('ownerUid' in resource.data && resource.data.ownerUid == request.auth.uid) ||
+        ('merchantUid' in resource.data && resource.data.merchantUid == request.auth.uid)
+      ));
 
       allow create: if isValidId(shopId) && isSignedIn() && isValidSlug(incoming().slug) && (
         isSuperAdmin() || (
           incoming().ownerId == request.auth.uid &&
+          (!('ownerUid' in incoming()) || incoming().ownerUid == request.auth.uid) &&
+          (!('merchantUid' in incoming()) || incoming().merchantUid == request.auth.uid) &&
           incoming().slug == shopId &&
           incoming().status == 'active' &&
           incoming().subscription is map &&
@@ -468,7 +569,25 @@ service cloud.firestore {
           isShopMember(shopId) &&
           !incoming().diff(existing()).affectedKeys().hasAny([
             'ownerId', 'slug', 'status', 'subscription',
+            'ownerUid', 'merchantUid', 'merchantEmail',
+            'shopStatus', 'subscriptionStatus', 'assignmentStatus',
             'cnicHash', 'cnicLast4', 'cnicMasked', 'cnicVerified', 'cnicStatus', 'cnicUpdatedAt'
+          ])
+        ) || (
+          isSignedIn() &&
+          'email_verified' in request.auth.token && request.auth.token.email_verified == true &&
+          'email' in request.auth.token && request.auth.token.email is string &&
+          'assignmentStatus' in existing() && existing().assignmentStatus == 'pending_merchant_activation' &&
+          (!('ownerId' in existing()) || existing().ownerId == '') &&
+          'merchantEmail' in existing() && existing().merchantEmail is string &&
+          existing().merchantEmail.lower() == request.auth.token.email.lower() &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().merchantUid == request.auth.uid &&
+          incoming().assignmentStatus == 'assigned' &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerId', 'ownerUid', 'merchantUid', 'ownerName',
+            'assignmentStatus', 'activatedAt', 'merchantLastLoginAt', 'updatedAt'
           ])
         )
       );
@@ -487,9 +606,18 @@ service cloud.firestore {
           (isShopOwner(shopId) && incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
           (isShopAdmin(shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
           (request.auth.uid == staffUid &&
-            incoming().role == 'shop_owner' &&
-            exists(/databases/$(database)/documents/shops/$(shopId)) &&
-            get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid) ||
+            incoming().role == 'shop_owner' && (
+              (exists(/databases/$(database)/documents/shops/$(shopId)) && (
+                get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid ||
+                ('ownerUid' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
+                 get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid) ||
+                ('merchantUid' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
+                 get(/databases/$(database)/documents/shops/$(shopId)).data.merchantUid == request.auth.uid)
+              )) ||
+              (existsAfter(/databases/$(database)/documents/shops/$(shopId)) &&
+                getAfter(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid &&
+                getAfter(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid)
+            )) ||
           (request.auth.uid == staffUid &&
             incoming().inviteId is string &&
             exists(/databases/$(database)/documents/shop_invites/$(incoming().inviteId)) &&

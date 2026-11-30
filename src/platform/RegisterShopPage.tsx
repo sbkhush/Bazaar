@@ -44,6 +44,10 @@ import { BRAND } from '../config/brand';
 export const RegisterShopPage: React.FC = () => {
   const {
     currentUser,
+    shopMemberships,
+    assignedShops,
+    pendingMerchantInvites,
+    workspaceResolutionState,
     loginWithGoogle,
     loginWithEmail,
     registerWithEmail,
@@ -302,6 +306,49 @@ export const RegisterShopPage: React.FC = () => {
               Provision your isolated multi-tenant storefront, inventory admin, and checkout in 60 seconds.
             </p>
           </div>
+
+          {currentUser && workspaceResolutionState === 'ready' && pendingMerchantInvites.length > 0 && (
+            <div className="mb-6 p-4 bg-amber-50 border border-amber-200 text-amber-950 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="font-bold">
+                  You already have {pendingMerchantInvites.length === 1 ? 'an assigned store' : `${pendingMerchantInvites.length} assigned stores`} waiting to be activated!
+                </p>
+                <p className="text-[11px] text-amber-900 mt-0.5">
+                  {pendingMerchantInvites.map((i) => i.shopName).join(', ')} — assigned to {currentUser.email}.
+                </p>
+              </div>
+              <Link
+                to="/activate-shop"
+                className="px-4 py-2 bg-amber-900 hover:bg-amber-950 text-white rounded-lg font-bold whitespace-nowrap inline-flex items-center gap-1.5 self-start sm:self-auto"
+              >
+                Activate Assigned Store <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
+
+          {currentUser && workspaceResolutionState === 'ready' && (shopMemberships.length > 0 || assignedShops.length > 0) && (
+            <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="font-bold">
+                  You already manage {Math.max(shopMemberships.length, assignedShops.length)}{' '}
+                  {Math.max(shopMemberships.length, assignedShops.length) === 1 ? 'store' : 'stores'} on {BRAND.name}
+                </p>
+                <p className="text-[11px] text-emerald-800 mt-0.5">
+                  {shopMemberships.map((m) => m.shopName).join(', ') ||
+                    assignedShops.map((s) => s.name).join(', ')}
+                </p>
+              </div>
+              <Link
+                to={Math.max(shopMemberships.length, assignedShops.length) > 1 ? '/select-shop' : '/dashboard'}
+                className="px-4 py-2 bg-[#065F46] hover:bg-emerald-900 text-white rounded-lg font-bold whitespace-nowrap inline-flex items-center gap-1.5 self-start sm:self-auto"
+              >
+                {Math.max(shopMemberships.length, assignedShops.length) > 1
+                  ? 'Select Store Workspace'
+                  : 'Open My Dashboard'}
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
 
           {pendingCnicAudit && (
             <div className="mb-6 p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs font-medium flex items-start gap-2">

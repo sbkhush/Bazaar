@@ -59,6 +59,9 @@ const RouteLoader: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
 // Layer 1 (Secondary): SaaS Platform Auth, Legal & Referral
 const RegisterShopPage = lazyNamed(() => import('./platform/RegisterShopPage'), 'RegisterShopPage');
 const LoginPage = lazyNamed(() => import('./platform/LoginPage'), 'LoginPage');
+const SelectShopPage = lazyNamed(() => import('./platform/SelectShopPage'), 'SelectShopPage');
+const ActivateShopPage = lazyNamed(() => import('./platform/ActivateShopPage'), 'ActivateShopPage');
+const RestrictedAccessPage = lazyNamed(() => import('./platform/RestrictedAccessPage'), 'RestrictedAccessPage');
 const ReferralRedirectPage = lazyNamed(() => import('./platform/ReferralRedirectPage'), 'ReferralRedirectPage');
 const PlatformLegalPage = lazyNamed<React.ComponentType<{ type: 'privacy' | 'terms' }>>(
   () => import('./pages/PlatformLegalPage'),
@@ -443,6 +446,9 @@ export default function App() {
               <Route path="/merchant/register" element={<RegisterShopPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/merchant/login" element={<LoginPage />} />
+              <Route path="/select-shop" element={<SelectShopPage />} />
+              <Route path="/activate-shop" element={<ActivateShopPage />} />
+              <Route path="/restricted" element={<RestrictedAccessPage />} />
               <Route path="/privacy-policy" element={<PlatformLegalPage type="privacy" />} />
               <Route path="/terms-and-conditions" element={<PlatformLegalPage type="terms" />} />
               <Route path="/r/:refCode" element={<ReferralRedirectPage />} />

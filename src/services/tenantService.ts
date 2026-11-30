@@ -2234,13 +2234,14 @@ export async function updateShopStaffRole(
   status: 'active' | 'inactive'
 ): Promise<void> {
   try {
+    const nowIso = new Date().toISOString();
     await setDoc(
       doc(db, 'shops', shopId, 'staff', staffUid),
       {
         role,
         permissions,
         status,
-        updatedAt: new Date().toISOString(),
+        updatedAt: nowIso,
       },
       { merge: true }
     );
@@ -2249,6 +2250,19 @@ export async function updateShopStaffRole(
       {
         role,
         permissions,
+      },
+      { merge: true }
+    ).catch(() => {});
+    await setDoc(
+      doc(db, 'shopMembers', `${shopId}_${staffUid}`),
+      {
+        id: `${shopId}_${staffUid}`,
+        shopId,
+        uid: staffUid,
+        role,
+        permissions,
+        status,
+        updatedAt: nowIso,
       },
       { merge: true }
     ).catch(() => {});
@@ -2261,6 +2275,7 @@ export async function removeShopStaff(shopId: string, staffUid: string): Promise
   try {
     await deleteDoc(doc(db, 'shops', shopId, 'staff', staffUid));
     await deleteDoc(doc(db, 'users', staffUid, 'shopMemberships', shopId)).catch(() => {});
+    await deleteDoc(doc(db, 'shopMembers', `${shopId}_${staffUid}`)).catch(() => {});
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `shops/${shopId}/staff/${staffUid}`);
   }

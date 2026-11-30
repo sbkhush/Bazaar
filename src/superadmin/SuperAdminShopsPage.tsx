@@ -12,6 +12,10 @@ import {
   Loader2,
   SlidersHorizontal,
   X,
+  Plus,
+  RefreshCw,
+  UserCheck,
+  Clock,
 } from 'lucide-react';
 import {
   getAllShopsAdmin,
@@ -22,14 +26,19 @@ import {
   deleteShopComplete,
   getShopSubscriptionStatus,
   auditShopCnicStatus,
+  lookupUserByEmailAdmin,
+  createShopAsSuperAdmin,
+  checkSlugAvailability,
+  migrateAllShopsOwnershipSchemaAdmin,
 } from '../services/platformService';
 import { migrateLegacyBazaarPKToTenant } from '../services/migrationService';
 import { Shop, SubscriptionPlan, MigrationResult, BillingCycle, BusinessType } from '../types';
-import { BUSINESS_TYPE_OPTIONS } from '../data/seedData';
+import { BUSINESS_TYPE_OPTIONS, sanitizeShopSlug } from '../data/seedData';
 import { useAuth } from '../context/AuthContext';
 import { SafeImage } from '../components/common/SafeImage';
 import { CitySelect } from '../components/common/CitySelect';
 import { buildIndustryPublicPath, getIndustryGroup } from '../config/industryConfig';
+import { formatCnicInput } from '../utils/cnic';
 import { useToast } from '../components/common/Toast';
 
 export const SuperAdminShopsPage: React.FC = () => {
@@ -67,6 +76,31 @@ export const SuperAdminShopsPage: React.FC = () => {
   // Delete confirmation modal
   const [deleteTarget, setDeleteTarget] = useState<Shop | null>(null);
   const [deleteConfirmSlug, setDeleteConfirmSlug] = useState('');
+
+  // Create & Assign Shop modal state
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [creatingShop, setCreatingShop] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [newShopName, setNewShopName] = useState('');
+  const [newShopSlug, setNewShopSlug] = useState('');
+  const [newSlugTouched, setNewSlugTouched] = useState(false);
+  const [newBusinessType, setNewBusinessType] = useState<BusinessType>('general_store');
+  const [newMerchantEmail, setNewMerchantEmail] = useState('');
+  const [newOwnerName, setNewOwnerName] = useState('');
+  const [newOwnerPhone, setNewOwnerPhone] = useState('');
+  const [newOwnerCnic, setNewOwnerCnic] = useState('');
+  const [newCity, setNewCity] = useState('Karachi');
+  const [newAddress, setNewAddress] = useState('');
+  const [newPlanId, setNewPlanId] = useState('free-trial');
+  const [newBillingCycle, setNewBillingCycle] = useState<BillingCycle>('monthly');
+  const [emailLookupLoading, setEmailLookupLoading] = useState(false);
+  const [emailLookupInfo, setEmailLookupInfo] = useState<{
+    checkedEmail: string;
+    found: boolean;
+    uid?: string;
+    displayName?: string;
+  } | null>(null);
+  const [schemaSyncing, setSchemaSyncing] = useState(false);
 
   const loadShops = async () => {
     setLoading(true);
@@ -240,16 +274,147 @@ export const SuperAdminShopsPage: React.FC = () => {
     }
   };
 
+  const handleLookupMerchantEmail = async (emailVal?: string) => {
+    const clean = (emailVal ?? newMerchantEmail).trim().toLowerCase();
+    if (!clean || !clean.includes('@')) {
+      setEmailLookupInfo(null);
+      return;
+    }
+    setEmailLookupLoading(true);
+    try {
+      const res = await lookupUserByEmailAdmin(clean);
+      setEmailLookupInfo({
+        checkedEmail: clean,
+        found: res.found,
+        uid: res.uid,
+        displayName: res.displayName,
+      });
+      if (res.found && res.displayName && !newOwnerName.trim()) {
+        setNewOwnerName(res.displayName);
+      }
+      if (res.found && res.phoneNumber && !newOwnerPhone.trim()) {
+        setNewOwnerPhone(res.phoneNumber);
+      }
+    } catch {
+      setEmailLookupInfo(null);
+    } finally {
+      setEmailLookupLoading(false);
+    }
+  };
+
+  const resetCreateForm = () => {
+    setNewShopName('');
+    setNewShopSlug('');
+    setNewSlugTouched(false);
+    setNewBusinessType('general_store');
+    setNewMerchantEmail('');
+    setNewOwnerName('');
+    setNewOwnerPhone('');
+    setNewOwnerCnic('');
+    setNewCity('Karachi');
+    setNewAddress('');
+    setNewPlanId('free-trial');
+    setNewBillingCycle('monthly');
+    setEmailLookupInfo(null);
+    setCreateError(null);
+  };
+
+  const handleCreateAssignedShop = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateError(null);
+    if (!newShopName.trim() || !newMerchantEmail.trim()) {
+      setCreateError('Store name and merchant email are required.');
+      return;
+    }
+    const slugToUse = sanitizeShopSlug(newShopSlug || newShopName);
+    if (slugToUse.length < 3) {
+      setCreateError('Store URL slug must be at least 3 characters.');
+      return;
+    }
+    setCreatingShop(true);
+    try {
+      const slugCheck = await checkSlugAvailability(slugToUse);
+      if (!slugCheck.available) {
+        throw new Error(slugCheck.reason || 'Store URL slug is already in use.');
+      }
+      const res = await createShopAsSuperAdmin({
+        shopName: newShopName.trim(),
+        shopSlug: slugCheck.cleanSlug,
+        businessType: newBusinessType,
+        city: newCity.trim() || 'Karachi',
+        address: newAddress.trim() || `${newCity.trim() || 'Karachi'} Main Market`,
+        merchantEmail: newMerchantEmail.trim().toLowerCase(),
+        ownerName: newOwnerName.trim() || undefined,
+        ownerPhone: newOwnerPhone.trim() || undefined,
+        cnic: newOwnerCnic.trim() || undefined,
+        planId: newPlanId,
+        billingCycle: newBillingCycle,
+      });
+      showToast(
+        res.assignedImmediately
+          ? `Created "${res.shop.name}" and assigned directly to ${res.shop.merchantEmail}.`
+          : `Created "${res.shop.name}" with Pending Activation invite for ${res.shop.merchantEmail}.`,
+        'success'
+      );
+      setCreateModalOpen(false);
+      resetCreateForm();
+      await loadShops();
+    } catch (err: any) {
+      setCreateError(err?.message || 'Failed to create and assign shop.');
+    } finally {
+      setCreatingShop(false);
+    }
+  };
+
+  const handleSyncOwnershipSchema = async () => {
+    setSchemaSyncing(true);
+    setActionError(null);
+    try {
+      const res = await migrateAllShopsOwnershipSchemaAdmin();
+      showToast(
+        `Ownership sync complete: ${res.updatedShops}/${res.totalShops} shop(s) normalized, ${res.syncedMembers} member record(s) synced.`,
+        'success'
+      );
+      await loadShops();
+    } catch (err: any) {
+      const msg = err?.message || 'Failed to sync ownership schema.';
+      setActionError(msg);
+      showToast(msg, 'error');
+    } finally {
+      setSchemaSyncing(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-extrabold text-slate-900">Shops Management</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Inspect tenant stores, manage subscriptions, or migrate legacy store data.
+            Create &amp; assign stores, inspect tenant dashboards, manage subscriptions, or migrate legacy data.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              resetCreateForm();
+              setCreateModalOpen(true);
+            }}
+            className="px-4 py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition"
+          >
+            <Plus className="w-4 h-4" />
+            Create &amp; Assign Shop
+          </button>
+          <button
+            type="button"
+            onClick={handleSyncOwnershipSchema}
+            disabled={schemaSyncing}
+            className="px-3.5 py-2.5 border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-50"
+          >
+            {schemaSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            Sync Ownership Schema
+          </button>
           <button
             type="button"
             onClick={() => setMigrateModalOpen(true)}
@@ -491,31 +656,67 @@ export const SuperAdminShopsPage: React.FC = () => {
                       </div>
                     </td>
                     <td className="py-3.5 px-4">
-                      <p className="font-semibold text-slate-800">{s.ownerName}</p>
-                      <p className="text-[11px] text-slate-500">{s.ownerEmail}</p>
+                      <p className="font-semibold text-slate-800">{s.ownerName || 'Merchant'}</p>
+                      <p className="text-[11px] text-slate-500">{s.merchantEmail || s.ownerEmail}</p>
+                      {(s.ownerUid || s.merchantUid || s.ownerId) && (
+                        <p className="text-[10px] font-mono text-slate-400">
+                          UID: {String(s.ownerUid || s.merchantUid || s.ownerId).slice(0, 12)}...
+                        </p>
+                      )}
                       <p className="text-[11px] text-slate-400">
-                        {s.ownerPhone} · {s.city || 'N/A'}
+                        {s.ownerPhone || 'No phone'} · {s.city || 'N/A'}
                       </p>
-                      {(() => {
-                        const cnicAudit = auditShopCnicStatus(s);
-                        return (
-                          <span
-                            className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                              cnicAudit === 'verified'
-                                ? 'bg-emerald-100 text-emerald-800'
+                      <div className="flex flex-wrap items-center gap-1 mt-1">
+                        {(() => {
+                          const cnicAudit = auditShopCnicStatus(s);
+                          return (
+                            <span
+                              className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                cnicAudit === 'verified'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : cnicAudit === 'released'
+                                  ? 'bg-slate-100 text-slate-600'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {cnicAudit === 'verified'
+                                ? `CNIC: ${s.cnicMasked || 'Verified'}`
                                 : cnicAudit === 'released'
-                                ? 'bg-slate-100 text-slate-600'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {cnicAudit === 'verified'
-                              ? `CNIC: ${s.cnicMasked || 'Verified'}`
-                              : cnicAudit === 'released'
-                              ? 'CNIC Released'
-                              : 'CNIC Audit Pending'}
-                          </span>
-                        );
-                      })()}
+                                ? 'CNIC Released'
+                                : 'CNIC Audit Pending'}
+                            </span>
+                          );
+                        })()}
+                        {(() => {
+                          const hasUid = Boolean(s.ownerUid || s.merchantUid || s.ownerId);
+                          const assignState =
+                            s.assignmentStatus ||
+                            (hasUid ? 'assigned' : s.merchantEmail || s.ownerEmail ? 'pending_merchant_activation' : 'unassigned');
+                          return (
+                            <span
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                assignState === 'assigned'
+                                  ? 'bg-sky-100 text-sky-800'
+                                  : assignState === 'pending_merchant_activation'
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {assignState === 'assigned' ? (
+                                <>
+                                  <UserCheck className="w-2.5 h-2.5" /> Assigned
+                                </>
+                              ) : assignState === 'pending_merchant_activation' ? (
+                                <>
+                                  <Clock className="w-2.5 h-2.5" /> Pending Activation
+                                </>
+                              ) : (
+                                'Unassigned'
+                              )}
+                            </span>
+                          );
+                        })()}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4">
                       {(() => {
@@ -796,6 +997,219 @@ export const SuperAdminShopsPage: React.FC = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Create & Assign Shop Modal */}
+      {createModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleCreateAssignedShop}
+            className="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-6 space-y-4 my-8"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Create &amp; Assign Shop (Super Admin)
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Binds registered accounts immediately via Firebase UID, or sends a verified activation invitation for new emails.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {createError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-medium">
+                {createError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Store Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={newShopName}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNewShopName(val);
+                    if (!newSlugTouched) setNewShopSlug(sanitizeShopSlug(val));
+                  }}
+                  placeholder="Karachi Optics Store"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Store URL Slug *</label>
+                <input
+                  type="text"
+                  required
+                  value={newShopSlug}
+                  onChange={(e) => {
+                    setNewSlugTouched(true);
+                    setNewShopSlug(sanitizeShopSlug(e.target.value));
+                  }}
+                  placeholder="karachi-optics"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Merchant Login Email *
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    required
+                    value={newMerchantEmail}
+                    onChange={(e) => {
+                      setNewMerchantEmail(e.target.value);
+                      if (emailLookupInfo && emailLookupInfo.checkedEmail !== e.target.value.trim().toLowerCase()) {
+                        setEmailLookupInfo(null);
+                      }
+                    }}
+                    onBlur={() => handleLookupMerchantEmail()}
+                    placeholder="merchant@example.com"
+                    className="flex-1 px-3 py-2 border border-slate-200 rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    disabled={emailLookupLoading}
+                    onClick={() => handleLookupMerchantEmail()}
+                    className="px-3 py-2 border border-slate-300 hover:bg-slate-50 rounded-lg font-semibold whitespace-nowrap"
+                  >
+                    {emailLookupLoading ? 'Checking...' : 'Check UID'}
+                  </button>
+                </div>
+                {emailLookupInfo && (
+                  <p
+                    className={`mt-1 text-[11px] font-semibold ${
+                      emailLookupInfo.found ? 'text-emerald-700' : 'text-amber-700'
+                    }`}
+                  >
+                    {emailLookupInfo.found
+                      ? `Registered user found (UID: ${emailLookupInfo.uid}) — store will open immediately on login.`
+                      : 'No registered user found yet — store will be created with Pending Activation invitation until the owner verifies this email.'}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Business Industry *</label>
+                <select
+                  value={newBusinessType}
+                  onChange={(e) => setNewBusinessType(e.target.value as BusinessType)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                >
+                  {BUSINESS_TYPE_OPTIONS.map((bt) => (
+                    <option key={bt.value} value={bt.value}>
+                      {bt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Owner Name</label>
+                <input
+                  type="text"
+                  value={newOwnerName}
+                  onChange={(e) => setNewOwnerName(e.target.value)}
+                  placeholder="Owner full name"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Owner Mobile / WhatsApp</label>
+                <input
+                  type="tel"
+                  value={newOwnerPhone}
+                  onChange={(e) => setNewOwnerPhone(e.target.value)}
+                  placeholder="0300 1234567"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Owner CNIC (Optional)</label>
+                <input
+                  type="text"
+                  maxLength={15}
+                  value={newOwnerCnic}
+                  onChange={(e) => setNewOwnerCnic(formatCnicInput(e.target.value))}
+                  placeholder="35202-1234567-1"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">City *</label>
+                <CitySelect value={newCity} onChange={setNewCity} required placeholder="Select city..." />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Address</label>
+                <input
+                  type="text"
+                  value={newAddress}
+                  onChange={(e) => setNewAddress(e.target.value)}
+                  placeholder="Plot 12, Gulberg, Lahore"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Initial Subscription Plan</label>
+                <select
+                  value={newPlanId}
+                  onChange={(e) => setNewPlanId(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                >
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.monthlyPrice === 0 ? 'Free / Trial' : `Rs. ${p.monthlyPrice}/mo`})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Billing Cycle</label>
+                <select
+                  value={newBillingCycle}
+                  onChange={(e) => setNewBillingCycle(e.target.value as BillingCycle)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                >
+                  <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                className="px-4 py-2 border border-slate-200 rounded-lg text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={creatingShop}
+                className="px-4 py-2 bg-[#065F46] hover:bg-emerald-900 disabled:opacity-50 text-white rounded-lg text-xs font-bold flex items-center gap-1.5"
+              >
+                {creatingShop && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                {creatingShop ? 'Provisioning...' : 'Create & Assign Shop'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

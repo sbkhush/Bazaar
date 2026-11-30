@@ -182,20 +182,29 @@ export async function migrateLegacyBazaarPKToTenant(options?: {
     const enterprisePlan = DEFAULT_SUBSCRIPTION_PLANS[2];
     const oneYearLater = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
 
+    const normalizedEmail = String(currentEmail || '').trim().toLowerCase();
     let flagshipShop: Shop;
     if (!existingShopSnap.exists()) {
       flagshipShop = {
         id: shopId,
+        shopId,
         slug: shopSlug,
         name: settingsDoc.siteName || 'SB Khush Flagship',
         ownerId: currentUid,
+        ownerUid: currentUid,
+        merchantUid: currentUid,
         ownerName: currentName,
-        ownerEmail: currentEmail,
+        ownerEmail: normalizedEmail,
+        merchantEmail: normalizedEmail,
         ownerPhone: settingsDoc.contactPhone || '+92 300 1234567',
         city: settingsDoc.city || 'Karachi',
         address: settingsDoc.address || INITIAL_SETTINGS.address,
         logoUrl: settingsDoc.logoUrl || '',
         status: 'active',
+        shopStatus: 'active',
+        subscriptionStatus: 'active',
+        assignmentStatus: 'assigned',
+        activatedAt: now,
         subscription: {
           planId: enterprisePlan.id,
           planName: enterprisePlan.name,
@@ -236,27 +245,28 @@ export async function migrateLegacyBazaarPKToTenant(options?: {
       { merge: true }
     );
 
-    // 5. Ensure owner staff + membership exist
+    // 5. Ensure owner staff + membership + shopMembers exist
+    const ownerPerms: StaffMember['permissions'] = [
+      'overview',
+      'products',
+      'categories',
+      'orders',
+      'customers',
+      'inventory',
+      'coupons',
+      'banners',
+      'appearance',
+      'settings',
+      'staff',
+      'reports',
+      'subscription',
+    ];
     const staffDoc: StaffMember = {
       uid: currentUid,
-      email: currentEmail,
+      email: normalizedEmail,
       name: currentName,
       role: 'shop_owner',
-      permissions: [
-        'overview',
-        'products',
-        'categories',
-        'orders',
-        'customers',
-        'inventory',
-        'coupons',
-        'banners',
-        'appearance',
-        'settings',
-        'staff',
-        'reports',
-        'subscription',
-      ],
+      permissions: ownerPerms,
       status: 'active',
       createdAt: now,
     };
@@ -270,6 +280,26 @@ export async function migrateLegacyBazaarPKToTenant(options?: {
       joinedAt: now,
     };
     await setDoc(doc(db, 'users', currentUid, 'shopMemberships', shopId), stripUndefined(memDoc), { merge: true });
+
+    await setDoc(
+      doc(db, 'shopMembers', `${shopId}_${currentUid}`),
+      stripUndefined({
+        id: `${shopId}_${currentUid}`,
+        shopId,
+        shopName: settingsDoc.siteName || 'SB Khush Flagship',
+        shopSlug,
+        uid: currentUid,
+        email: normalizedEmail,
+        displayName: currentName,
+        role: 'shop_owner',
+        permissions: ownerPerms,
+        status: 'active',
+        assignmentStatus: 'assigned',
+        joinedAt: now,
+        updatedAt: now,
+      }),
+      { merge: true }
+    );
 
     // 6. Idempotent subcollection migrator preserving existing target docs & verifying counts
     const migrateSubcollection = async (
