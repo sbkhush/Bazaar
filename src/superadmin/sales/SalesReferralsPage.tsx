@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Link2, Download, Loader2, ShieldAlert } from 'lucide-react';
 import { getAllReferralAttributions } from '../../services/salesService';
-import { buildCsvContent, downloadCsvFile } from '../../utils/csvUtils';
+import { downloadCsvFile } from '../../utils/csvUtils';
 import { formatPKR } from '../../data/seedData';
 import { useToast } from '../../components/common/Toast';
 import { ReferralAttribution } from '../../types';

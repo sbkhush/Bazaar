@@ -172,7 +172,7 @@ const TermsPage = lazyNamed(() => import('./pages/PolicyPages'), 'TermsPage');
 const PrivacyPage = lazyNamed(() => import('./pages/PolicyPages'), 'PrivacyPage');
 
 const StorefrontLayout: React.FC = () => {
-  const { loading, notFound, isSuspended, shopSlug, shop, settings, storeBasePath } = useTenant();
+  const { loading, notFound, isSuspended, shop, settings, storeBasePath } = useTenant();
   const { pathname } = useLocation();
   const hasChildSeo =
     pathname.includes('/product/') ||

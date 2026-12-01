@@ -9,7 +9,6 @@ import {
   query,
   where,
   writeBatch,
-  increment,
   runTransaction,
   orderBy,
   limit,

@@ -224,6 +224,10 @@ export const SalesTargetsPage: React.FC = () => {
             <label className="block font-semibold text-slate-700 mb-1">Bonus Threshold (%)</label>
             <input type="number" min="1" value={bonusThresholdPct} onChange={(e) => setBonusThresholdPct(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
           </div>
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">Conversion Target (%)</label>
+            <input type="number" min="0" max="100" value={conversionTarget} onChange={(e) => setConversionTarget(e.target.value)} className="w-full px-3 py-2 border border-slate-200 rounded-xl" />
+          </div>
         </div>
         <div className="flex justify-end">
           <button type="submit" disabled={saving || members.length === 0} className="px-5 py-2 rounded-xl bg-[#065F46] hover:bg-emerald-900 text-white font-bold">
