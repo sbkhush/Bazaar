@@ -32,6 +32,7 @@ import {
   maskCnic,
   normalizeCnic,
 } from '../utils/cnic';
+import { prioritizeShopLookupResults } from './roleGuard';
 import {
   Shop,
   ShopPublic,
@@ -656,28 +657,26 @@ export async function getShopsByOwner(ownerUid: string): Promise<Shop[]> {
     getDocs(query(collection(db, 'shops'), where('ownerId', '==', ownerUid))),
   ]);
 
-  const byId = new Map<string, Shop>();
-  let anySucceeded = false;
-  let firstError: unknown = null;
-
-  for (const res of results) {
-    if (res.status === 'fulfilled') {
-      anySucceeded = true;
-      res.value.forEach((d) => {
-        if (!byId.has(d.id)) {
-          byId.set(d.id, { ...(d.data() as Shop), id: d.id });
-        }
-      });
-    } else if (!firstError) {
-      firstError = res.reason;
-    }
+  const firstRejected = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  if (results.every((r) => r.status === 'rejected') && firstRejected) {
+    throw firstRejected.reason;
   }
 
-  if (!anySucceeded && firstError) {
-    throw firstError;
-  }
+  const mapSnap = (res: PromiseSettledResult<Awaited<ReturnType<typeof getDocs>>>): Shop[] => {
+    if (res.status !== 'fulfilled') return [];
+    const list: Shop[] = [];
+    res.value.forEach((d) => list.push({ ...(d.data() as Shop), id: d.id }));
+    return list;
+  };
 
-  return Array.from(byId.values());
+  const { shops } = prioritizeShopLookupResults({
+    uid: ownerUid,
+    shopsByOwnerUid: mapSnap(results[0]),
+    shopsByMerchantUid: mapSnap(results[1]),
+    shopsByOwnerId: mapSnap(results[2]),
+  });
+
+  return shops;
 }
 
 export function auditShopCnicStatus(shop?: Partial<Shop> | null): 'verified' | 'pending_audit' | 'released' {
@@ -2831,7 +2830,7 @@ export async function triggerPurgeAllPlatformData(
 // MERCHANT OWNERSHIP, SUPER ADMIN ASSIGNMENT & INVITATIONS
 // ====================================================
 
-const FULL_SHOP_OWNER_PERMISSIONS = [
+export const FULL_SHOP_OWNER_PERMISSIONS = [
   'overview',
   'products',
   'categories',
@@ -3818,9 +3817,22 @@ export async function claimMerchantInvitationForUser(
     const ct = apiRes.headers.get('content-type') || '';
     if (ct.includes('application/json')) {
       const json = await apiRes.json();
-      if (!apiRes.ok) throw new Error(json?.error || 'Failed to activate assigned shop.');
+      if (!apiRes.ok) {
+        const err = new Error(json?.error || 'Failed to activate assigned shop.') as Error & {
+          status?: number;
+        };
+        err.status = apiRes.status;
+        throw err;
+      }
       await user.getIdToken(true).catch(() => {});
-      return json as { claimedCount: number; shopIds: string[] };
+      const shopIds = Array.isArray(json?.shopIds)
+        ? (json.shopIds as string[])
+        : Array.isArray(json?.activatedShopIds)
+        ? (json.activatedShopIds as string[])
+        : [];
+      const claimedCount =
+        typeof json?.claimedCount === 'number' ? json.claimedCount : shopIds.length;
+      return { claimedCount, shopIds };
     }
   } catch (apiErr: any) {
     if (apiErr?.status === 400 || apiErr?.status === 401 || apiErr?.status === 403) {
@@ -3829,21 +3841,43 @@ export async function claimMerchantInvitationForUser(
   }
 
   // Tier 3: Verified-email atomic Firestore batch activation (enforced by firestore.rules)
-  const emailLower = user.email.trim().toLowerCase();
-  const invSnap = await getDocs(
-    query(
-      collection(db, 'merchantInvitations'),
-      where('merchantEmail', '==', emailLower),
-      where('status', '==', 'pending')
-    )
-  );
-  if (invSnap.empty) {
+  const rawEmailTrimmed = user.email.trim();
+  const emailLower = rawEmailTrimmed.toLowerCase();
+  const inviteQueries = [
+    getDocs(
+      query(
+        collection(db, 'merchantInvitations'),
+        where('merchantEmail', '==', emailLower),
+        where('status', '==', 'pending')
+      )
+    ),
+  ];
+  if (rawEmailTrimmed !== emailLower) {
+    inviteQueries.push(
+      getDocs(
+        query(
+          collection(db, 'merchantInvitations'),
+          where('merchantEmail', '==', rawEmailTrimmed),
+          where('status', '==', 'pending')
+        )
+      )
+    );
+  }
+  const inviteSnaps = await Promise.all(inviteQueries);
+  const invDocMap = new Map<string, (typeof inviteSnaps)[0]['docs'][0]>();
+  for (const snap of inviteSnaps) {
+    snap.docs.forEach((d) => {
+      if (!invDocMap.has(d.id)) invDocMap.set(d.id, d);
+    });
+  }
+  const allInvDocs = Array.from(invDocMap.values());
+  if (allInvDocs.length === 0) {
     return { claimedCount: 0, shopIds: [] };
   }
 
   const targetDocs = inviteId
-    ? invSnap.docs.filter((d) => d.id === inviteId)
-    : invSnap.docs;
+    ? allInvDocs.filter((d) => d.id === inviteId)
+    : allInvDocs;
 
   const nowIso = new Date().toISOString();
   const claimedShopIds: string[] = [];
@@ -3857,7 +3891,8 @@ export async function claimMerchantInvitationForUser(
     const batch = writeBatch(db);
     const resolvedShopName = publicData?.name || inv.shopName || inv.shopId;
     const resolvedShopSlug = publicData?.slug || inv.shopSlug || inv.shopId;
-    const ownerName = user.displayName || inv.ownerName || emailLower.split('@')[0];
+    const ownerName =
+      user.displayName || inv.ownerName || inv.merchantName || emailLower.split('@')[0];
 
     batch.update(shopRef, {
       ownerId: user.uid,

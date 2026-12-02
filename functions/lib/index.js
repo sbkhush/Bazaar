@@ -221,12 +221,12 @@ async function rebuildCustomClaimsForUser(uid) {
     const isSuper = adminSnap.exists ||
         (legacyAdminSnap.exists && legacyAdminSnap.data()?.role === 'super_admin') ||
         (String(userRecord.email || '').trim().toLowerCase() === SUPER_ADMIN_EMAIL && Boolean(userRecord.emailVerified));
-    const [membershipsSnap, shopMembersSnap, ownedByOwnerId, ownedByOwnerUid, ownedByMerchantUid] = await Promise.all([
+    const [membershipsSnap, shopMembersSnap, ownedByOwnerUid, ownedByMerchantUid, ownedByOwnerId] = await Promise.all([
         db.collection('users').doc(uid).collection('shopMemberships').get(),
         db.collection('shopMembers').where('uid', '==', uid).where('status', '==', 'active').get(),
-        db.collection('shops').where('ownerId', '==', uid).get(),
         db.collection('shops').where('ownerUid', '==', uid).get(),
         db.collection('shops').where('merchantUid', '==', uid).get(),
+        db.collection('shops').where('ownerId', '==', uid).get(),
     ]);
     const shops = {};
     membershipsSnap.forEach((docSnap) => {
@@ -244,7 +244,8 @@ async function rebuildCustomClaimsForUser(uid) {
             shops[String(data.shopId)] = data.role;
         }
     });
-    for (const snap of [ownedByOwnerId, ownedByOwnerUid, ownedByMerchantUid]) {
+    // Direct UID matches (ownerUid > merchantUid > ownerId) always elevate to shop_owner
+    for (const snap of [ownedByOwnerUid, ownedByMerchantUid, ownedByOwnerId]) {
         snap.forEach((docSnap) => {
             shops[docSnap.id] = 'shop_owner';
         });
@@ -1618,7 +1619,8 @@ exports.revokeMerchantInvitationAdmin = (0, https_1.onCall)(cors_1.CALLABLE_CORS
 });
 exports.claimMerchantInvitation = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIONS, async (request) => {
     const uid = request.auth?.uid;
-    const email = String(request.auth?.token?.email || '').trim().toLowerCase();
+    const rawEmail = String(request.auth?.token?.email || '').trim();
+    const email = rawEmail.toLowerCase();
     const emailVerified = Boolean(request.auth?.token?.email_verified);
     if (!uid || !email) {
         throw new https_1.HttpsError('unauthenticated', 'Please sign in first.');
@@ -1631,18 +1633,29 @@ exports.claimMerchantInvitation = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIO
         ? await db.collection('merchantInvitations').doc(inviteId).get()
         : null;
     const targetInvites = [];
+    const seenInviteIds = new Set();
     if (pendingSnap) {
         if (!pendingSnap.exists)
             throw new https_1.HttpsError('not-found', 'Merchant invitation not found.');
         targetInvites.push(pendingSnap);
+        seenInviteIds.add(pendingSnap.id);
     }
     else {
-        const qSnap = await db
-            .collection('merchantInvitations')
-            .where('merchantEmail', '==', email)
-            .where('status', '==', 'pending')
-            .get();
-        qSnap.docs.forEach((d) => targetInvites.push(d));
+        const inviteQueries = [
+            db.collection('merchantInvitations').where('merchantEmail', '==', email).where('status', '==', 'pending').get(),
+        ];
+        if (rawEmail && rawEmail !== email) {
+            inviteQueries.push(db.collection('merchantInvitations').where('merchantEmail', '==', rawEmail).where('status', '==', 'pending').get());
+        }
+        const inviteSnaps = await Promise.all(inviteQueries);
+        for (const qSnap of inviteSnaps) {
+            qSnap.docs.forEach((d) => {
+                if (!seenInviteIds.has(d.id)) {
+                    seenInviteIds.add(d.id);
+                    targetInvites.push(d);
+                }
+            });
+        }
     }
     const nowIso = new Date().toISOString();
     const activatedShopIds = [];
@@ -1664,7 +1677,7 @@ exports.claimMerchantInvitation = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIO
             if (!shopSnap.exists)
                 return;
             const shopData = shopSnap.data();
-            const existingOwner = String(shopData.ownerUid || shopData.ownerId || '').trim();
+            const existingOwner = String(shopData.ownerUid || shopData.merchantUid || shopData.ownerId || '').trim();
             if (existingOwner && existingOwner !== uid) {
                 throw new https_1.HttpsError('failed-precondition', 'This shop has already been assigned to another account.');
             }
@@ -1731,12 +1744,124 @@ exports.claimMerchantInvitation = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIO
                 updatedAt: nowIso,
             });
         });
-        activatedShopIds.push(shopId);
+        if (!activatedShopIds.includes(shopId)) {
+            activatedShopIds.push(shopId);
+        }
+    }
+    // Fallback for pre-assigned shops without an active invitation doc (e.g., OAuth signup after admin assignment)
+    if (!inviteId) {
+        const emailCandidates = rawEmail && rawEmail !== email ? [email, rawEmail] : [email];
+        const shopEmailSnaps = await Promise.all([
+            ...emailCandidates.map((em) => db.collection('shops').where('merchantEmail', '==', em).get()),
+            ...emailCandidates.map((em) => db.collection('shops').where('ownerEmail', '==', em).get()),
+        ]);
+        const candidateShops = new Map();
+        for (const snap of shopEmailSnaps) {
+            snap.docs.forEach((docSnap) => {
+                if (!activatedShopIds.includes(docSnap.id) && !candidateShops.has(docSnap.id)) {
+                    candidateShops.set(docSnap.id, docSnap);
+                }
+            });
+        }
+        for (const [shopId, candidateDoc] of candidateShops.entries()) {
+            const candidateData = candidateDoc.data();
+            if (!candidateData || candidateData.assignmentStatus === 'unassigned')
+                continue;
+            const candidateEmailMatch = String(candidateData.merchantEmail || '').trim().toLowerCase() === email ||
+                String(candidateData.ownerEmail || '').trim().toLowerCase() === email;
+            if (!candidateEmailMatch)
+                continue;
+            const candidateExistingOwner = String(candidateData.ownerUid || candidateData.merchantUid || candidateData.ownerId || '').trim();
+            if (candidateExistingOwner && candidateExistingOwner !== uid)
+                continue;
+            let linked = false;
+            await db.runTransaction(async (tx) => {
+                const shopRef = db.collection('shops').doc(shopId);
+                const freshShopSnap = await tx.get(shopRef);
+                if (!freshShopSnap.exists)
+                    return;
+                const freshData = freshShopSnap.data();
+                if (freshData.assignmentStatus === 'unassigned')
+                    return;
+                const freshExistingOwner = String(freshData.ownerUid || freshData.merchantUid || freshData.ownerId || '').trim();
+                if (freshExistingOwner && freshExistingOwner !== uid)
+                    return;
+                const freshEmailMatch = String(freshData.merchantEmail || '').trim().toLowerCase() === email ||
+                    String(freshData.ownerEmail || '').trim().toLowerCase() === email;
+                if (!freshEmailMatch)
+                    return;
+                const displayName = String(request.auth?.token?.name || freshData.ownerName || email.split('@')[0]);
+                tx.update(shopRef, {
+                    ownerId: uid,
+                    ownerUid: uid,
+                    merchantUid: uid,
+                    ownerName: displayName,
+                    ownerEmail: email,
+                    merchantEmail: email,
+                    assignmentStatus: 'assigned',
+                    activatedAt: freshData.activatedAt || nowIso,
+                    merchantLastLoginAt: nowIso,
+                    updatedAt: nowIso,
+                });
+                if (freshData.slug) {
+                    tx.set(db.collection('shop_slugs').doc(freshData.slug), { ownerId: uid }, { merge: true });
+                }
+                tx.set(shopRef.collection('staff').doc(uid), {
+                    uid,
+                    email,
+                    name: displayName,
+                    role: 'shop_owner',
+                    permissions: ALL_OWNER_PERMISSIONS,
+                    status: 'active',
+                    createdAt: freshData.createdAt || nowIso,
+                    updatedAt: nowIso,
+                }, { merge: true });
+                tx.set(db.collection('shopMembers').doc(`${shopId}_${uid}`), {
+                    id: `${shopId}_${uid}`,
+                    shopId,
+                    shopName: freshData.name || shopId,
+                    shopSlug: freshData.slug || shopId,
+                    uid,
+                    email,
+                    name: displayName,
+                    role: 'shop_owner',
+                    permissions: ALL_OWNER_PERMISSIONS,
+                    status: 'active',
+                    joinedAt: freshData.createdAt || nowIso,
+                    updatedAt: nowIso,
+                }, { merge: true });
+                tx.set(db.collection('users').doc(uid).collection('shopMemberships').doc(shopId), {
+                    shopId,
+                    shopName: freshData.name || shopId,
+                    shopSlug: freshData.slug || shopId,
+                    role: 'shop_owner',
+                    joinedAt: freshData.createdAt || nowIso,
+                }, { merge: true });
+                tx.set(db.collection('users').doc(uid), {
+                    uid,
+                    email,
+                    emailLower: email,
+                    emailVerified: true,
+                    role: 'shop_owner',
+                    lastLoginAt: nowIso,
+                    updatedAt: nowIso,
+                }, { merge: true });
+                linked = true;
+            });
+            if (linked) {
+                activatedShopIds.push(shopId);
+            }
+        }
     }
     if (activatedShopIds.length > 0) {
         await rebuildCustomClaimsForUser(uid).catch((e) => console.warn('Claim rebuild after invite claim:', e));
     }
-    return { ok: true, activatedShopIds };
+    return {
+        ok: true,
+        claimedCount: activatedShopIds.length,
+        shopIds: activatedShopIds,
+        activatedShopIds,
+    };
 });
 exports.migrateShopOwnershipSchemaAdmin = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPTIONS, async (request) => {
     await assertSuperAdmin(request.auth?.uid, request.auth?.token?.email, request.auth?.token?.email_verified, request.auth?.token);

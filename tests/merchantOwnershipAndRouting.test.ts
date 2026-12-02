@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { resolveMerchantLoginRoute, canAccessPortalRoute } from '../src/services/roleGuard';
-import type { MerchantInvitation, Shop, ShopMembership } from '../src/types';
+import {
+  resolveMerchantLoginRoute,
+  canAccessPortalRoute,
+  prioritizeShopLookupResults,
+} from '../src/services/roleGuard';
+import type { MerchantInvitation, Shop, ShopMemberRecord, ShopMembership } from '../src/types';
 
 const WORKSPACE_ROOT = path.resolve(__dirname, '..');
 
@@ -331,5 +335,105 @@ describe('Merchant Login, Shop Ownership & Multi-Tenant Dashboard Routing', () =
     expect(functionsSrc).toContain('email_verified');
     expect(serverSrc).toContain("app.post('/api/super-admin/shops/create-assigned'");
     expect(serverSrc).toContain("app.post('/api/merchant/invitations/claim'");
+
+    // UID-first prioritization & OAuth pre-assigned fallback checks
+    const platformSrc = readWorkspaceFile('src/services/platformService.ts');
+    expect(platformSrc).toContain('prioritizeShopLookupResults');
+    expect(authCtx).toContain('prioritizeShopLookupResults');
+    expect(serverSrc).toContain("['shops_public', shopId]");
+    expect(serverSrc).toContain('claimedCount: activatedShopIds.length');
+    expect(functionsSrc).toContain('[ownedByOwnerUid, ownedByMerchantUid, ownedByOwnerId]');
+    expect(functionsSrc).toContain("db.collection('shops').where('merchantEmail', '==', em)");
+  });
+
+  it('prioritizeShopLookupResults strictly enforces ownerUid > merchantUid > ownerId > shopMembers > shopMemberships', () => {
+    const uid = 'uid_oauth_merchant_1';
+    const shopPrimary = makeShop({
+      id: 'shop-primary',
+      name: 'Primary OwnerUid Store',
+      ownerUid: uid,
+      merchantUid: uid,
+      ownerId: uid,
+    });
+    const shopMerchantUidOnly = makeShop({
+      id: 'shop-merchant-uid',
+      name: 'MerchantUid Store',
+      ownerUid: undefined,
+      merchantUid: uid,
+      ownerId: '',
+    });
+    const shopLegacyOwnerId = makeShop({
+      id: 'shop-legacy-owner',
+      name: 'Legacy OwnerId Store',
+      ownerUid: undefined,
+      merchantUid: undefined,
+      ownerId: uid,
+    });
+
+    const staleStaffMember: ShopMemberRecord = {
+      id: `shop-primary_${uid}`,
+      shopId: 'shop-primary',
+      shopName: 'Primary OwnerUid Store',
+      shopSlug: 'shop-primary',
+      uid,
+      email: 'merchant@example.com',
+      role: 'shop_staff',
+      permissions: [],
+      status: 'active',
+      joinedAt: '2026-01-01T00:00:00.000Z',
+    };
+    const pureStaffMember: ShopMemberRecord = {
+      id: `shop-staff-only_${uid}`,
+      shopId: 'shop-staff-only',
+      shopName: 'Staff Workspace',
+      shopSlug: 'shop-staff-only',
+      uid,
+      email: 'merchant@example.com',
+      role: 'manager',
+      permissions: ['orders'],
+      status: 'active',
+      joinedAt: '2026-01-02T00:00:00.000Z',
+    };
+    const fallbackMembership: ShopMembership = {
+      shopId: 'shop-membership-fallback',
+      shopName: 'Fallback Membership Store',
+      shopSlug: 'shop-membership-fallback',
+      role: 'shop_admin',
+      joinedAt: '2026-01-03T00:00:00.000Z',
+    };
+
+    const result = prioritizeShopLookupResults({
+      uid,
+      shopsByOwnerUid: [shopPrimary],
+      shopsByMerchantUid: [shopPrimary, shopMerchantUidOnly],
+      shopsByOwnerId: [shopPrimary, shopLegacyOwnerId],
+      shopMembers: [staleStaffMember, pureStaffMember],
+      userMemberships: [
+        { shopId: 'shop-primary', shopName: 'Stale Name', shopSlug: 'shop-primary', role: 'shop_staff', joinedAt: '2026-01-01T00:00:00.000Z' },
+        fallbackMembership,
+      ],
+    });
+
+    expect(result.matchSourceByShopId['shop-primary']).toBe('ownerUid');
+    expect(result.matchSourceByShopId['shop-merchant-uid']).toBe('merchantUid');
+    expect(result.matchSourceByShopId['shop-legacy-owner']).toBe('ownerId');
+    expect(result.matchSourceByShopId['shop-staff-only']).toBe('shopMembers');
+    expect(result.matchSourceByShopId['shop-membership-fallback']).toBe('shopMemberships');
+
+    // Deduplicated to 3 direct-owned shops in priority order
+    expect(result.shops.map((s) => s.id)).toEqual([
+      'shop-primary',
+      'shop-merchant-uid',
+      'shop-legacy-owner',
+    ]);
+
+    // Stale staff role never downgrades a direct ownerUid/merchantUid/ownerId owner
+    const primaryMem = result.memberships.find((m) => m.shopId === 'shop-primary');
+    expect(primaryMem?.role).toBe('shop_owner');
+    expect(primaryMem?.shopName).toBe('Primary OwnerUid Store');
+
+    // Non-owner memberships preserve their granular role
+    expect(result.memberships.find((m) => m.shopId === 'shop-staff-only')?.role).toBe('manager');
+    expect(result.memberships.find((m) => m.shopId === 'shop-membership-fallback')?.role).toBe('shop_admin');
   });
 });

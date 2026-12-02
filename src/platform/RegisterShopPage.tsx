@@ -103,6 +103,7 @@ export const RegisterShopPage: React.FC = () => {
   const [leadId] = useState(() => searchParams.get('leadId') || '');
 
   const [submitting, setSubmitting] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -374,10 +375,22 @@ export const RegisterShopPage: React.FC = () => {
                 {!currentUser && (
                   <button
                     type="button"
-                    onClick={() => loginWithGoogle().catch((e) => setError(e.message))}
-                    className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-50 transition"
+                    disabled={oauthLoading || submitting}
+                    onClick={async () => {
+                      setError(null);
+                      setOauthLoading(true);
+                      try {
+                        await loginWithGoogle();
+                      } catch (e: any) {
+                        setError(e?.message || 'Google sign-in failed.');
+                      } finally {
+                        setOauthLoading(false);
+                      }
+                    }}
+                    className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold hover:bg-slate-50 transition disabled:opacity-60 inline-flex items-center gap-1.5"
                   >
-                    Continue with Google
+                    {oauthLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {oauthLoading ? 'Connecting Google...' : 'Continue with Google'}
                   </button>
                 )}
               </div>

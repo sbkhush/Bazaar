@@ -43,6 +43,7 @@ import {
 } from '../types';
 import { SUPER_ADMIN_EMAIL } from '../data/seedData';
 import {
+  FULL_SHOP_OWNER_PERMISSIONS,
   claimMerchantInvitationForUser,
   stripUndefined,
 } from '../services/platformService';
@@ -52,6 +53,7 @@ import {
   MerchantLoginResolution,
   WorkspaceResolutionState,
   getAuthorizedHomePath,
+  prioritizeShopLookupResults,
   resolveAuthorizedPortalRole,
   resolveMerchantLoginRoute,
 } from '../services/roleGuard';
@@ -286,20 +288,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const claimPendingInvites = async (user: FirebaseUser) => {
     if (!user.email) return;
-    const emailLower = user.email.trim().toLowerCase();
+    const rawEmailTrimmed = user.email.trim();
+    const emailLower = rawEmailTrimmed.toLowerCase();
 
-    // 1. Staff invites (email verified required for verified promotion)
+    // 1. Staff & pre-assigned merchant invites (email verified required, satisfied automatically on OAuth)
     if (user.emailVerified) {
       try {
-        const q = query(
-          collection(db, 'shop_invites'),
-          where('email', '==', emailLower),
-          where('status', '==', 'pending')
-        );
-        const snap = await getDocs(q);
+        const staffInviteQueries = [
+          getDocs(
+            query(
+              collection(db, 'shop_invites'),
+              where('email', '==', emailLower),
+              where('status', '==', 'pending')
+            )
+          ),
+        ];
+        if (rawEmailTrimmed !== emailLower) {
+          staffInviteQueries.push(
+            getDocs(
+              query(
+                collection(db, 'shop_invites'),
+                where('email', '==', rawEmailTrimmed),
+                where('status', '==', 'pending')
+              )
+            )
+          );
+        }
+        const staffSnaps = await Promise.all(staffInviteQueries);
+        const staffInviteDocs = new Map<string, (typeof staffSnaps)[0]['docs'][0]>();
+        for (const snap of staffSnaps) {
+          snap.docs.forEach((d) => {
+            if (!staffInviteDocs.has(d.id)) staffInviteDocs.set(d.id, d);
+          });
+        }
+
         let claimedCount = 0;
         const now = new Date().toISOString();
-        for (const invDoc of snap.docs) {
+        for (const invDoc of staffInviteDocs.values()) {
           const inv = invDoc.data() as ShopInvite;
           await setDoc(doc(db, 'shops', inv.shopId, 'staff', user.uid), {
             uid: user.uid,
@@ -346,7 +371,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           claimedCount++;
         }
 
-        // 2. Pending Super-Admin-created merchant owner invitations
+        // 2. Pending Super-Admin-created or OAuth pre-assigned merchant owner invitations
         const merchantClaimRes = await claimMerchantInvitationForUser().catch(() => ({
           claimedCount: 0,
           shopIds: [],
@@ -390,17 +415,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       } catch {}
 
-      const emailLower = (email || '').trim().toLowerCase();
+      const rawEmailTrimmed = (email || '').trim();
+      const emailLower = rawEmailTrimmed.toLowerCase();
 
+      // UID-first shop lookup queries (Priority 1: ownerUid, 2: merchantUid, 3: ownerId, 4: shopMembers, 5: shopMemberships)
       const [
-        userMembershipsRes,
-        shopMembersRes,
         ownedByOwnerUidRes,
         ownedByMerchantUidRes,
         ownedByOwnerIdRes,
-        pendingInvitesRes,
+        shopMembersRes,
+        userMembershipsRes,
       ] = await Promise.allSettled([
-        getDocs(collection(db, 'users', uid, 'shopMemberships')),
+        getDocs(query(collection(db, 'shops'), where('ownerUid', '==', uid))),
+        getDocs(query(collection(db, 'shops'), where('merchantUid', '==', uid))),
+        getDocs(query(collection(db, 'shops'), where('ownerId', '==', uid))),
         getDocs(
           query(
             collection(db, 'shopMembers'),
@@ -408,26 +436,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             where('status', '==', 'active')
           )
         ),
-        getDocs(query(collection(db, 'shops'), where('ownerUid', '==', uid))),
-        getDocs(query(collection(db, 'shops'), where('merchantUid', '==', uid))),
-        getDocs(query(collection(db, 'shops'), where('ownerId', '==', uid))),
-        emailLower
-          ? getDocs(
-              query(
-                collection(db, 'merchantInvitations'),
-                where('merchantEmail', '==', emailLower),
-                where('status', '==', 'pending')
-              )
-            )
-          : Promise.resolve(null),
+        getDocs(collection(db, 'users', uid, 'shopMemberships')),
       ]);
 
       const primaryShopQueries = [
-        userMembershipsRes,
-        shopMembersRes,
         ownedByOwnerUidRes,
         ownedByMerchantUidRes,
         ownedByOwnerIdRes,
+        shopMembersRes,
+        userMembershipsRes,
       ];
       const allPrimaryFailed = primaryShopQueries.every((r) => r.status === 'rejected');
       const shopsQueriesFailed = [
@@ -449,57 +466,48 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return [];
       }
 
-      const membershipMap = new Map<string, ShopMembership>();
-      const shopMap = new Map<string, Shop>();
       const nowIso = new Date().toISOString();
 
-      // 1. Subcollection memberships
-      if (userMembershipsRes.status === 'fulfilled') {
-        userMembershipsRes.value.forEach((d) => {
+      const extractShops = (res: typeof ownedByOwnerUidRes): Shop[] => {
+        if (res.status !== 'fulfilled') return [];
+        const out: Shop[] = [];
+        res.value.forEach((d) => out.push({ ...(d.data() as Shop), id: d.id }));
+        return out;
+      };
+
+      const extractShopMembers = (res: typeof shopMembersRes): ShopMemberRecord[] => {
+        if (res.status !== 'fulfilled') return [];
+        const out: ShopMemberRecord[] = [];
+        res.value.forEach((d) => out.push({ ...(d.data() as ShopMemberRecord), id: d.id }));
+        return out;
+      };
+
+      const extractUserMemberships = (res: typeof userMembershipsRes): ShopMembership[] => {
+        if (res.status !== 'fulfilled') return [];
+        const out: ShopMembership[] = [];
+        res.value.forEach((d) => {
           const data = d.data() as ShopMembership;
-          const shopId = data.shopId || d.id;
-          membershipMap.set(shopId, { ...data, shopId });
+          out.push({ ...data, shopId: data.shopId || d.id });
         });
-      }
+        return out;
+      };
 
-      // 2. Unified top-level shopMembers collection
-      if (shopMembersRes.status === 'fulfilled') {
-        shopMembersRes.value.forEach((d) => {
-          const m = d.data() as ShopMemberRecord;
-          if (!m.shopId) return;
-          if (!membershipMap.has(m.shopId)) {
-            membershipMap.set(m.shopId, {
-              shopId: m.shopId,
-              shopName: m.shopName || m.shopId,
-              shopSlug: m.shopSlug || m.shopId,
-              role: m.role,
-              permissions: m.permissions,
-              joinedAt: m.joinedAt || nowIso,
-            });
-          }
-        });
-      }
+      const prioritized = prioritizeShopLookupResults({
+        uid,
+        shopsByOwnerUid: extractShops(ownedByOwnerUidRes),
+        shopsByMerchantUid: extractShops(ownedByMerchantUidRes),
+        shopsByOwnerId: extractShops(ownedByOwnerIdRes),
+        shopMembers: extractShopMembers(shopMembersRes),
+        userMemberships: extractUserMemberships(userMembershipsRes),
+        nowIso,
+      });
 
-      // 3. Direct shop ownership queries (UID-prioritized: ownerUid, merchantUid, ownerId)
-      const ownerQuerySnapshots = [ownedByOwnerUidRes, ownedByMerchantUidRes, ownedByOwnerIdRes];
-      for (const snapRes of ownerQuerySnapshots) {
-        if (snapRes.status !== 'fulfilled') continue;
-        snapRes.value.forEach((sDoc) => {
-          const sData = { ...(sDoc.data() as Shop), id: sDoc.id };
-          shopMap.set(sDoc.id, sData);
-          if (!membershipMap.has(sDoc.id)) {
-            membershipMap.set(sDoc.id, {
-              shopId: sDoc.id,
-              shopName: sData.name || sDoc.id,
-              shopSlug: sData.slug || sDoc.id,
-              role: 'shop_owner',
-              joinedAt: sData.createdAt || nowIso,
-            });
-          }
-        });
-      }
+      const shopMap = new Map<string, Shop>(prioritized.shops.map((s) => [s.id, s]));
+      const membershipMap = new Map<string, ShopMembership>(
+        prioritized.memberships.map((m) => [m.shopId, m])
+      );
 
-      // 4. Fetch full shop docs for memberships where the shop wasn't loaded via owner query (e.g. staff)
+      // Fetch full shop docs only for UID-matched memberships where the shop wasn't loaded via ownerUid/merchantUid/ownerId
       const missingShopIds = Array.from(membershipMap.keys()).filter((id) => !shopMap.has(id));
       if (missingShopIds.length > 0) {
         const fetchedDocs = await Promise.allSettled(
@@ -513,10 +521,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               shopMap.set(sid, sData);
               const existingMem = membershipMap.get(sid);
               if (existingMem && sData.name) {
+                const isDirectUidOwner =
+                  sData.ownerUid === uid || sData.merchantUid === uid || sData.ownerId === uid;
                 membershipMap.set(sid, {
                   ...existingMem,
                   shopName: sData.name,
                   shopSlug: sData.slug || existingMem.shopSlug,
+                  role: isDirectUidOwner ? 'shop_owner' : existingMem.role,
                 });
               }
             } else {
@@ -527,12 +538,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
       }
 
-      // 5. Self-heal missing users/{uid}/shopMemberships or shopMembers and update merchantLastLoginAt
+      // Self-heal UID-linked shopMemberships, shopMembers, and staff docs for shops matched by ownerUid / merchantUid / ownerId
       for (const [sid, shopObj] of shopMap.entries()) {
         const isOwnerUid =
           shopObj.ownerUid === uid || shopObj.merchantUid === uid || shopObj.ownerId === uid;
         if (isOwnerUid) {
           const mem = membershipMap.get(sid);
+          const ownerEmail = emailLower || (shopObj.merchantEmail || shopObj.ownerEmail || '').toLowerCase();
+          const ownerName = shopObj.ownerName || ownerEmail.split('@')[0] || 'Merchant';
           if (mem) {
             setDoc(doc(db, 'users', uid, 'shopMemberships', sid), stripUndefined(mem), {
               merge: true,
@@ -545,13 +558,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 shopName: shopObj.name || sid,
                 shopSlug: shopObj.slug || sid,
                 uid,
-                email: emailLower || (shopObj.merchantEmail || shopObj.ownerEmail || '').toLowerCase(),
-                displayName: shopObj.ownerName || 'Merchant',
+                email: ownerEmail,
+                displayName: ownerName,
                 role: 'shop_owner',
+                permissions: [...FULL_SHOP_OWNER_PERMISSIONS],
                 status: 'active',
                 assignmentStatus: 'assigned',
                 joinedAt: mem.joinedAt || nowIso,
                 updatedAt: nowIso,
+              }),
+              { merge: true }
+            ).catch(() => {});
+            setDoc(
+              doc(db, 'shops', sid, 'staff', uid),
+              stripUndefined({
+                uid,
+                email: ownerEmail,
+                name: ownerName,
+                role: 'shop_owner',
+                permissions: [...FULL_SHOP_OWNER_PERMISSIONS],
+                status: 'active',
+                createdAt: shopObj.createdAt || nowIso,
               }),
               { merge: true }
             ).catch(() => {});
@@ -563,15 +590,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
-      // 6. Pending merchant invitations for this normalized email
+      // Email fallback: check pending merchantInvitations ONLY for unlinked shops not already matched by UID
       const invites: MerchantInvitation[] = [];
-      if (pendingInvitesRes.status === 'fulfilled' && pendingInvitesRes.value) {
-        pendingInvitesRes.value.forEach((d) => {
-          const inv = { ...(d.data() as MerchantInvitation), id: d.id };
-          if (!membershipMap.has(inv.shopId)) {
-            invites.push(inv);
-          }
-        });
+      if (emailLower) {
+        const inviteQueries = [
+          getDocs(
+            query(
+              collection(db, 'merchantInvitations'),
+              where('merchantEmail', '==', emailLower),
+              where('status', '==', 'pending')
+            )
+          ),
+        ];
+        if (rawEmailTrimmed && rawEmailTrimmed !== emailLower) {
+          inviteQueries.push(
+            getDocs(
+              query(
+                collection(db, 'merchantInvitations'),
+                where('merchantEmail', '==', rawEmailTrimmed),
+                where('status', '==', 'pending')
+              )
+            )
+          );
+        }
+        const inviteSnaps = await Promise.allSettled(inviteQueries);
+        const seenInviteIds = new Set<string>();
+        for (const res of inviteSnaps) {
+          if (res.status !== 'fulfilled') continue;
+          res.value.forEach((d) => {
+            if (seenInviteIds.has(d.id)) return;
+            seenInviteIds.add(d.id);
+            const inv = { ...(d.data() as MerchantInvitation), id: d.id };
+            if (!membershipMap.has(inv.shopId)) {
+              invites.push(inv);
+            }
+          });
+        }
       }
 
       const list = Array.from(membershipMap.values());

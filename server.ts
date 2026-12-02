@@ -3827,23 +3827,26 @@ Format cleanly in markdown with:
         }
         const shopId = String(inv.shopId || '').trim();
         if (!shopId) continue;
-        const shopDoc = await restGetDoc<Record<string, any>>(['shops', shopId], verifiedUser.idToken);
-        if (!shopDoc) continue;
-        const existingOwner = String(shopDoc.ownerUid || shopDoc.ownerId || '').trim();
-        if (existingOwner && existingOwner !== verifiedUser.uid) continue;
-
-        const displayName = String(inv.merchantName || shopDoc.ownerName || emailLower.split('@')[0]);
+        const publicShop = await restGetDoc<Record<string, any>>(['shops_public', shopId], verifiedUser.idToken).catch(() => null);
+        const shopName = String(inv.shopName || publicShop?.name || shopId);
+        const shopSlug = String(inv.shopSlug || publicShop?.slug || shopId);
+        const displayName = String(inv.merchantName || emailLower.split('@')[0]);
         await restCommitWrites([
           { type: 'update', pathSegments: ['shops', shopId], data: { ownerId: verifiedUser.uid, ownerUid: verifiedUser.uid, merchantUid: verifiedUser.uid, ownerName: displayName, assignmentStatus: 'assigned', activatedAt: nowIso, merchantLastLoginAt: nowIso, updatedAt: nowIso } },
           { type: 'set', pathSegments: ['shops', shopId, 'staff', verifiedUser.uid], data: { uid: verifiedUser.uid, email: emailLower, name: displayName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', createdAt: nowIso, updatedAt: nowIso } },
-          { type: 'set', pathSegments: ['shopMembers', `${shopId}_${verifiedUser.uid}`], data: { id: `${shopId}_${verifiedUser.uid}`, shopId, shopName: shopDoc.name || shopId, shopSlug: shopDoc.slug || shopId, uid: verifiedUser.uid, email: emailLower, name: displayName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', joinedAt: nowIso, updatedAt: nowIso } },
-          { type: 'set', pathSegments: ['users', verifiedUser.uid, 'shopMemberships', shopId], data: { shopId, shopName: shopDoc.name || shopId, shopSlug: shopDoc.slug || shopId, role: 'shop_owner', joinedAt: nowIso } },
+          { type: 'set', pathSegments: ['shopMembers', `${shopId}_${verifiedUser.uid}`], data: { id: `${shopId}_${verifiedUser.uid}`, shopId, shopName, shopSlug, uid: verifiedUser.uid, email: emailLower, name: displayName, role: 'shop_owner', permissions: SERVER_ALL_OWNER_PERMISSIONS, status: 'active', joinedAt: nowIso, updatedAt: nowIso } },
+          { type: 'set', pathSegments: ['users', verifiedUser.uid, 'shopMemberships', shopId], data: { shopId, shopName, shopSlug, role: 'shop_owner', joinedAt: nowIso } },
           { type: 'update', pathSegments: ['merchantInvitations', inv.id], data: { status: 'accepted', acceptedByUid: verifiedUser.uid, acceptedAt: nowIso, updatedAt: nowIso } },
         ], verifiedUser.idToken);
         activatedShopIds.push(shopId);
       }
 
-      return res.json({ ok: true, activatedShopIds });
+      return res.json({
+        ok: true,
+        claimedCount: activatedShopIds.length,
+        shopIds: activatedShopIds,
+        activatedShopIds,
+      });
     } catch (err: any) {
       return res.status(err?.status || 500).json({ error: err?.message || 'Failed to activate merchant invitation.' });
     }

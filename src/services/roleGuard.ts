@@ -4,6 +4,7 @@ import type {
   SalesMember,
   SalesMemberRole,
   Shop,
+  ShopMemberRecord,
   ShopMembership,
 } from '../types';
 
@@ -442,5 +443,132 @@ export function resolveMerchantLoginRoute(params: {
     shops: [],
     memberships: [],
     pendingInvites: [],
+  };
+}
+
+export type ShopLookupMatchSource =
+  | 'ownerUid'
+  | 'merchantUid'
+  | 'ownerId'
+  | 'shopMembers'
+  | 'shopMemberships';
+
+export interface PrioritizedShopLookupInput {
+  uid: string;
+  shopsByOwnerUid?: Shop[];
+  shopsByMerchantUid?: Shop[];
+  shopsByOwnerId?: Shop[];
+  shopMembers?: ShopMemberRecord[];
+  userMemberships?: ShopMembership[];
+  nowIso?: string;
+}
+
+export interface PrioritizedShopLookupResult {
+  shops: Shop[];
+  memberships: ShopMembership[];
+  matchSourceByShopId: Record<string, ShopLookupMatchSource>;
+}
+
+/**
+ * Resolves a user's shops and memberships in strict UID-first priority order:
+ * 1. `shops.ownerUid == uid`
+ * 2. `shops.merchantUid == uid`
+ * 3. `shops.ownerId == uid`
+ * 4. `shopMembers` (`uid == uid`, `status == 'active'`)
+ * 5. `users/{uid}/shopMemberships`
+ *
+ * Direct UID matches (1-3) always elevate membership role to `'shop_owner'`
+ * so stale staff records never downgrade an assigned owner.
+ */
+export function prioritizeShopLookupResults(
+  input: PrioritizedShopLookupInput
+): PrioritizedShopLookupResult {
+  const {
+    uid,
+    shopsByOwnerUid = [],
+    shopsByMerchantUid = [],
+    shopsByOwnerId = [],
+    shopMembers = [],
+    userMemberships = [],
+    nowIso = new Date().toISOString(),
+  } = input;
+
+  const shopMap = new Map<string, Shop>();
+  const membershipMap = new Map<string, ShopMembership>();
+  const matchSourceByShopId: Record<string, ShopLookupMatchSource> = {};
+
+  if (!uid) {
+    return { shops: [], memberships: [], matchSourceByShopId };
+  }
+
+  const registerOwnedShop = (shop: Shop, source: 'ownerUid' | 'merchantUid' | 'ownerId') => {
+    const sid = shop.id || shop.shopId;
+    if (!sid) return;
+    const normalizedShop: Shop = { ...shop, id: sid };
+    if (!shopMap.has(sid)) {
+      shopMap.set(sid, normalizedShop);
+      matchSourceByShopId[sid] = source;
+    }
+    const existingMem = membershipMap.get(sid);
+    membershipMap.set(sid, {
+      shopId: sid,
+      shopName: normalizedShop.name || existingMem?.shopName || sid,
+      shopSlug: normalizedShop.slug || existingMem?.shopSlug || sid,
+      role: 'shop_owner',
+      joinedAt: existingMem?.joinedAt || normalizedShop.createdAt || nowIso,
+    });
+  };
+
+  // Priority 1: ownerUid
+  for (const s of shopsByOwnerUid) {
+    registerOwnedShop(s, 'ownerUid');
+  }
+
+  // Priority 2: merchantUid
+  for (const s of shopsByMerchantUid) {
+    registerOwnedShop(s, 'merchantUid');
+  }
+
+  // Priority 3: legacy ownerId
+  for (const s of shopsByOwnerId) {
+    registerOwnedShop(s, 'ownerId');
+  }
+
+  // Priority 4: unified shopMembers collection (UID-keyed)
+  for (const m of shopMembers) {
+    if (!m.shopId || m.status !== 'active') continue;
+    if (m.uid && m.uid !== uid) continue;
+    if (!matchSourceByShopId[m.shopId]) {
+      matchSourceByShopId[m.shopId] = 'shopMembers';
+    }
+    const existingMem = membershipMap.get(m.shopId);
+    if (!existingMem) {
+      membershipMap.set(m.shopId, {
+        shopId: m.shopId,
+        shopName: m.shopName || m.shopId,
+        shopSlug: m.shopSlug || m.shopId,
+        role: m.role,
+        permissions: m.permissions,
+        joinedAt: m.joinedAt || nowIso,
+      });
+    }
+  }
+
+  // Priority 5: users/{uid}/shopMemberships subcollection
+  for (const mem of userMemberships) {
+    const sid = mem.shopId;
+    if (!sid) continue;
+    if (!matchSourceByShopId[sid]) {
+      matchSourceByShopId[sid] = 'shopMemberships';
+    }
+    if (!membershipMap.has(sid)) {
+      membershipMap.set(sid, { ...mem, shopId: sid });
+    }
+  }
+
+  return {
+    shops: Array.from(shopMap.values()),
+    memberships: Array.from(membershipMap.values()),
+    matchSourceByShopId,
   };
 }
