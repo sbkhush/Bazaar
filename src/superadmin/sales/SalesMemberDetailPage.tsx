@@ -75,14 +75,15 @@ export const SalesMemberDetailPage: React.FC = () => {
       const m = await getSalesMemberById(memberId);
       setMember(m);
       if (m) {
+        const targetUid = m.uid || undefined;
         const [l, r, allShops, allPays, c, p, a, qrUrl] = await Promise.all([
-          getSalesLeadsForSalesman(m.id),
-          getReferralsForSalesman(m.id),
+          getSalesLeadsForSalesman(m.id, targetUid),
+          getReferralsForSalesman(m.id, targetUid),
           getAllShopsAdmin(),
           getAllPlatformPayments(),
-          getCommissionsForSalesman(m.id),
-          getPayoutsForSalesman(m.id),
-          getSalesActivitiesBySalesman(m.id),
+          getCommissionsForSalesman(m.id, targetUid),
+          getPayoutsForSalesman(m.id, targetUid),
+          getSalesActivitiesBySalesman(m.id, targetUid),
           generateQrDataUrl(m.referralLink),
         ]);
         const referredShopIds = new Set(r.map((ref) => ref.shopId));

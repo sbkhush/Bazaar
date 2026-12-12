@@ -18,6 +18,8 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const legacyStorageKey = `bazaarpk_wishlist_${shopId}`;
 
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [hydratedLocalShop, setHydratedLocalShop] = useState<string | null>(null);
+  const [hydratedRemoteKey, setHydratedRemoteKey] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -33,28 +35,47 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setWishlistIds(saved ? JSON.parse(saved) : []);
     } catch {
       setWishlistIds([]);
+    } finally {
+      setHydratedLocalShop(shopId);
+      setHydratedRemoteKey(null);
     }
-  }, [storageKey, legacyStorageKey]);
+  }, [shopId, storageKey, legacyStorageKey]);
 
   useEffect(() => {
-    if (currentUser?.uid && shopId) {
-      loadShopUserWishlist(shopId, currentUser.uid).then((ids) => {
+    if (!currentUser?.uid || !shopId || hydratedLocalShop !== shopId) return;
+    let active = true;
+    const targetRemoteKey = `${shopId}::${currentUser.uid}`;
+
+    loadShopUserWishlist(shopId, currentUser.uid)
+      .then((ids) => {
+        if (!active) return;
         if (ids && ids.length > 0) {
           setWishlistIds((prev) => Array.from(new Set([...prev, ...ids])));
         }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) {
+          setHydratedRemoteKey(targetRemoteKey);
+        }
       });
-    }
-  }, [currentUser?.uid, shopId]);
+
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.uid, shopId, hydratedLocalShop]);
 
   useEffect(() => {
+    if (hydratedLocalShop !== shopId) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify(wishlistIds));
     } catch {}
 
-    if (currentUser?.uid && shopId) {
+    const targetRemoteKey = currentUser?.uid && shopId ? `${shopId}::${currentUser.uid}` : null;
+    if (currentUser?.uid && shopId && hydratedRemoteKey === targetRemoteKey) {
       saveShopUserWishlist(shopId, currentUser.uid, wishlistIds);
     }
-  }, [wishlistIds, currentUser?.uid, shopId, storageKey]);
+  }, [wishlistIds, currentUser?.uid, shopId, storageKey, hydratedLocalShop, hydratedRemoteKey]);
 
   const toggleWishlist = (productId: string) => {
     setWishlistIds((prev) =>

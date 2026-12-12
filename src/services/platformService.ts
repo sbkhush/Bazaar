@@ -1751,23 +1751,21 @@ const TENANT_SUBCOLLECTIONS_FOR_DELETE = [
   'staff',
   'notifications',
   'activity_logs',
-  'audit_logs',
   'public_offerings',
-  'payments',
+  'industry_payments',
   'gym_plans',
   'gym_members',
   'gym_attendance',
   'gym_trainers',
-  'gym_workouts',
+  'gym_workout_plans',
   'clinic_doctors',
   'clinic_patients',
   'clinic_appointments',
-  'clinic_notes',
   'carwash_packages',
   'carwash_customers',
   'carwash_vehicles',
   'carwash_jobs',
-  'dealer_vehicles',
+  'vehicles',
   'publicVehicles',
   'dealer_inquiries',
   'dealer_leads',
@@ -2051,9 +2049,12 @@ export async function getAllPlatformPayments(): Promise<PlatformPayment[]> {
   }
 }
 
-export async function getPaymentsByShop(shopId: string): Promise<PlatformPayment[]> {
+export async function getPaymentsByShop(shopId: string, ownerUid?: string): Promise<PlatformPayment[]> {
   try {
-    const q = query(collection(db, 'platform_payments'), where('shopId', '==', shopId));
+    const colRef = collection(db, 'platform_payments');
+    const q = ownerUid
+      ? query(colRef, where('shopId', '==', shopId), where('ownerId', '==', ownerUid))
+      : query(colRef, where('shopId', '==', shopId));
     const snap = await getDocs(q);
     const list: PlatformPayment[] = [];
     snap.forEach((d) => list.push({ ...(d.data() as PlatformPayment), id: d.id }));
@@ -2516,10 +2517,9 @@ export async function getAllSupportTickets(): Promise<SupportTicket[]> {
 export async function getShopSupportTickets(shopId: string): Promise<SupportTicket[]> {
   try {
     const uid = auth.currentUser?.uid;
+    if (!uid) return [];
     const colRef = collection(db, 'support_tickets');
-    const q = uid
-      ? query(colRef, where('shopId', '==', shopId), where('userId', '==', uid))
-      : query(colRef, where('shopId', '==', shopId));
+    const q = query(colRef, where('shopId', '==', shopId), where('userId', '==', uid));
     const snap = await getDocs(q);
     const list: SupportTicket[] = [];
     snap.forEach((d) => list.push({ ...(d.data() as SupportTicket), id: d.id }));

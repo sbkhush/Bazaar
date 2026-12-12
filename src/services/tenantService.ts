@@ -1407,10 +1407,10 @@ export async function updateShopOrderStatus(
     if (Object.keys(trackUpdates).length > 1) {
       if (trackingHash) {
         const trackDocId = `trk_${trackingHash.slice(0, 32)}`;
-        await setDoc(doc(db, 'shops', shopId, 'order_tracking', trackDocId), trackUpdates, { merge: true }).catch(() => {});
+        await updateDoc(doc(db, 'shops', shopId, 'order_tracking', trackDocId), trackUpdates).catch(() => {});
       }
       if (resolvedOrderNumber) {
-        await setDoc(doc(db, 'shops', shopId, 'order_tracking', resolvedOrderNumber), trackUpdates, { merge: true }).catch(() => {});
+        await updateDoc(doc(db, 'shops', shopId, 'order_tracking', resolvedOrderNumber), trackUpdates).catch(() => {});
       }
     }
 

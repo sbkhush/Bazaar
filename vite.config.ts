@@ -110,8 +110,15 @@ export default defineConfig(() => {
             ) {
               return 'vendor-react';
             }
-            if (id.includes('/@firebase/firestore/')) {
+            if (
+              id.includes('/@firebase/firestore') ||
+              id.includes('/firebase/firestore') ||
+              id.includes('/@firebase/webchannel-wrapper')
+            ) {
               return 'vendor-firestore';
+            }
+            if (id.includes('/@firebase/auth') || id.includes('/firebase/auth')) {
+              return 'vendor-firebase-auth';
             }
             if (id.includes('/firebase/') || id.includes('/@firebase/')) {
               return 'vendor-firebase';
@@ -122,8 +129,11 @@ export default defineConfig(() => {
             if (id.includes('/qrcode/')) {
               return 'vendor-qr';
             }
-            if (id.includes('/jspdf/') || id.includes('/html2canvas/')) {
-              return 'vendor-pdf';
+            if (id.includes('/jspdf/')) {
+              return 'vendor-jspdf';
+            }
+            if (id.includes('/html2canvas/')) {
+              return 'vendor-html2canvas';
             }
             if (id.includes('/motion/') || id.includes('/framer-motion/') || id.includes('/canvas-confetti/')) {
               return 'vendor-motion';

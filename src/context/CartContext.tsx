@@ -46,6 +46,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [items, setItems] = useState<CartItem[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [hydratedLocalShop, setHydratedLocalShop] = useState<string | null>(null);
+  const [hydratedRemoteKey, setHydratedRemoteKey] = useState<string | null>(null);
   const [settings, setSettings] = useState<StoreSettings>(tenantSettings || INITIAL_SETTINGS);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [fulfillmentMethod, setFulfillmentMethod] = useState<FulfillmentMethod>('delivery');
@@ -77,8 +79,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       setItems([]);
       setAppliedCoupon(null);
+    } finally {
+      setHydratedLocalShop(shopId);
+      setHydratedRemoteKey(null);
     }
-  }, [cartStorageKey, couponStorageKey, legacyCartKey, legacyCouponKey]);
+  }, [shopId, cartStorageKey, couponStorageKey, legacyCartKey, legacyCouponKey]);
 
   useEffect(() => {
     if (tenantSettings) {
@@ -100,66 +105,78 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [shopId]);
 
   useEffect(() => {
-    if (!currentUser?.uid || !shopId) return;
+    if (!currentUser?.uid || !shopId || hydratedLocalShop !== shopId) return;
     let active = true;
+    const targetRemoteKey = `${shopId}::${currentUser.uid}`;
 
     (async () => {
       try {
         const remoteItems = await loadShopUserCart(shopId, currentUser.uid);
-        if (!active || !remoteItems || remoteItems.length === 0) return;
+        if (!active) return;
+
         const localSaved = localStorage.getItem(cartStorageKey);
-        if (localSaved && JSON.parse(localSaved).length > 0) return;
+        const hasLocalItems = Boolean(localSaved && JSON.parse(localSaved).length > 0);
+        if (!hasLocalItems && remoteItems && remoteItems.length > 0) {
+          const catalog = await getShopProducts(shopId);
+          if (!active) return;
+          const catalogMap = new Map(catalog.map((p) => [p.id, p]));
 
-        const catalog = await getShopProducts(shopId);
-        const catalogMap = new Map(catalog.map((p) => [p.id, p]));
-
-        const hydrated: CartItem[] = remoteItems.map((r: any) => {
-          const matchedProduct = catalogMap.get(r.productId);
-          return {
-            productId: r.productId,
-            quantity: r.quantity || 1,
-            selectedVariants: r.selectedVariants,
-            itemKey: r.itemKey || r.productId,
-            product: matchedProduct || {
-              id: r.productId,
-              title: r.title || 'Product',
-              regularPrice: r.regularPrice || r.price || 0,
-              salePrice: r.salePrice,
-              images: [r.image || FALLBACK_PRODUCT_IMAGE],
-              slug: 'product',
-              description: '',
-              stock: typeof r.stock === 'number' ? r.stock : 20,
-              category: r.category || 'general',
-              brand: r.brand || settings.siteName,
-              sku: 'SKU',
-              isFeatured: false,
-              isPublished: true,
-              rating: 4.8,
-              reviewCount: 0,
-              createdAt: '',
-            },
-          };
-        });
-        if (active) setItems(hydrated);
-      } catch {}
+          const hydrated: CartItem[] = remoteItems.map((r: any) => {
+            const matchedProduct = catalogMap.get(r.productId);
+            return {
+              productId: r.productId,
+              quantity: r.quantity || 1,
+              selectedVariants: r.selectedVariants,
+              itemKey: r.itemKey || r.productId,
+              product: matchedProduct || {
+                id: r.productId,
+                title: r.title || 'Product',
+                regularPrice: r.regularPrice || r.price || 0,
+                salePrice: r.salePrice,
+                images: [r.image || FALLBACK_PRODUCT_IMAGE],
+                slug: 'product',
+                description: '',
+                stock: typeof r.stock === 'number' ? r.stock : 20,
+                category: r.category || 'general',
+                brand: r.brand || settings.siteName,
+                sku: 'SKU',
+                isFeatured: false,
+                isPublished: true,
+                rating: 4.8,
+                reviewCount: 0,
+                createdAt: '',
+              },
+            };
+          });
+          setItems(hydrated);
+        }
+      } catch {
+      } finally {
+        if (active) {
+          setHydratedRemoteKey(targetRemoteKey);
+        }
+      }
     })();
 
     return () => {
       active = false;
     };
-  }, [currentUser?.uid, shopId, cartStorageKey, settings.siteName]);
+  }, [currentUser?.uid, shopId, hydratedLocalShop, cartStorageKey, settings.siteName]);
 
   useEffect(() => {
+    if (hydratedLocalShop !== shopId) return;
     try {
       localStorage.setItem(cartStorageKey, JSON.stringify(items));
     } catch {}
 
-    if (currentUser?.uid && shopId) {
+    const targetRemoteKey = currentUser?.uid && shopId ? `${shopId}::${currentUser.uid}` : null;
+    if (currentUser?.uid && shopId && hydratedRemoteKey === targetRemoteKey) {
       saveShopUserCart(shopId, currentUser.uid, items);
     }
-  }, [items, currentUser?.uid, shopId, cartStorageKey]);
+  }, [items, currentUser?.uid, shopId, cartStorageKey, hydratedLocalShop, hydratedRemoteKey]);
 
   useEffect(() => {
+    if (hydratedLocalShop !== shopId) return;
     try {
       if (appliedCoupon) {
         localStorage.setItem(couponStorageKey, JSON.stringify(appliedCoupon));
@@ -167,7 +184,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.removeItem(couponStorageKey);
       }
     } catch {}
-  }, [appliedCoupon, couponStorageKey]);
+  }, [appliedCoupon, couponStorageKey, hydratedLocalShop, shopId]);
 
   const generateItemKey = (productId: string, variants?: Record<string, string>) => {
     if (!variants || Object.keys(variants).length === 0) return productId;

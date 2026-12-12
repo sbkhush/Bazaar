@@ -14,7 +14,7 @@ import { useAuth } from '../context/AuthContext';
 
 export const ShopSubscriptionPage: React.FC = () => {
   const { shopId, shop, plan: currentPlan, trialInfo, isExpired, isReadOnly } = useDashboard();
-  const { currentUser } = useAuth();
+  const { currentUser, isSuperAdmin } = useAuth();
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
   const [payments, setPayments] = useState<PlatformPayment[]>([]);
@@ -35,10 +35,15 @@ export const ShopSubscriptionPage: React.FC = () => {
     setLoading(true);
     setErrorMsg(null);
     try {
+      const paymentsPromise = isSuperAdmin
+        ? getPaymentsByShop(shopId)
+        : currentUser?.uid
+        ? getPaymentsByShop(shopId, currentUser.uid)
+        : Promise.resolve([]);
       const [pList, stg, pays] = await Promise.all([
         getSubscriptionPlans(true),
         getPlatformSettings(),
-        getPaymentsByShop(shopId),
+        paymentsPromise,
       ]);
       setPlans(pList);
       setPlatformSettings(stg);
@@ -52,7 +57,7 @@ export const ShopSubscriptionPage: React.FC = () => {
 
   useEffect(() => {
     loadBilling();
-  }, [shopId]);
+  }, [shopId, currentUser?.uid, isSuperAdmin]);
 
   const handleSubmitProof = async (e: React.FormEvent) => {
     e.preventDefault();
