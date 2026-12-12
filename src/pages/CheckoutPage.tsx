@@ -466,44 +466,44 @@ export const CheckoutPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 sm:py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
       {/* Title */}
       <div className="mb-6 sm:mb-8">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Checkout & Delivery
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0F172A] tracking-tight">
+          Checkout &amp; Delivery
         </h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Complete your order via Cash on Delivery, EasyPaisa, JazzCash, or Bank Transfer across Pakistan
+        <p className="text-xs sm:text-sm text-[#475569] mt-1">
+          Complete your order via Cash on Delivery, EasyPaisa, JazzCash, or Bank Transfer across Pakistan.
         </p>
       </div>
 
       {/* Mobile Compact Order Total Bar */}
-      <div className="lg:hidden mb-6 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="lg:hidden mb-6 bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
         <button
           type="button"
           onClick={() => setMobileSummaryOpen(!mobileSummaryOpen)}
-          className="w-full p-4 flex items-center justify-between text-xs font-bold text-slate-800 bg-slate-50"
+          className="w-full p-4 flex items-center justify-between text-xs font-bold text-[#0F172A] bg-[#F8FAFC]"
         >
           <span className="flex items-center gap-1.5">
-            {mobileSummaryOpen ? <ChevronUp className="w-4 h-4 text-emerald-700" /> : <ChevronDown className="w-4 h-4 text-emerald-700" />}
-            Order Summary ({items.length} {items.length === 1 ? 'item' : 'items'})
+            {mobileSummaryOpen ? <ChevronUp className="w-4 h-4 text-[#065F46]" /> : <ChevronDown className="w-4 h-4 text-[#065F46]" />}
+            Order Summary · {items.length} {items.length === 1 ? 'item' : 'items'}
           </span>
-          <span className="text-sm font-black text-emerald-800">{formatPKR(total)}</span>
+          <span className="text-sm font-extrabold text-[#065F46] tabular-nums">{formatPKR(total)}</span>
         </button>
 
         {mobileSummaryOpen && (
-          <div className="p-4 border-t border-slate-100 space-y-3 text-xs">
+          <div className="p-4 border-t border-[#E2E8F0] space-y-3 text-xs">
             {items.map((i) => (
               <div key={i.itemKey} className="flex items-center justify-between gap-2">
-                <span className="text-slate-700 truncate">
+                <span className="text-[#475569] truncate">
                   {i.quantity}x {i.product.title}
                 </span>
-                <span className="font-bold text-slate-900 shrink-0">
+                <span className="font-bold text-[#0F172A] shrink-0 tabular-nums">
                   {formatPKR((i.product.salePrice ?? i.product.regularPrice) * i.quantity)}
                 </span>
               </div>
             ))}
-            <div className="border-t border-slate-100 pt-2 space-y-1 text-slate-600">
+            <div className="border-t border-[#E2E8F0] pt-2 space-y-1 text-[#475569] tabular-nums">
               <div className="flex justify-between">
                 <span>Subtotal</span>
                 <span>{formatPKR(subtotal)}</span>
@@ -513,7 +513,7 @@ export const CheckoutPage: React.FC = () => {
                 <span>{shippingFee === 0 ? 'FREE' : formatPKR(shippingFee)}</span>
               </div>
               {discount > 0 && (
-                <div className="flex justify-between text-emerald-700 font-semibold">
+                <div className="flex justify-between text-[#065F46] font-semibold">
                   <span>Discount</span>
                   <span>-{formatPKR(discount)}</span>
                 </div>
@@ -524,7 +524,7 @@ export const CheckoutPage: React.FC = () => {
       </div>
 
       {errorMessage && (
-        <div className="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-3">
+        <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-3">
           <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
           <span>{errorMessage}</span>
         </div>
@@ -533,15 +533,15 @@ export const CheckoutPage: React.FC = () => {
       <form onSubmit={handlePlaceOrder}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 items-start">
           {/* Left Column: Customer details & Payment */}
-          <div className="lg:col-span-2 space-y-6 sm:space-y-8">
+          <div className="lg:col-span-2 space-y-6">
             {/* 1. Fulfillment Option & Customer Details */}
-            <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="bg-white p-5 sm:p-6 rounded-xl border border-[#E2E8F0] space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded-full bg-emerald-800 text-white font-bold text-xs flex items-center justify-center">
+                  <div className="w-6 h-6 rounded-md bg-[#065F46] text-white font-bold text-xs flex items-center justify-center tabular-nums">
                     1
                   </div>
-                  <h3 className="font-bold text-base text-slate-900">
+                  <h3 className="font-display font-bold text-base text-[#0F172A]">
                     Choose Your Order Fulfillment Method
                   </h3>
                 </div>
@@ -561,7 +561,7 @@ export const CheckoutPage: React.FC = () => {
                       }
                     }}
                     defaultValue=""
-                    className="text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl px-2.5 py-1.5 focus:outline-hidden"
+                    className="text-[11px] font-semibold bg-[#F8FAFC] text-[#065F46] border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 focus:outline-hidden focus:border-[#065F46]"
                   >
                     <option value="" disabled>
                       Fill Saved Address...
@@ -581,33 +581,33 @@ export const CheckoutPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setFulfillmentMethod('delivery')}
-                    className={`p-3.5 rounded-2xl border-2 text-left transition flex items-start gap-3 ${
+                    className={`p-3.5 rounded-xl border text-left transition-colors flex items-start gap-3 cursor-pointer ${
                       fulfillmentMethod === 'delivery'
-                        ? 'border-emerald-700 bg-emerald-50/50'
-                        : 'border-slate-200 hover:border-slate-300'
+                        ? 'border-2 border-[#065F46] bg-[#F8FAFC]'
+                        : 'border-[#E2E8F0] bg-white hover:border-slate-300'
                     }`}
                   >
                     <div
-                      className={`p-2 rounded-xl shrink-0 ${
+                      className={`p-2 rounded-lg shrink-0 ${
                         fulfillmentMethod === 'delivery'
-                          ? 'bg-emerald-800 text-white'
-                          : 'bg-slate-100 text-slate-500'
+                          ? 'bg-[#065F46] text-white'
+                          : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]'
                       }`}
                     >
                       <Truck className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-xs sm:text-sm text-slate-900">
+                        <span className="font-semibold text-xs sm:text-sm text-[#0F172A]">
                           Home Delivery
                         </span>
-                        <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                        <span className="text-[11px] font-semibold text-[#475569] tabular-nums">
                           {subtotal >= settings.freeShippingThreshold
                             ? 'FREE'
                             : formatPKR(settings.shippingFee)}
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-500 block mt-0.5">
+                      <span className="text-[11px] text-[#475569] block mt-0.5">
                         Courier delivery across Pakistan (TCS / Leopards / Trax)
                       </span>
                     </div>
@@ -616,31 +616,31 @@ export const CheckoutPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setFulfillmentMethod('self_pickup')}
-                    className={`p-3.5 rounded-2xl border-2 text-left transition flex items-start gap-3 ${
+                    className={`p-3.5 rounded-xl border text-left transition-colors flex items-start gap-3 cursor-pointer ${
                       fulfillmentMethod === 'self_pickup'
-                        ? 'border-emerald-700 bg-emerald-50/50'
-                        : 'border-slate-200 hover:border-slate-300'
+                        ? 'border-2 border-[#065F46] bg-[#F8FAFC]'
+                        : 'border-[#E2E8F0] bg-white hover:border-slate-300'
                     }`}
                   >
                     <div
-                      className={`p-2 rounded-xl shrink-0 ${
+                      className={`p-2 rounded-lg shrink-0 ${
                         fulfillmentMethod === 'self_pickup'
-                          ? 'bg-emerald-800 text-white'
-                          : 'bg-slate-100 text-slate-500'
+                          ? 'bg-[#065F46] text-white'
+                          : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]'
                       }`}
                     >
                       <Store className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-xs sm:text-sm text-slate-900">
+                        <span className="font-semibold text-xs sm:text-sm text-[#0F172A]">
                           Self Pickup / Store Pickup
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
+                        <span className="text-[11px] font-semibold text-[#065F46] tabular-nums">
                           FREE (Rs. 0)
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-500 block mt-0.5">
+                      <span className="text-[11px] text-[#475569] block mt-0.5">
                         Collect from {settings.selfPickupDetails.city} outlet · Ready in {settings.selfPickupDetails.preparationTime || '30–45 mins'}
                       </span>
                     </div>
@@ -906,16 +906,16 @@ export const CheckoutPage: React.FC = () => {
             </div>
 
             {/* 2. Payment Method */}
-            <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-              <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-                <div className="w-7 h-7 rounded-full bg-emerald-800 text-white font-bold text-xs flex items-center justify-center">
+            <div className="bg-white p-5 sm:p-6 rounded-xl border border-[#E2E8F0] space-y-4">
+              <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] pb-3.5">
+                <div className="w-6 h-6 rounded-md bg-[#065F46] text-white font-bold text-xs flex items-center justify-center tabular-nums">
                   2
                 </div>
-                <h3 className="font-bold text-base text-slate-900">Payment Option</h3>
+                <h3 className="font-display font-bold text-base text-[#0F172A]">Payment Method</h3>
               </div>
 
               {fulfillmentMethod === 'self_pickup' && selfPickupEnabled && !allowCashPayment && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
+                <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                   <span>
                     {settings.selfPickupDetails?.requireAdvancePayment
@@ -929,10 +929,10 @@ export const CheckoutPage: React.FC = () => {
                 {/* Option 1: Cash on Delivery / Cash on Pickup */}
                 {allowCashPayment && (
                   <label
-                    className={`block p-3.5 sm:p-4 rounded-2xl border-2 cursor-pointer transition ${
+                    className={`block p-4 rounded-xl border cursor-pointer transition-colors ${
                       paymentMethod === 'cod'
-                        ? 'border-emerald-700 bg-emerald-50/50'
-                        : 'border-slate-200 hover:border-slate-300'
+                        ? 'border-2 border-[#065F46] bg-[#F8FAFC]'
+                        : 'border-[#E2E8F0] bg-white hover:border-slate-300'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -943,23 +943,23 @@ export const CheckoutPage: React.FC = () => {
                           value="cod"
                           checked={paymentMethod === 'cod'}
                           onChange={() => setPaymentMethod('cod')}
-                          className="mt-1 text-emerald-700 focus:ring-emerald-600"
+                          className="mt-1 text-[#065F46] focus:ring-[#065F46]"
                         />
                         <div>
-                          <span className="font-bold text-sm text-slate-900 block">
+                          <span className="font-semibold text-sm text-[#0F172A] block">
                             {fulfillmentMethod === 'self_pickup'
                               ? 'Cash on Pickup (Pay at Counter)'
                               : 'Cash on Delivery (COD)'}
                           </span>
-                          <span className="text-xs text-slate-500">
+                          <span className="text-xs text-[#475569]">
                             {fulfillmentMethod === 'self_pickup'
                               ? 'Pay in cash when collecting your order from our pickup desk.'
                               : 'Pay cash to the courier rider when your parcel arrives at your doorstep.'}
                           </span>
                         </div>
                       </div>
-                      <span className="text-[11px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-md shrink-0">
-                        Most Popular 🇵🇰
+                      <span className="text-[11px] font-semibold text-[#065F46] shrink-0">
+                        Recommended
                       </span>
                     </div>
                   </label>
@@ -968,10 +968,10 @@ export const CheckoutPage: React.FC = () => {
                 {/* Option 2: EasyPaisa Mobile Wallet */}
                 {settings.easypaisaDetails?.enabled !== false && (
                   <label
-                    className={`block p-3.5 sm:p-4 rounded-2xl border-2 cursor-pointer transition ${
+                    className={`block p-4 rounded-xl border cursor-pointer transition-colors ${
                       paymentMethod === 'easypaisa'
-                        ? 'border-emerald-600 bg-emerald-50/60'
-                        : 'border-slate-200 hover:border-slate-300'
+                        ? 'border-2 border-[#065F46] bg-[#F8FAFC]'
+                        : 'border-[#E2E8F0] bg-white hover:border-slate-300'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -982,21 +982,18 @@ export const CheckoutPage: React.FC = () => {
                           value="easypaisa"
                           checked={paymentMethod === 'easypaisa'}
                           onChange={() => setPaymentMethod('easypaisa')}
-                          className="mt-1 text-emerald-600 focus:ring-emerald-600"
+                          className="mt-1 text-[#065F46] focus:ring-[#065F46]"
                         />
                         <div>
-                          <span className="font-bold text-sm text-slate-900 flex items-center gap-2 flex-wrap">
-                            <span>EasyPaisa Mobile Account</span>
-                            <span className="text-[10px] bg-[#00A859] text-white font-bold px-2 py-0.5 rounded-md">
-                              EasyPaisa
-                            </span>
+                          <span className="font-semibold text-sm text-[#0F172A] block">
+                            EasyPaisa Mobile Account
                           </span>
-                          <span className="text-xs text-slate-500 block mt-0.5">
+                          <span className="text-xs text-[#475569] block mt-0.5 tabular-nums">
                             Send {formatPKR(total)} directly from your EasyPaisa App / USSD *786#.
                           </span>
                         </div>
                       </div>
-                      <Smartphone className="w-5 h-5 text-[#00A859] shrink-0" />
+                      <Smartphone className="w-5 h-5 text-[#065F46] shrink-0" />
                     </div>
 
                     {paymentMethod === 'easypaisa' && (
@@ -1083,10 +1080,10 @@ export const CheckoutPage: React.FC = () => {
                 {/* Option 3: JazzCash Mobile Wallet */}
                 {settings.jazzcashDetails?.enabled !== false && (
                   <label
-                    className={`block p-3.5 sm:p-4 rounded-2xl border-2 cursor-pointer transition ${
+                    className={`block p-4 rounded-xl border cursor-pointer transition-colors ${
                       paymentMethod === 'jazzcash'
-                        ? 'border-rose-700 bg-rose-50/40'
-                        : 'border-slate-200 hover:border-slate-300'
+                        ? 'border-2 border-[#065F46] bg-[#F8FAFC]'
+                        : 'border-[#E2E8F0] bg-white hover:border-slate-300'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1097,16 +1094,13 @@ export const CheckoutPage: React.FC = () => {
                           value="jazzcash"
                           checked={paymentMethod === 'jazzcash'}
                           onChange={() => setPaymentMethod('jazzcash')}
-                          className="mt-1 text-rose-700 focus:ring-rose-600"
+                          className="mt-1 text-[#065F46] focus:ring-[#065F46]"
                         />
                         <div>
-                          <span className="font-bold text-sm text-slate-900 flex items-center gap-2 flex-wrap">
-                            <span>JazzCash Mobile Account</span>
-                            <span className="text-[10px] bg-rose-700 text-white font-bold px-2 py-0.5 rounded-md">
-                              JazzCash
-                            </span>
+                          <span className="font-semibold text-sm text-[#0F172A] block">
+                            JazzCash Mobile Account
                           </span>
-                          <span className="text-xs text-slate-500 block mt-0.5">
+                          <span className="text-xs text-[#475569] block mt-0.5">
                             Pay securely via JazzCash Mobile App or *786# wallet transfer.
                           </span>
                         </div>
@@ -1198,10 +1192,10 @@ export const CheckoutPage: React.FC = () => {
                 {/* Option 4: Direct Bank Transfer */}
                 {bankEnabled && (
                 <label
-                  className={`block p-3.5 sm:p-4 rounded-2xl border-2 cursor-pointer transition ${
+                  className={`block p-4 rounded-xl border cursor-pointer transition-colors ${
                     paymentMethod === 'bank_transfer'
-                      ? 'border-emerald-700 bg-emerald-50/50'
-                      : 'border-slate-200 hover:border-slate-300'
+                      ? 'border-2 border-[#065F46] bg-[#F8FAFC]'
+                      : 'border-[#E2E8F0] bg-white hover:border-slate-300'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1212,18 +1206,18 @@ export const CheckoutPage: React.FC = () => {
                         value="bank_transfer"
                         checked={paymentMethod === 'bank_transfer'}
                         onChange={() => setPaymentMethod('bank_transfer')}
-                        className="mt-1 text-emerald-700 focus:ring-emerald-600"
+                        className="mt-1 text-[#065F46] focus:ring-[#065F46]"
                       />
                       <div>
-                        <span className="font-bold text-sm text-slate-900 block">
+                        <span className="font-semibold text-sm text-[#0F172A] block">
                           Direct Bank Transfer / IBFT (Raast)
                         </span>
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-[#475569]">
                           Transfer directly into our {settings.bankDetails.bankName} corporate account via banking app.
                         </span>
                       </div>
                     </div>
-                    <Building className="w-5 h-5 text-slate-400 shrink-0" />
+                    <Building className="w-5 h-5 text-[#475569] shrink-0" />
                   </div>
 
                   {paymentMethod === 'bank_transfer' && (
@@ -1311,35 +1305,35 @@ export const CheckoutPage: React.FC = () => {
           </div>
 
           {/* Right Column: Order Review Box */}
-          <div className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-6 lg:sticky lg:top-24">
-            <h3 className="font-bold text-base text-slate-900 border-b border-slate-100 pb-3">
-              Order Items ({items.length})
+          <div className="bg-white p-5 sm:p-6 rounded-xl border border-[#E2E8F0] space-y-5 lg:sticky lg:top-24">
+            <h3 className="font-display font-bold text-base text-[#0F172A] border-b border-[#E2E8F0] pb-3.5 tabular-nums">
+              Order Summary · {items.length}
             </h3>
 
             {/* Items summary */}
-            <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto pr-1 space-y-2">
+            <div className="divide-y divide-[#E2E8F0] max-h-64 overflow-y-auto pr-1">
               {items.map((i) => (
-                <div key={i.itemKey} className="pt-2 flex items-center gap-3">
+                <div key={i.itemKey} className="py-2.5 flex items-center gap-3">
                   <img
                     src={i.product.images[0] || FALLBACK_PRODUCT_IMAGE}
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).src = FALLBACK_PRODUCT_IMAGE;
                     }}
                     alt={i.product.title}
-                    className="w-12 h-12 rounded-lg object-cover border border-slate-100 shrink-0"
+                    className="w-12 h-12 rounded-lg object-cover border border-[#E2E8F0] shrink-0 bg-[#F8FAFC]"
                   />
                   <div className="flex-1 min-w-0">
-                    <h5 className="text-xs font-semibold text-slate-800 truncate">
+                    <h5 className="text-xs font-semibold text-[#0F172A] truncate">
                       {i.product.title}
                     </h5>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[11px] text-[#475569] tabular-nums">
                       Qty: {i.quantity}
                       {i.selectedVariants && Object.keys(i.selectedVariants).length > 0 && (
-                        <span> • {Object.values(i.selectedVariants).join(', ')}</span>
+                        <span> · {Object.values(i.selectedVariants).join(', ')}</span>
                       )}
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-slate-900 shrink-0">
+                  <span className="text-xs font-bold text-[#0F172A] shrink-0 tabular-nums">
                     {formatPKR((i.product.salePrice ?? i.product.regularPrice) * i.quantity)}
                   </span>
                 </div>
@@ -1348,15 +1342,15 @@ export const CheckoutPage: React.FC = () => {
 
             {/* Pre-Submit Self-Pickup Summary */}
             {fulfillmentMethod === 'self_pickup' && selfPickupEnabled && (
-              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
-                <div className="font-bold text-emerald-900 flex items-center justify-between gap-2">
+              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs space-y-1">
+                <div className="font-bold text-[#0F172A] flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5">
-                    <Store className="w-3.5 h-3.5 text-emerald-700" /> Self-Pickup Reservation
+                    <Store className="w-3.5 h-3.5 text-[#065F46]" /> Self-Pickup Reservation
                   </span>
-                  <span className="text-emerald-800 font-extrabold tabular-nums">Rs. 0 Fee</span>
+                  <span className="text-[#065F46] font-bold tabular-nums">Rs. 0 Fee</span>
                 </div>
-                <p className="text-slate-700 font-medium">{settings.selfPickupDetails.title}</p>
-                <p className="text-[11px] text-slate-600 tabular-nums">
+                <p className="text-[#0F172A] font-medium">{settings.selfPickupDetails.title}</p>
+                <p className="text-[11px] text-[#475569] tabular-nums">
                   {pickupDate || 'Select date'} ·{' '}
                   {pickupSlots.find((s) => s.id === selectedSlotId)?.label || 'Select a time slot'}
                 </p>
@@ -1364,18 +1358,18 @@ export const CheckoutPage: React.FC = () => {
             )}
 
             {/* Cost Breakdown */}
-            <div className="space-y-2 text-xs text-slate-600 border-t border-slate-100 pt-4 tabular-nums">
+            <div className="space-y-2 text-xs text-[#475569] border-t border-[#E2E8F0] pt-4 tabular-nums">
               <div className="flex justify-between">
                 <span>Subtotal</span>
-                <span className="font-semibold text-slate-800">{formatPKR(subtotal)}</span>
+                <span className="font-semibold text-[#0F172A]">{formatPKR(subtotal)}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span>
                   {fulfillmentMethod === 'self_pickup' ? 'Self-Pickup (Store)' : 'Nationwide Shipping'}
                 </span>
-                <span className="font-semibold text-slate-800">
+                <span className="font-semibold text-[#0F172A]">
                   {shippingFee === 0 ? (
-                    <span className="text-emerald-700 font-bold uppercase text-[11px]">
+                    <span className="text-[#065F46] font-bold uppercase text-[11px]">
                       {fulfillmentMethod === 'self_pickup' ? 'Free (Pickup)' : 'Free'}
                     </span>
                   ) : (
@@ -1384,14 +1378,14 @@ export const CheckoutPage: React.FC = () => {
                 </span>
               </div>
               {discount > 0 && (
-                <div className="flex justify-between text-emerald-700 font-bold">
+                <div className="flex justify-between text-[#065F46] font-bold">
                   <span>Coupon ({appliedCoupon?.code})</span>
                   <span>-{formatPKR(discount)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-base font-black text-slate-900 border-t border-slate-200 pt-3">
+              <div className="flex justify-between text-base font-extrabold text-[#0F172A] border-t border-[#E2E8F0] pt-3">
                 <span>Payable Amount</span>
-                <span className="text-emerald-800">{formatPKR(total)}</span>
+                <span className="text-[#065F46]">{formatPKR(total)}</span>
               </div>
             </div>
 
@@ -1399,7 +1393,7 @@ export const CheckoutPage: React.FC = () => {
             <button
               type="submit"
               disabled={isSubmitting || uploadingProof || !hasEnabledPaymentMethod}
-              className="w-full py-3.5 sm:py-4 px-4 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl font-extrabold text-sm shadow-xl flex items-center justify-center gap-2 transition disabled:opacity-60"
+              className="w-full py-3.5 px-4 bg-[#065F46] hover:bg-[#047857] text-white rounded-lg font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer tabular-nums"
             >
               {uploadingProof ? (
                 <>
@@ -1416,7 +1410,7 @@ export const CheckoutPage: React.FC = () => {
               )}
             </button>
 
-            <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+            <p className="text-[11px] text-[#475569] text-center leading-relaxed">
               By placing your order, you agree to {settings.siteName}'s terms of service and 7-day return policy.
             </p>
           </div>

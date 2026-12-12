@@ -45,7 +45,7 @@ export const PlatformLandingPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#070B19] text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
       <DynamicSeoHead mode="platform" platformSettings={platformSettings} />
       <PublicNavbar platformSettings={platformSettings} />
       <main className="flex-1">
