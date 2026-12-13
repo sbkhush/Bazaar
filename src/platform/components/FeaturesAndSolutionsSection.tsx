@@ -229,23 +229,41 @@ const CarShowroomIllustration: React.FC = () => (
 const CAPABILITY_ITEMS = [
   {
     icon: Boxes,
-    title: 'Inventory & Catalog',
-    desc: 'Track Piece, KG, Litre, and Carton units, shade or size variants, low-stock alerts, and automatic deductions.',
+    title: 'Inventory Management Software',
+    desc: 'Track Piece, KG, Litre, and Carton units, shade or size variants, batch alerts, and automatic stock deductions across counter and online orders.',
   },
   {
     icon: CreditCard,
-    title: 'Counter POS & Billing',
-    desc: 'Process walk-in sales with barcode lookup, cash or wallet payments, and thermal receipt printing in seconds.',
+    title: 'POS Software Pakistan',
+    desc: 'Process walk-in counter billing with barcode lookup, cash or mobile wallet settlements, and thermal invoice printing in seconds.',
   },
   {
     icon: Store,
-    title: 'Storefronts & Orders',
-    desc: 'Publish a dedicated store link with EasyPaisa, JazzCash, COD, courier tracking, and timed self-pickup slots.',
+    title: 'Online Store Management Software',
+    desc: 'Launch an independent store URL with EasyPaisa, JazzCash, COD, courier tracking, and timed self-pickup slots.',
   },
   {
     icon: BarChart3,
-    title: 'Khata & Profit Reports',
-    desc: 'Manage customer Udhaar ledgers, wholesaler purchases, COGS expenses, and live net profit in PKR.',
+    title: 'Khata & Ecommerce Admin Dashboard',
+    desc: 'Manage customer Udhaar ledgers, wholesaler purchases, COGS expenses, staff roles, and live net profit in PKR.',
+  },
+];
+
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: '01',
+    title: 'Select Your Industry Blueprint',
+    desc: 'Pick from 12 retail and service templates—general store, clothing, cosmetics, chemist & medical, dairy, gym, clinic, salon, or showroom.',
+  },
+  {
+    step: '02',
+    title: 'Configure Catalog, POS & Wallets',
+    desc: 'Add SKUs or service packages, assign team seats, and enable Cash on Delivery, EasyPaisa, JazzCash, IBFT, or Self-Pickup.',
+  },
+  {
+    step: '03',
+    title: 'Sell Online & at the Counter',
+    desc: 'Share your storefront link, print counter POS bills, track courier dispatch, and review live PKR profit reports from one workspace.',
   },
 ];
 
@@ -405,17 +423,26 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
         className="bg-white text-[#0F172A] py-16 sm:py-24 border-y border-[#E2E8F0]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-12 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
-              Platform Capabilities
-            </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A] text-balance">
-              Everything Your Business Needs in One Workspace
-            </h2>
-            <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
-              Replace scattered notebooks and disconnected tools with a unified retail and service
-              platform designed around Pakistani operations.
-            </p>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+            <div className="max-w-2xl space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
+                Business Management Software
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A] text-balance">
+                Everything Your Business Needs in One Workspace
+              </h2>
+              <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
+                Replace scattered paper registers and disconnected tools with a unified multi-vendor
+                ecommerce platform engineered for retail and service operations.
+              </p>
+            </div>
+            <Link
+              to="/features"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#065F46] hover:text-[#047857] transition-colors whitespace-nowrap shrink-0"
+            >
+              Explore All Platform Features
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -433,6 +460,42 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
                 <p className="text-sm text-[#475569] leading-relaxed">{item.desc}</p>
               </div>
             ))}
+          </div>
+
+          {/* About & How It Works Strip */}
+          <div id="about" className="mt-14 pt-12 border-t border-[#E2E8F0] grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-5 space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
+                About SB Khush
+              </p>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
+                Built for Pakistani Merchants Ready to Scale
+              </h2>
+              <p className="text-sm text-[#475569] leading-relaxed">
+                SB Khush combines an intuitive ecommerce admin dashboard, inventory management
+                software, and counter POS software Pakistan retailers trust—giving every business an
+                isolated tenant database and storefront without agency overhead.
+              </p>
+              <Link
+                to="/about"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#065F46] hover:text-[#047857] pt-1"
+              >
+                Read About SB Khush <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div id="how-it-works" className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {HOW_IT_WORKS_STEPS.map((s) => (
+                <div
+                  key={s.step}
+                  className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-5 space-y-2"
+                >
+                  <p className="text-xs font-mono font-bold text-[#065F46] tabular-nums">{s.step}</p>
+                  <h3 className="font-display text-sm font-bold text-[#0F172A]">{s.title}</h3>
+                  <p className="text-xs text-[#475569] leading-relaxed">{s.desc}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

@@ -11,6 +11,7 @@ import { SubscriptionPlan, PlatformSettings, PlatformPayment, BillingCycle } fro
 import { formatPKR, DEFAULT_PLATFORM_SETTINGS } from '../data/seedData';
 import { ImageUploader } from '../components/common/ImageUploader';
 import { useAuth } from '../context/AuthContext';
+import { trackSubscriptionSelection } from '../utils/analytics';
 
 export const ShopSubscriptionPage: React.FC = () => {
   const { shopId, shop, plan: currentPlan, trialInfo, isExpired, isReadOnly } = useDashboard();
@@ -237,7 +238,16 @@ export const ShopSubscriptionPage: React.FC = () => {
               {!isReadOnly && price > 0 && (
                 <button
                   type="button"
-                  onClick={() => setSelectedPlan(p)}
+                  onClick={() => {
+                    setSelectedPlan(p);
+                    trackSubscriptionSelection({
+                      planId: p.id,
+                      planName: p.name,
+                      billingCycle,
+                      pricePkr: price,
+                      source: 'merchant_dashboard',
+                    });
+                  }}
                   className="w-full py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl font-bold whitespace-nowrap"
                 >
                   {isCurrent ? 'Renew Plan' : `Upgrade to ${p.name}`}

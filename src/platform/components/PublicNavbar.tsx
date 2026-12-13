@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PlatformSettings } from '../../types';
@@ -7,22 +7,24 @@ import { BRAND } from '../../config/brand';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { SafeImage } from '../../components/common/SafeImage';
 
-interface NavAnchor {
-  id: string;
+interface NavLinkItem {
+  to: string;
   label: string;
 }
 
-const NAV_ANCHORS: NavAnchor[] = [
-  { id: 'capabilities', label: 'Capabilities' },
-  { id: 'catalog', label: 'Catalog' },
-  { id: 'pricing', label: 'Pricing' },
-  { id: 'contact', label: 'Contact' },
+const PUBLIC_NAV_LINKS: NavLinkItem[] = [
+  { to: '/features', label: 'Features' },
+  { to: '/pricing', label: 'Pricing' },
+  { to: '/about', label: 'About' },
+  { to: '/faq', label: 'FAQ' },
+  { to: '/contact', label: 'Contact' },
 ];
 
-export const PublicNavbar: React.FC<{ platformSettings?: PlatformSettings | null }> = ({
+export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSettings> | null }> = ({
   platformSettings,
 }) => {
   const prefersReducedMotion = useReducedMotion();
+  const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const brandName = (platformSettings?.platformName || BRAND.name).trim();
@@ -36,6 +38,10 @@ export const PublicNavbar: React.FC<{ platformSettings?: PlatformSettings | null
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -53,18 +59,6 @@ export const PublicNavbar: React.FC<{ platformSettings?: PlatformSettings | null
     };
   }, [mobileOpen]);
 
-  const scrollToSection = (id: string) => {
-    setMobileOpen(false);
-    if (id === 'top') {
-      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-      return;
-    }
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
-    }
-  };
-
   return (
     <>
       <header
@@ -74,14 +68,13 @@ export const PublicNavbar: React.FC<{ platformSettings?: PlatformSettings | null
             : 'bg-[#F8FAFC]/90 backdrop-blur-md border-[#E2E8F0]/70'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-8">
-          {/* Left Zone: Single-element Brand Mark */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-6">
+          {/* Left Zone: Brand Wordmark */}
           <Link
             to="/"
-            onClick={(e) => {
-              if (window.location.pathname === '/') {
-                e.preventDefault();
-                scrollToSection('top');
+            onClick={() => {
+              if (location.pathname === '/') {
+                window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
               }
             }}
             className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0"
@@ -89,7 +82,9 @@ export const PublicNavbar: React.FC<{ platformSettings?: PlatformSettings | null
             {brandLogoUrl ? (
               <SafeImage
                 src={brandLogoUrl}
-                alt={brandName}
+                alt={`${brandName} logo`}
+                width={32}
+                height={32}
                 className="w-8 h-8 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
               />
             ) : (
@@ -100,18 +95,22 @@ export const PublicNavbar: React.FC<{ platformSettings?: PlatformSettings | null
             </span>
           </Link>
 
-          {/* Center Zone: Single-line Navigation Links */}
-          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-8">
-            {NAV_ANCHORS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => scrollToSection(item.id)}
-                className="text-sm font-medium text-[#475569] hover:text-[#0F172A] transition-colors cursor-pointer py-2 whitespace-nowrap shrink-0"
-              >
-                {item.label}
-              </button>
-            ))}
+          {/* Center Zone: Crawlable Single-Line SEO Navigation Links */}
+          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-7">
+            {PUBLIC_NAV_LINKS.map((item) => {
+              const isActive = location.pathname === item.to;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={`text-sm font-medium transition-colors py-2 whitespace-nowrap shrink-0 ${
+                    isActive ? 'text-[#065F46] font-semibold' : 'text-[#475569] hover:text-[#0F172A]'
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
           {/* Right Zone: Primary Action + Mobile Trigger */}
@@ -172,15 +171,22 @@ export const PublicNavbar: React.FC<{ platformSettings?: PlatformSettings | null
                 </div>
 
                 <div className="mt-5 flex flex-col gap-1">
-                  {NAV_ANCHORS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => scrollToSection(item.id)}
-                      className="w-full text-left px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+                  <Link
+                    to="/"
+                    onClick={() => setMobileOpen(false)}
+                    className="w-full text-left px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
+                  >
+                    Home
+                  </Link>
+                  {PUBLIC_NAV_LINKS.map((item) => (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      className="w-full text-left px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
                     >
                       {item.label}
-                    </button>
+                    </Link>
                   ))}
                 </div>
               </div>

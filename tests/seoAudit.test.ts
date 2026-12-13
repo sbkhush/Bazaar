@@ -1,0 +1,220 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { buildPlatformSeoTags, buildShopSeoTags } from '../src/utils/seo';
+import { isKnownAppRoute, isNoIndexPath } from '../src/utils/seoRoutes';
+import {
+  getMeasurementId,
+  initAnalytics,
+  trackBeginCheckout,
+  trackContactSubmission,
+  trackLogin,
+  trackPurchase,
+  trackSignUp,
+  trackSubscriptionSelection,
+} from '../src/utils/analytics';
+
+const ROOT = process.cwd();
+
+describe('SB Khush Technical & On-Page SEO Audit', () => {
+  it('configures index.html with canonical, meta tags, non-blocking fonts, and valid JSON-LD @graph', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf-8');
+
+    expect(html).toContain('SB Khush – Ecommerce Management Software &amp; POS Platform');
+    expect(html).toContain('<link rel="canonical" href="https://sbkhush.com/" />');
+    expect(html).toContain('<meta name="robots" content="index, follow');
+    expect(html).toContain('property="og:image" content="https://sbkhush.com/pwa-512x512.png"');
+    expect(html).toContain('name="twitter:card" content="summary_large_image"');
+    expect(html).toContain('media="print"');
+
+    const jsonLdMatch = html.match(
+      /<script id="dynamic-seo-jsonld" type="application\/ld\+json">([\s\S]*?)<\/script>/
+    );
+    expect(jsonLdMatch).toBeTruthy();
+    const parsed = JSON.parse(jsonLdMatch![1]);
+    expect(parsed['@context']).toBe('https://schema.org');
+    const types = parsed['@graph'].map((node: any) => node['@type']);
+    expect(types).toContain('Organization');
+    expect(types).toContain('WebSite');
+    expect(types).toContain('SoftwareApplication');
+  });
+
+  it('configures robots.txt with public allows, private disallows, and sitemap reference', () => {
+    const robots = fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf-8');
+    expect(robots).toContain('Allow: /features');
+    expect(robots).toContain('Allow: /pricing');
+    expect(robots).toContain('Allow: /about');
+    expect(robots).toContain('Allow: /contact');
+    expect(robots).toContain('Allow: /faq');
+    expect(robots).toContain('Disallow: /super-admin');
+    expect(robots).toContain('Disallow: /dashboard');
+    expect(robots).toContain('Disallow: /login');
+    expect(robots).toContain('Disallow: /register');
+    expect(robots).toContain('Disallow: /checkout');
+    expect(robots).toContain('Disallow: /api/');
+    expect(robots).toContain('Sitemap: https://sbkhush.com/sitemap.xml');
+  });
+
+  it('configures sitemap.xml with lastmod dates and excludes noindex routes', () => {
+    const sitemap = fs.readFileSync(path.join(ROOT, 'public/sitemap.xml'), 'utf-8');
+    const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+
+    expect(urls).toEqual([
+      'https://sbkhush.com/',
+      'https://sbkhush.com/features',
+      'https://sbkhush.com/pricing',
+      'https://sbkhush.com/about',
+      'https://sbkhush.com/contact',
+      'https://sbkhush.com/faq',
+      'https://sbkhush.com/privacy-policy',
+      'https://sbkhush.com/terms-and-conditions',
+    ]);
+
+    const lastmods = [...sitemap.matchAll(/<lastmod>(.*?)<\/lastmod>/g)].map((m) => m[1]);
+    expect(lastmods.length).toBe(urls.length);
+    expect(sitemap).not.toContain('/register');
+    expect(sitemap).not.toContain('/login');
+    expect(sitemap).not.toContain('/dashboard');
+  });
+
+  it('classifies known routes vs real 404 paths accurately', () => {
+    expect(isKnownAppRoute('/')).toBe(true);
+    expect(isKnownAppRoute('/features')).toBe(true);
+    expect(isKnownAppRoute('/pricing')).toBe(true);
+    expect(isKnownAppRoute('/about')).toBe(true);
+    expect(isKnownAppRoute('/contact')).toBe(true);
+    expect(isKnownAppRoute('/faq')).toBe(true);
+    expect(isKnownAppRoute('/login')).toBe(true);
+    expect(isKnownAppRoute('/dashboard/orders')).toBe(true);
+    expect(isKnownAppRoute('/s/karachi-mart')).toBe(true);
+    expect(isKnownAppRoute('/s/karachi-mart/product/prod-1')).toBe(true);
+    expect(isKnownAppRoute('/s/karachi-mart/checkout')).toBe(true);
+    expect(isKnownAppRoute('/gym/iron-house')).toBe(true);
+
+    expect(isKnownAppRoute('/does-not-exist-404')).toBe(false);
+    expect(isKnownAppRoute('/random/nested/missing-url')).toBe(false);
+    expect(isKnownAppRoute('/s/karachi-mart/nonexistent-subpage')).toBe(false);
+  });
+
+  it('enforces noindex on private, auth, admin, account, and checkout paths', () => {
+    expect(isNoIndexPath('/login')).toBe(true);
+    expect(isNoIndexPath('/merchant/login')).toBe(true);
+    expect(isNoIndexPath('/register')).toBe(true);
+    expect(isNoIndexPath('/select-shop')).toBe(true);
+    expect(isNoIndexPath('/activate-shop')).toBe(true);
+    expect(isNoIndexPath('/restricted')).toBe(true);
+    expect(isNoIndexPath('/super-admin')).toBe(true);
+    expect(isNoIndexPath('/admin/shops')).toBe(true);
+    expect(isNoIndexPath('/dashboard')).toBe(true);
+    expect(isNoIndexPath('/dashboard/orders')).toBe(true);
+    expect(isNoIndexPath('/salesman/leads')).toBe(true);
+    expect(isNoIndexPath('/sales-manager')).toBe(true);
+    expect(isNoIndexPath('/referral')).toBe(true);
+    expect(isNoIndexPath('/cart')).toBe(true);
+    expect(isNoIndexPath('/checkout')).toBe(true);
+    expect(isNoIndexPath('/s/demo-shop/cart')).toBe(true);
+    expect(isNoIndexPath('/s/demo-shop/checkout')).toBe(true);
+    expect(isNoIndexPath('/s/demo-shop/account')).toBe(true);
+    expect(isNoIndexPath('/s/demo-shop/tracking')).toBe(true);
+    expect(isNoIndexPath('/s/demo-shop/order-success/ord-1')).toBe(true);
+
+    expect(isNoIndexPath('/')).toBe(false);
+    expect(isNoIndexPath('/features')).toBe(false);
+    expect(isNoIndexPath('/pricing')).toBe(false);
+    expect(isNoIndexPath('/about')).toBe(false);
+    expect(isNoIndexPath('/contact')).toBe(false);
+    expect(isNoIndexPath('/faq')).toBe(false);
+    expect(isNoIndexPath('/s/demo-shop')).toBe(false);
+    expect(isNoIndexPath('/s/demo-shop/shop')).toBe(false);
+    expect(isNoIndexPath('/s/demo-shop/product/item-1')).toBe(false);
+  });
+
+  it('builds structured Schema.org @graph without fabricated reviews, addresses, or placeholder phones', () => {
+    const tags = buildPlatformSeoTags({
+      canonicalUrl: 'https://sbkhush.com/',
+      platformSettings: {
+        platformName: 'SB Khush',
+        supportEmail: 'support@sbkhush.com',
+        supportPhone: '+92 300 0000000',
+      },
+      faqs: [
+        { q: 'What is included?', a: 'POS billing and storefront management.' },
+      ],
+      breadcrumbs: [
+        { name: 'Home', url: 'https://sbkhush.com/' },
+      ],
+    });
+
+    expect(tags.title).toBe('SB Khush – Ecommerce Management Software & POS Platform');
+    expect(tags.noindex).toBe(false);
+    expect(tags.jsonLd['@type']).toBe('WebApplication');
+    expect(tags.jsonLd.name).toBe('SB Khush');
+    const graph = tags.extraJsonLd?.['@graph'] || [];
+    const org = graph.find((n: any) => n['@type'] === 'Organization');
+    const software = graph.find((n: any) => n['@type'] === 'SoftwareApplication');
+    const faq = graph.find((n: any) => n['@type'] === 'FAQPage');
+    const crumbs = graph.find((n: any) => n['@type'] === 'BreadcrumbList');
+
+    expect(org).toBeTruthy();
+    expect(org.telephone).toBeUndefined();
+    expect(org.address).toBeUndefined();
+    expect(software.aggregateRating).toBeUndefined();
+    expect(software.offers?.length).toBeGreaterThanOrEqual(4);
+    expect(faq.mainEntity).toHaveLength(1);
+    expect(crumbs.itemListElement).toHaveLength(1);
+  });
+
+  it('omits JSON-LD when noindex is true on private or 404 routes and strips shop placeholder phones', () => {
+    const privateTags = buildPlatformSeoTags({
+      canonicalUrl: 'https://sbkhush.com/login',
+      noindex: true,
+    });
+    expect(privateTags.noindex).toBe(true);
+    expect(privateTags.jsonLd).toEqual({});
+    expect(privateTags.extraJsonLd).toBeUndefined();
+
+    const shopTags = buildShopSeoTags({
+      shop: {
+        id: 'demo',
+        name: 'Lahore Mart',
+        slug: 'lahore-mart',
+        city: 'Lahore',
+        publicContactPhone: '+92 300 0000000',
+        status: 'active',
+      },
+      canonicalUrl: 'https://sbkhush.com/s/lahore-mart',
+    });
+    expect(shopTags.jsonLd?.telephone).toBeUndefined();
+    expect(shopTags.jsonLd?.['@type']).toBe('Store');
+  });
+
+  it('keeps optimized WebP hero asset in place and heavy JPEG removed', () => {
+    const webpPath = path.join(ROOT, 'src/assets/images/hero_editorial_commerce_1797010115997.webp');
+    const jpgPath = path.join(ROOT, 'src/assets/images/hero_editorial_commerce_1797010115997.jpg');
+
+    expect(fs.existsSync(webpPath)).toBe(true);
+    expect(fs.existsSync(jpgPath)).toBe(false);
+    expect(fs.statSync(webpPath).size).toBeLessThan(200 * 1024);
+  });
+
+  it('handles GA4 analytics initialization and non-PII event helpers safely with G-GQQ2HEMF7C', () => {
+    expect(getMeasurementId()).toBe('G-GQQ2HEMF7C');
+    expect(initAnalytics()).toBe(false); // SSR/Node safe when window is undefined
+    expect(() => trackSignUp({ method: 'email', businessType: 'general_store', planId: 'free-trial' })).not.toThrow();
+    expect(() => trackLogin({ method: 'google', portal: 'merchant' })).not.toThrow();
+    expect(() =>
+      trackSubscriptionSelection({ planId: 'business', planName: 'Business Plan', billingCycle: 'monthly', pricePkr: 1499 })
+    ).not.toThrow();
+    expect(() => trackBeginCheckout({ valuePkr: 2500, itemCount: 2, fulfillmentMethod: 'delivery' })).not.toThrow();
+    expect(() =>
+      trackPurchase({
+        transactionId: 'PK-123456',
+        valuePkr: 2500,
+        paymentMethod: 'cod',
+        fulfillmentMethod: 'delivery',
+        itemCount: 2,
+      })
+    ).not.toThrow();
+    expect(() => trackContactSubmission({ scope: 'platform' })).not.toThrow();
+  });
+});

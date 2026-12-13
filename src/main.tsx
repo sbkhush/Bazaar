@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { initAnalytics } from './utils/analytics';
 
 declare global {
   interface Window {
@@ -8,6 +9,8 @@ declare global {
     __BAZAARPK_BOOTED__?: boolean;
   }
 }
+
+initAnalytics();
 
 const rootEl = document.getElementById('root');
 

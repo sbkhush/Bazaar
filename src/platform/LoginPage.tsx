@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { DEFAULT_SHOP_ID } from '../data/seedData';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { BRAND } from '../config/brand';
+import { trackLogin } from '../utils/analytics';
 
 export const LoginPage: React.FC = () => {
   const {
@@ -67,6 +68,7 @@ export const LoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       await loginWithEmail(email.trim().toLowerCase(), password);
+      trackLogin({ method: 'email', portal: 'merchant' });
     } catch (err: any) {
       setError(err?.message || 'Invalid email or password.');
     } finally {
@@ -79,6 +81,7 @@ export const LoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       await loginWithGoogle();
+      trackLogin({ method: 'google', portal: 'merchant' });
     } catch (err: any) {
       setError(err?.message || 'Google sign-in failed.');
     } finally {

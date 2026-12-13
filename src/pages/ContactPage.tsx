@@ -3,6 +3,7 @@ import { Mail, Phone, MapPin, Send, MessageSquare, Clock, CheckCircle2, AlertCir
 import { useTenant } from '../context/TenantContext';
 import { useToast } from '../components/common/Toast';
 import { saveShopContactMessage, validateContactInquiryInput } from '../services/tenantService';
+import { trackContactSubmission } from '../utils/analytics';
 
 export const ContactPage: React.FC = () => {
   const { shopId, settings } = useTenant();
@@ -52,6 +53,7 @@ export const ContactPage: React.FC = () => {
     setLoading(true);
     try {
       const inquiryId = await saveShopContactMessage(shopId, validated);
+      trackContactSubmission({ scope: 'storefront' });
       setConfirmation({ id: inquiryId, senderName: validated.name });
       showToast(`Thank you, ${validated.name}! Your inquiry has been delivered to ${settings.siteName}.`, 'success');
       setName('');

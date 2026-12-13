@@ -1,4 +1,5 @@
 import express, { Request, Response, NextFunction } from 'express';
+import fs from 'node:fs';
 import http from 'node:http';
 import { createServer as createViteServer } from 'vite';
 import path from 'path';
@@ -7,6 +8,7 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import firebaseConfig from './firebase-applet-config.json';
+import { isKnownAppRoute, isNoIndexPath } from './src/utils/seoRoutes';
 import { db } from './src/firebase/config';
 import {
   collection,
@@ -263,6 +265,65 @@ async function isAuthorizedShopMember(user: VerifiedFirebaseUser, shopId: string
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  app.set('trust proxy', 1);
+
+  // Canonical HTTPS + non-www redirect in production for sbkhush.com (safe on Hostinger proxy)
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+    if (process.env.NODE_ENV === 'production') {
+      const forwardedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(',')[0]
+        .trim()
+        .toLowerCase();
+      const hostWithoutPort = forwardedHost.split(':')[0];
+      const forwardedProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+        .split(',')[0]
+        .trim()
+        .toLowerCase();
+
+      if (hostWithoutPort === 'sbkhush.com' || hostWithoutPort === 'www.sbkhush.com') {
+        if (forwardedProto !== 'https' || hostWithoutPort === 'www.sbkhush.com') {
+          return res.redirect(301, `https://sbkhush.com${req.originalUrl}`);
+        }
+      }
+    }
+
+    if (
+      (req.method === 'GET' || req.method === 'HEAD') &&
+      !req.path.startsWith('/api') &&
+      isNoIndexPath(req.path)
+    ) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    return next();
+  });
+
+  // Explicit crawler endpoints for robots.txt and sitemap.xml
+  const resolvePublicFile = (filename: string) => {
+    const prodPath = path.resolve(__dirname, 'dist', filename);
+    const devPath = path.resolve(__dirname, 'public', filename);
+    if (process.env.NODE_ENV === 'production' && fs.existsSync(prodPath)) {
+      return prodPath;
+    }
+    return fs.existsSync(devPath) ? devPath : null;
+  };
+
+  app.get('/robots.txt', (_req, res) => {
+    const filePath = resolvePublicFile('robots.txt');
+    if (!filePath) return res.status(404).type('text/plain').send('Not found');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.type('text/plain; charset=utf-8').sendFile(filePath);
+  });
+
+  app.get('/sitemap.xml', (_req, res) => {
+    const filePath = resolvePublicFile('sitemap.xml');
+    if (!filePath) return res.status(404).type('text/plain').send('Not found');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.type('application/xml; charset=utf-8').sendFile(filePath);
+  });
 
   // Strict CORS allowlist for GitHub Pages frontend, sbkhush.com domains, and localhost dev
   const staticTrustedOrigins = new Set<string>([
@@ -4380,15 +4441,63 @@ Format cleanly in markdown with:
     }
   });
 
+  const applySeoHtmlMutations = (rawHtml: string, reqPath: string, isMissing: boolean): string => {
+    let html = rawHtml;
+    if (isMissing || isNoIndexPath(reqPath)) {
+      html = html.replace(
+        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
+        '<meta name="robots" content="noindex, nofollow" />'
+      );
+      html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, '');
+      html = html.replace(/<script id="dynamic-seo-jsonld" type="application\/ld\+json">[\s\S]*?<\/script>/i, '');
+    }
+    if (isMissing) {
+      html = html.replace(
+        /<title>[\s\S]*?<\/title>/i,
+        '<title>404 Page Not Found | SB Khush</title>'
+      );
+    }
+    return html;
+  };
+
   const httpServer = http.createServer(app);
 
   if (process.env.NODE_ENV === 'production') {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    const distDir = path.resolve(__dirname, 'dist');
+    const distIndexPath = path.resolve(distDir, 'index.html');
+    const cachedIndexHtml = fs.existsSync(distIndexPath)
+      ? fs.readFileSync(distIndexPath, 'utf-8')
+      : '';
+
+    app.use(
+      '/assets',
+      express.static(path.resolve(distDir, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+      })
+    );
+    app.use(
+      express.static(distDir, {
+        index: false,
+        maxAge: '1h',
+      })
+    );
+
     app.get('*', (req, res) => {
       if (req.path.startsWith('/api')) {
         return res.status(404).json({ error: 'API route not found' });
       }
-      return res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      const isMissing = !isKnownAppRoute(req.path);
+      if (isMissing) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      }
+      res.setHeader('Cache-Control', 'no-cache');
+
+      if (!cachedIndexHtml) {
+        return res.status(isMissing ? 404 : 200).sendFile(distIndexPath);
+      }
+      const renderedHtml = applySeoHtmlMutations(cachedIndexHtml, req.path, isMissing);
+      return res.status(isMissing ? 404 : 200).type('html').send(renderedHtml);
     });
   } else {
     const hmrDisabled = process.env.DISABLE_HMR === 'true';
@@ -4420,6 +4529,37 @@ Format cleanly in markdown with:
       },
       appType: 'spa',
     });
+
+    // Return genuine HTTP 404 status for unknown non-existent routes in dev & preview
+    app.use(async (req, res, next) => {
+      if (
+        (req.method !== 'GET' && req.method !== 'HEAD') ||
+        req.path.startsWith('/api') ||
+        req.path.startsWith('/@') ||
+        req.path.startsWith('/src/') ||
+        req.path.startsWith('/node_modules/') ||
+        /\.[a-z0-9]{1,8}$/i.test(req.path)
+      ) {
+        return next();
+      }
+
+      if (!isKnownAppRoute(req.path)) {
+        try {
+          const rawDevHtml = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
+          const transformed = await vite.transformIndexHtml(req.originalUrl, rawDevHtml);
+          const html404 = applySeoHtmlMutations(transformed, req.path, true);
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+          res.setHeader('Cache-Control', 'no-cache');
+          return res.status(404).type('html').send(html404);
+        } catch {
+          res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+          return res.status(404).type('text/plain').send('404 Not Found');
+        }
+      }
+
+      return next();
+    });
+
     app.use(vite.middlewares);
   }
 

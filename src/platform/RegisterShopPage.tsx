@@ -40,6 +40,7 @@ import { CNIC_AUDIT_BLOCK_MESSAGE, formatCnicInput, isValidCnic } from '../utils
 import { ImageUploader } from '../components/common/ImageUploader';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { BRAND } from '../config/brand';
+import { trackSignUp, trackSubscriptionSelection } from '../utils/analytics';
 
 export const RegisterShopPage: React.FC = () => {
   const {
@@ -274,6 +275,11 @@ export const RegisterShopPage: React.FC = () => {
       });
 
       clearStoredReferralContext();
+      trackSignUp({
+        method: currentUser ? 'google' : 'email',
+        businessType,
+        planId: selectedPlanId,
+      });
 
       await refreshMemberships();
       setActiveShopId(newShop.id);
@@ -676,7 +682,16 @@ export const RegisterShopPage: React.FC = () => {
                     <button
                       type="button"
                       key={p.id}
-                      onClick={() => setSelectedPlanId(p.id)}
+                      onClick={() => {
+                        setSelectedPlanId(p.id);
+                        trackSubscriptionSelection({
+                          planId: p.id,
+                          planName: p.name,
+                          billingCycle,
+                          pricePkr: pPrice,
+                          source: 'register_page',
+                        });
+                      }}
                       className={`text-left p-4 rounded-xl border transition ${
                         active
                           ? 'border-[#065F46] bg-emerald-50/50 ring-1 ring-[#065F46]'

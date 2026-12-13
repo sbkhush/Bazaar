@@ -29,6 +29,8 @@ import { Footer } from './components/common/Footer';
 import { CartDrawer } from './components/common/CartDrawer';
 import { WhatsAppButton } from './components/common/WhatsAppButton';
 import { DynamicSeoHead } from './components/common/DynamicSeoHead';
+import { isNoIndexPath } from './utils/seoRoutes';
+import { trackPageView } from './utils/analytics';
 import { DEFAULT_SHOP_ID } from './data/seedData';
 import { getIndustryGroup, getIndustryMeta } from './config/industryConfig';
 import { getStorefrontTheme, resolveThemeColors } from './config/storefrontThemes';
@@ -56,13 +58,52 @@ const RouteLoader: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
   </div>
 );
 
-// Layer 1 (Secondary): SaaS Platform Auth, Legal & Referral
+const RouteSeoAndAnalyticsBridge: React.FC = () => {
+  const location = useLocation();
+
+  React.useEffect(() => {
+    const pathname = location.pathname;
+    if (isNoIndexPath(pathname) && typeof document !== 'undefined') {
+      let robots = document.head.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+      if (!robots) {
+        robots = document.createElement('meta');
+        robots.setAttribute('name', 'robots');
+        document.head.appendChild(robots);
+      }
+      robots.setAttribute('content', 'noindex, nofollow');
+
+      const canonical = document.head.querySelector('link[rel="canonical"]');
+      if (canonical) canonical.remove();
+
+      const jsonLd = document.head.querySelector('script#dynamic-seo-jsonld');
+      if (jsonLd) jsonLd.remove();
+    }
+
+    if (typeof window !== 'undefined') {
+      const t = window.setTimeout(() => {
+        trackPageView(pathname, typeof document !== 'undefined' ? document.title : undefined);
+      }, 60);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [location.pathname]);
+
+  return null;
+};
+
+// Layer 1 (Secondary): SaaS Platform Public SEO, Auth, Legal & Referral
 const RegisterShopPage = lazyNamed(() => import('./platform/RegisterShopPage'), 'RegisterShopPage');
 const LoginPage = lazyNamed(() => import('./platform/LoginPage'), 'LoginPage');
 const SelectShopPage = lazyNamed(() => import('./platform/SelectShopPage'), 'SelectShopPage');
 const ActivateShopPage = lazyNamed(() => import('./platform/ActivateShopPage'), 'ActivateShopPage');
 const RestrictedAccessPage = lazyNamed(() => import('./platform/RestrictedAccessPage'), 'RestrictedAccessPage');
 const ReferralRedirectPage = lazyNamed(() => import('./platform/ReferralRedirectPage'), 'ReferralRedirectPage');
+const PlatformFeaturesPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'PlatformFeaturesPage');
+const PlatformPricingPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'PlatformPricingPage');
+const PlatformAboutPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'PlatformAboutPage');
+const PlatformContactPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'PlatformContactPage');
+const PlatformFaqPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'PlatformFaqPage');
+const PlatformNotFoundPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'PlatformNotFoundPage');
 const PlatformLegalPage = lazyNamed<React.ComponentType<{ type: 'privacy' | 'terms' }>>(
   () => import('./pages/PlatformLegalPage'),
   'PlatformLegalPage'
@@ -257,7 +298,7 @@ const StorefrontLayout: React.FC = () => {
       data-store-path={storeBasePath}
       data-storefront-theme={theme.id}
     >
-      {!hasChildSeo && <DynamicSeoHead shop={shop} settings={settings} />}
+      {!hasChildSeo && <DynamicSeoHead shop={shop} settings={settings} noindex={isNoIndexPath(pathname)} />}
       {isServiceTenant ? (
         <header
           className={`sticky top-0 z-30 border-b backdrop-blur-md ${
@@ -437,11 +478,17 @@ export default function App() {
       <AuthProvider>
         <ToastProvider>
           <BrowserRouter basename={basename}>
+            <RouteSeoAndAnalyticsBridge />
             <PWAStatusBanner />
             <React.Suspense fallback={<RouteLoader />}>
             <Routes>
               {/* Layer 1: SaaS Platform Marketing, Legal & Auth */}
               <Route path="/" element={<PlatformLandingPage />} />
+              <Route path="/features" element={<PlatformFeaturesPage />} />
+              <Route path="/pricing" element={<PlatformPricingPage />} />
+              <Route path="/about" element={<PlatformAboutPage />} />
+              <Route path="/contact" element={<PlatformContactPage />} />
+              <Route path="/faq" element={<PlatformFaqPage />} />
               <Route path="/register" element={<RegisterShopPage />} />
               <Route path="/merchant/register" element={<RegisterShopPage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -620,7 +667,7 @@ export default function App() {
                 </Route>
               ))}
 
-              {/* Legacy Flagship Store Route Redirects */}
+              {/* Legacy Flagship Store & Legal Route Redirects */}
               <Route path="/shop" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/shop`} replace />} />
               <Route path="/product/:id" element={<LegacyProductRedirect />} />
               <Route path="/cart" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/cart`} replace />} />
@@ -628,15 +675,12 @@ export default function App() {
               <Route path="/order-success/:id" element={<LegacyOrderSuccessRedirect />} />
               <Route path="/account" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/account`} replace />} />
               <Route path="/tracking" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/tracking`} replace />} />
-              <Route path="/contact" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/contact`} replace />} />
-              <Route path="/about" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/about`} replace />} />
-              <Route path="/faq" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/faq`} replace />} />
               <Route path="/return-policy" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/return-policy`} replace />} />
-              <Route path="/terms" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/terms-and-conditions`} replace />} />
-              <Route path="/privacy" element={<Navigate to={`/s/${DEFAULT_SHOP_ID}/privacy-policy`} replace />} />
+              <Route path="/terms" element={<Navigate to="/terms-and-conditions" replace />} />
+              <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
 
-              {/* Platform-wide Fallback */}
-              <Route path="*" element={<Navigate to="/" replace />} />
+              {/* Platform-wide 404 Fallback */}
+              <Route path="*" element={<PlatformNotFoundPage />} />
             </Routes>
             </React.Suspense>
           </BrowserRouter>

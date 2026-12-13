@@ -438,9 +438,9 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   supportEmail: 'support@sbkhush.com',
   supportPhone: '+92 300 0000000',
   whatsappNumber: '+923000000000',
-  seoTitle: 'SB Khush — Smart Business Management & Online Store SaaS',
+  seoTitle: 'SB Khush – Ecommerce Management Software & POS Platform',
   seoDescription:
-    'Manage products, stock inventory, POS billing, Khata credit ledger, and your own online storefront across Pakistan with COD, EasyPaisa, JazzCash & Self-Pickup.',
+    'All-in-one ecommerce management software, POS software Pakistan, inventory tracking, customer Khata ledger & multi-vendor online store platform with EasyPaisa, JazzCash & COD.',
   ogImageUrl: '',
   canonicalDomain: 'https://sbkhush.com',
   currency: 'PKR',

@@ -10,9 +10,9 @@ export const BRAND = {
   salesEmployeePrefix: 'SBK-SLS-',
   defaultThemePrimary: '#065F46',
   defaultThemeAccent: '#D97706',
-  seoTitle: 'SB Khush — Smart Business & Online Store SaaS Platform',
+  seoTitle: 'SB Khush – Ecommerce Management Software & POS Platform',
   seoDescription:
-    'Launch an independent online storefront, manage inventory, POS counter billing, customer Khata ledger, orders, and manual or COD payments with SB Khush.',
+    'All-in-one ecommerce management software, POS software Pakistan, inventory tracking, customer Khata ledger & multi-vendor online store platform with EasyPaisa, JazzCash & COD.',
 } as const;
 
 export const DEFAULT_PLATFORM_PRIVACY_POLICY = `SB Khush ("we", "our", or "the Platform") operates the multi-tenant software-as-a-service commerce platform accessible at https://sbkhush.com and https://www.sbkhush.com.

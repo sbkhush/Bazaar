@@ -8,12 +8,16 @@ import {
   Globe,
   Instagram,
   Linkedin,
+  Lock,
   Mail,
   MessageCircle,
   Music2,
   Phone,
+  ShieldCheck,
   Store,
+  Wallet,
   Youtube,
+  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PlatformSettings, ShopPublic, SubscriptionPlan } from '../../types';
@@ -23,6 +27,7 @@ import { BrandLogo } from '../../components/common/BrandLogo';
 import { SafeImage } from '../../components/common/SafeImage';
 import { getConfiguredSocialLinks, SocialPlatformKey } from '../../utils/socialLinks';
 import { buildIndustryPublicPath, getIndustryMeta } from '../../config/industryConfig';
+import { trackSubscriptionSelection } from '../../utils/analytics';
 
 function renderPlatformSocialIcon(platform: SocialPlatformKey) {
   switch (platform) {
@@ -49,7 +54,7 @@ interface ShowcaseAndPricingSectionProps {
   platformSettings?: PlatformSettings | null;
 }
 
-const FAQ_ITEMS = [
+export const PLATFORM_FAQ_ITEMS = [
   {
     q: 'What is included in the 14-day Free Trial?',
     a: 'New merchants automatically receive a 14-day Free Trial with PKR 0 upfront cost, covering product listings, category management, counter POS billing, customer records, and your dedicated public storefront.',
@@ -72,6 +77,158 @@ const FAQ_ITEMS = [
   },
 ];
 
+const BENEFIT_ITEMS = [
+  {
+    icon: ShieldCheck,
+    title: 'Strict Multi-Tenant Isolation',
+    desc: 'Every shop runs inside isolated Firestore collections and verified role permissions.',
+  },
+  {
+    icon: Wallet,
+    title: 'Built for PKR & Local Wallets',
+    desc: 'Accept COD, EasyPaisa, JazzCash, bank IBFT receipts, and counter self-pickup with zero gateway lock-in.',
+  },
+  {
+    icon: Zap,
+    title: 'Live Stock Sync (POS + Web)',
+    desc: 'Every counter POS bill and online order deducts from one shared inventory ledger in real time.',
+  },
+  {
+    icon: Lock,
+    title: '60-Second Storefront Setup',
+    desc: 'Publish a responsive storefront with SEO schema, order tracking, and mobile installability without coding.',
+  },
+];
+
+const PLACEHOLDER_PHONES = new Set(['+92 300 0000000', '+923000000000', '03000000000', '0300 0000000']);
+
+export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSettings> | null }> = ({
+  platformSettings,
+}) => {
+  const platformName = (platformSettings?.platformName || BRAND.name).trim();
+
+  return (
+    <footer className="bg-[#F8FAFC] text-[#475569] py-12 sm:py-16 border-t border-[#E2E8F0]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#E2E8F0]">
+          <div className="md:col-span-5 space-y-3">
+            <Link to="/" className="inline-flex items-center gap-2.5">
+              {platformSettings?.logoUrl ? (
+                <SafeImage
+                  src={platformSettings.logoUrl}
+                  alt={platformName}
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
+                />
+              ) : (
+                <BrandLogo variant="icon" tone="dark" size="sm" />
+              )}
+              <span className="font-display font-bold text-base text-[#0F172A] tracking-tight">
+                {platformName}
+              </span>
+            </Link>
+            <p className="text-xs sm:text-sm text-[#475569] leading-relaxed max-w-sm">
+              {platformSettings?.tagline ||
+                'Multi-tenant ecommerce management software, POS billing, and online storefront cloud engineered for Pakistani and global merchants.'}
+            </p>
+            <p className="text-xs text-[#475569]">
+              Support:{' '}
+              <a
+                href={`mailto:${platformSettings?.supportEmail || BRAND.supportEmail}`}
+                className="font-semibold text-[#065F46] hover:underline"
+              >
+                {platformSettings?.supportEmail || BRAND.supportEmail}
+              </a>
+            </p>
+          </div>
+
+          <div className="md:col-span-2 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+              Platform
+            </p>
+            <ul className="space-y-2 text-xs sm:text-sm">
+              <li>
+                <Link to="/features" className="hover:text-[#0F172A] transition-colors">
+                  Features
+                </Link>
+              </li>
+              <li>
+                <Link to="/pricing" className="hover:text-[#0F172A] transition-colors">
+                  PKR Pricing Plans
+                </Link>
+              </li>
+              <li>
+                <Link to="/about" className="hover:text-[#0F172A] transition-colors">
+                  About SB Khush
+                </Link>
+              </li>
+              <li>
+                <Link to="/faq" className="hover:text-[#0F172A] transition-colors">
+                  Frequently Asked Questions
+                </Link>
+              </li>
+              <li>
+                <Link to="/contact" className="hover:text-[#0F172A] transition-colors">
+                  Contact Sales &amp; Support
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-2 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+              Merchant Portals
+            </p>
+            <ul className="space-y-2 text-xs sm:text-sm">
+              <li>
+                <Link to="/register" className="hover:text-[#0F172A] transition-colors">
+                  Start 14-Day Free Trial
+                </Link>
+              </li>
+              <li>
+                <Link to="/#catalog" className="hover:text-[#0F172A] transition-colors">
+                  12 Storefront Blueprints
+                </Link>
+              </li>
+              <li>
+                <Link to="/#stores" className="hover:text-[#0F172A] transition-colors">
+                  Published Stores Directory
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-3 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+              Legal &amp; Governance
+            </p>
+            <ul className="space-y-2 text-xs sm:text-sm">
+              <li>
+                <Link to="/privacy-policy" className="hover:text-[#0F172A] transition-colors">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link to="/terms-and-conditions" className="hover:text-[#0F172A] transition-colors">
+                  Terms &amp; Conditions
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#475569]">
+          <p>
+            © {new Date().getFullYear()} {platformName}. Ecommerce Management Software &amp; POS Platform.
+          </p>
+          <p>COD · EasyPaisa · JazzCash · Self-Pickup</p>
+        </div>
+      </div>
+    </footer>
+  );
+};
+
 export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps> = ({
   plans,
   shops,
@@ -82,6 +239,8 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const platformName = (platformSettings?.platformName || BRAND.name).trim();
   const platformSocials = getConfiguredSocialLinks(platformSettings?.socialLinks);
+  const rawPhone = (platformSettings?.supportPhone || '').trim();
+  const validPhone = rawPhone && !PLACEHOLDER_PHONES.has(rawPhone) ? rawPhone : '';
 
   const planGridClass =
     plans.length === 1
@@ -103,7 +262,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
-                Published Directory
+                Multi-Vendor Ecommerce Platform
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
                 Live Storefronts on {platformName}
@@ -153,7 +312,10 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                       {s.logoUrl ? (
                         <SafeImage
                           src={s.logoUrl}
-                          alt={s.name}
+                          alt={`${s.name} storefront logo`}
+                          width={44}
+                          height={44}
+                          loading="lazy"
                           className="w-11 h-11 rounded-lg object-cover border border-[#E2E8F0] shrink-0 bg-white"
                         />
                       ) : (
@@ -179,6 +341,29 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
         </div>
       </section>
 
+      {/* Benefits Section */}
+      <section
+        id="benefits"
+        className="bg-[#F8FAFC] text-[#0F172A] py-14 sm:py-16 border-b border-[#E2E8F0]"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {BENEFIT_ITEMS.map((item) => (
+              <div
+                key={item.title}
+                className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-2"
+              >
+                <div className="w-9 h-9 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#065F46] flex items-center justify-center">
+                  <item.icon className="w-4 h-4" />
+                </div>
+                <h3 className="font-display text-sm font-bold text-[#0F172A]">{item.title}</h3>
+                <p className="text-xs text-[#475569] leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Pricing / Plans Comparison Section */}
       <section
         id="pricing"
@@ -195,7 +380,11 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
               </h2>
               <p className="text-sm sm:text-base text-[#475569]">
                 Begin with a 14-day free trial or free starter tier, and upgrade only as your
-                catalog and team grow.
+                catalog and team grow.{' '}
+                <Link to="/pricing" className="text-[#065F46] font-semibold hover:underline">
+                  Compare full pricing details
+                </Link>
+                .
               </p>
             </div>
 
@@ -340,6 +529,15 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
 
                   <Link
                     to={`/register?plan=${plan.id}&cycle=${billingCycle}`}
+                    onClick={() =>
+                      trackSubscriptionSelection({
+                        planId: plan.id,
+                        planName: plan.name,
+                        billingCycle,
+                        pricePkr: price,
+                        source: 'landing_pricing',
+                      })
+                    }
                     className={`mt-7 w-full py-2.5 px-4 rounded-lg text-xs font-semibold text-center transition-colors ${
                       isHighlighted
                         ? 'bg-[#065F46] hover:bg-[#047857] text-white'
@@ -362,7 +560,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
       {/* Contact & FAQ Section */}
       <section
         id="contact"
-        className="bg-white text-[#0F172A] py-16 sm:py-24 border-b border-[#E2E8F0]"
+        className="bg-white text-[#0F172A] py-16 sm:py-24"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
@@ -382,20 +580,23 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
               </div>
 
               <div className="space-y-3 text-sm text-[#475569] pt-2 border-t border-[#E2E8F0]">
-                {platformSettings?.supportEmail && (
+                {(platformSettings?.supportEmail || BRAND.supportEmail) && (
                   <a
-                    href={`mailto:${platformSettings.supportEmail}`}
+                    href={`mailto:${platformSettings?.supportEmail || BRAND.supportEmail}`}
                     className="flex items-center gap-2.5 text-[#0F172A] hover:text-[#065F46] transition-colors"
                   >
                     <Mail className="w-4 h-4 text-[#065F46] shrink-0" />
-                    <span>{platformSettings.supportEmail}</span>
+                    <span>{platformSettings?.supportEmail || BRAND.supportEmail}</span>
                   </a>
                 )}
-                {platformSettings?.supportPhone && (
-                  <div className="flex items-center gap-2.5 text-[#0F172A] tabular-nums">
+                {validPhone && (
+                  <a
+                    href={`tel:${validPhone.replace(/\s+/g, '')}`}
+                    className="flex items-center gap-2.5 text-[#0F172A] hover:text-[#065F46] transition-colors tabular-nums"
+                  >
                     <Phone className="w-4 h-4 text-[#065F46] shrink-0" />
-                    <span>{platformSettings.supportPhone}</span>
-                  </div>
+                    <span>{validPhone}</span>
+                  </a>
                 )}
                 {platformSettings?.websiteUrl && (
                   <a
@@ -428,7 +629,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                 </div>
               )}
 
-              <div className="pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
                   to="/register"
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold transition-colors"
@@ -436,13 +637,30 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                   Create Your Storefront
                   <ArrowRight className="w-4 h-4" />
                 </Link>
+                <Link
+                  to="/contact"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#065F46] text-[#0F172A] text-sm font-semibold transition-colors"
+                >
+                  Contact Support
+                </Link>
               </div>
             </div>
 
             {/* Right Clean Hairline FAQ Accordion */}
-            <div className="lg:col-span-7">
+            <div id="faq" className="lg:col-span-7 space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="font-display text-xl font-bold text-[#0F172A]">
+                  Frequently Asked Questions
+                </h2>
+                <Link
+                  to="/faq"
+                  className="text-xs font-semibold text-[#065F46] hover:underline whitespace-nowrap"
+                >
+                  View all FAQs
+                </Link>
+              </div>
               <div className="divide-y divide-[#E2E8F0] border-y border-[#E2E8F0]">
-                {FAQ_ITEMS.map((item, idx) => {
+                {PLATFORM_FAQ_ITEMS.map((item, idx) => {
                   const isOpen = openFaqIdx === idx;
                   return (
                     <div key={item.q}>
@@ -484,91 +702,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
         </div>
       </section>
 
-      {/* Minimal Multi-Column Light Footer */}
-      <footer className="bg-[#F8FAFC] text-[#475569] py-12 sm:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#E2E8F0]">
-            <div className="md:col-span-6 space-y-3">
-              <div className="inline-flex items-center gap-2.5">
-                {platformSettings?.logoUrl ? (
-                  <SafeImage
-                    src={platformSettings.logoUrl}
-                    alt={platformName}
-                    className="w-8 h-8 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
-                  />
-                ) : (
-                  <BrandLogo variant="icon" tone="dark" size="sm" />
-                )}
-                <span className="font-display font-bold text-base text-[#0F172A] tracking-tight">
-                  {platformName}
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed max-w-sm">
-                {platformSettings?.tagline ||
-                  'Multi-tenant retail commerce, POS, and service operations platform engineered for Pakistani businesses.'}
-              </p>
-            </div>
-
-            <div className="md:col-span-3 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
-                Platform
-              </p>
-              <ul className="space-y-2 text-xs sm:text-sm">
-                <li>
-                  <a href="#capabilities" className="hover:text-[#0F172A] transition-colors">
-                    Capabilities
-                  </a>
-                </li>
-                <li>
-                  <a href="#catalog" className="hover:text-[#0F172A] transition-colors">
-                    Catalog
-                  </a>
-                </li>
-                <li>
-                  <a href="#pricing" className="hover:text-[#0F172A] transition-colors">
-                    Pricing
-                  </a>
-                </li>
-                <li>
-                  <a href="#contact" className="hover:text-[#0F172A] transition-colors">
-                    Contact
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div className="md:col-span-3 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
-                Resources &amp; Legal
-              </p>
-              <ul className="space-y-2 text-xs sm:text-sm">
-                <li>
-                  <Link to="/register" className="hover:text-[#0F172A] transition-colors">
-                    Create Free Store
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/privacy-policy" className="hover:text-[#0F172A] transition-colors">
-                    Privacy Policy
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/terms-and-conditions" className="hover:text-[#0F172A] transition-colors">
-                    Terms &amp; Conditions
-                  </Link>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#475569]">
-            <p>
-              © {new Date().getFullYear()} {platformName}. Built for Pakistani Commerce.
-            </p>
-            <p>COD · EasyPaisa · JazzCash · Self-Pickup</p>
-          </div>
-        </div>
-      </footer>
+      <PlatformFooter platformSettings={platformSettings} />
     </>
   );
 };

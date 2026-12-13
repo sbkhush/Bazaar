@@ -38,6 +38,7 @@ import {
 import { PaymentMethod, PickupSlotAvailability } from '../types';
 import { CitySelect } from '../components/common/CitySelect';
 import { useToast } from '../components/common/Toast';
+import { trackBeginCheckout, trackPurchase } from '../utils/analytics';
 
 export const CheckoutPage: React.FC = () => {
   const {
@@ -56,6 +57,18 @@ export const CheckoutPage: React.FC = () => {
   const { shopId, shop, storeBasePath } = useTenant();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const trackedBeginRef = React.useRef(false);
+
+  useEffect(() => {
+    if (!trackedBeginRef.current && items.length > 0) {
+      trackedBeginRef.current = true;
+      trackBeginCheckout({
+        valuePkr: total,
+        itemCount: items.length,
+        fulfillmentMethod,
+      });
+    }
+  }, [items.length, total, fulfillmentMethod]);
 
   // Form Fields
   const [fullName, setFullName] = useState(currentUser?.displayName || '');
@@ -455,6 +468,13 @@ export const CheckoutPage: React.FC = () => {
       };
 
       const placedOrder = await createShopOrder(shopId, orderPayload);
+      trackPurchase({
+        transactionId: placedOrder.orderNumber || placedOrder.id,
+        valuePkr: placedOrder.total ?? total,
+        paymentMethod,
+        fulfillmentMethod: isPickup ? 'self_pickup' : 'delivery',
+        itemCount: items.length,
+      });
       clearCart();
       showToast('Mubarak! Your order has been placed successfully.', 'success');
       navigate(`${storeBasePath}/order-success/${placedOrder.id}`, { state: { order: placedOrder } });

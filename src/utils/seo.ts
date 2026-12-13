@@ -1,4 +1,16 @@
-import { Product, ShopPublic, StoreSettings } from '../types';
+import { PlatformSettings, Product, ShopPublic, StoreSettings, SubscriptionPlan } from '../types';
+import { DEFAULT_SUBSCRIPTION_PLANS } from '../data/seedData';
+import { BRAND } from '../config/brand';
+
+export interface BreadcrumbItem {
+  name: string;
+  url: string;
+}
+
+export interface FaqSchemaItem {
+  q: string;
+  a: string;
+}
 
 export interface GeneratedSeoTags {
   title: string;
@@ -7,11 +19,16 @@ export interface GeneratedSeoTags {
   siteName: string;
   ogType: 'website' | 'product';
   imageUrl?: string;
+  noindex?: boolean;
   priceAmount?: number;
   priceCurrency?: string;
   availability?: 'in stock' | 'out of stock';
   jsonLd: Record<string, any>;
+  extraJsonLd?: Record<string, any>;
 }
+
+const DEFAULT_OG_IMAGE = 'https://sbkhush.com/pwa-512x512.png';
+const PLACEHOLDER_PHONE_VALUES = new Set(['+92 300 0000000', '+923000000000', '03000000000', '0300 0000000']);
 
 function clampText(text: string, maxLen: number): string {
   const clean = text.replace(/\s+/g, ' ').trim();
@@ -19,13 +36,40 @@ function clampText(text: string, maxLen: number): string {
   return `${clean.slice(0, maxLen - 1).trim()}…`;
 }
 
+function stripUndefinedDeep<T>(input: T): T {
+  if (Array.isArray(input)) {
+    return input
+      .map((item) => stripUndefinedDeep(item))
+      .filter((item) => item !== undefined) as unknown as T;
+  }
+  if (input !== null && typeof input === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(input as Record<string, any>)) {
+      if (v !== undefined && v !== '') {
+        const cleaned = stripUndefinedDeep(v);
+        if (cleaned !== undefined) {
+          out[k] = cleaned;
+        }
+      }
+    }
+    return out as T;
+  }
+  return input;
+}
+
 export function resolveCanonicalUrl(explicitPath?: string): string {
   if (typeof window === 'undefined') {
-    return explicitPath ? `https://sbkhush.com${explicitPath}` : 'https://sbkhush.com';
+    const clean = explicitPath ? (explicitPath.startsWith('/') ? explicitPath : `/${explicitPath}`) : '/';
+    return `https://sbkhush.com${clean === '/' ? '/' : clean}`;
   }
-  const base = window.location.origin;
-  const path = explicitPath || window.location.pathname;
-  return `${base}${path}`;
+  const hostname = window.location.hostname.toLowerCase();
+  const base =
+    hostname === 'sbkhush.com' || hostname === 'www.sbkhush.com'
+      ? 'https://sbkhush.com'
+      : window.location.origin;
+  const rawPath = explicitPath || window.location.pathname || '/';
+  const normalizedPath = rawPath.length > 1 && rawPath.endsWith('/') ? rawPath.slice(0, -1) : rawPath;
+  return `${base}${normalizedPath}`;
 }
 
 /**
@@ -41,6 +85,7 @@ export function buildShopSeoTags(params: {
   categoryName?: string;
   searchQuery?: string;
   canonicalUrl?: string;
+  noindex?: boolean;
 }): GeneratedSeoTags {
   const {
     shop,
@@ -51,12 +96,13 @@ export function buildShopSeoTags(params: {
     categoryName,
     searchQuery,
     canonicalUrl = resolveCanonicalUrl(),
+    noindex = false,
   } = params;
 
   const storeName = (shop?.name || settings?.siteName || 'SB Khush Store').trim();
   const city = (shop?.city || settings?.city || 'Pakistan').trim();
   const storeLogo = shop?.logoUrl || settings?.logoUrl || '';
-  const storeOgImage = settings?.ogImageUrl || shop?.ogImageUrl || storeLogo || '';
+  const storeOgImage = settings?.ogImageUrl || shop?.ogImageUrl || storeLogo || DEFAULT_OG_IMAGE;
   const currency = settings?.currency || 'PKR';
 
   // 1. Product Detail SEO (Schema.org Product + Offer)
@@ -75,33 +121,36 @@ export function buildShopSeoTags(params: {
       siteName: storeName,
       ogType: 'product',
       imageUrl: productImage,
+      noindex,
       priceAmount: activePrice,
       priceCurrency: currency,
       availability: product.stock > 0 ? 'in stock' : 'out of stock',
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@type': 'Product',
-        name: product.title,
-        description: clampText(rawDesc, 200),
-        sku: product.sku,
-        image: productImage ? [productImage] : undefined,
-        brand: {
-          '@type': 'Brand',
-          name: product.brand || storeName,
-        },
-        offers: {
-          '@type': 'Offer',
-          url: canonicalUrl,
-          priceCurrency: currency,
-          price: String(activePrice),
-          availability:
-            product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-          seller: {
-            '@type': 'Store',
-            name: storeName,
-          },
-        },
-      },
+      jsonLd: noindex
+        ? {}
+        : stripUndefinedDeep({
+            '@context': 'https://schema.org',
+            '@type': 'Product',
+            name: product.title,
+            description: clampText(rawDesc, 200),
+            sku: product.sku,
+            image: productImage ? [productImage] : undefined,
+            brand: {
+              '@type': 'Brand',
+              name: product.brand || storeName,
+            },
+            offers: {
+              '@type': 'Offer',
+              url: canonicalUrl,
+              priceCurrency: currency,
+              price: String(activePrice),
+              availability:
+                product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+              seller: {
+                '@type': 'Store',
+                name: storeName,
+              },
+            },
+          }),
     };
   }
 
@@ -126,6 +175,10 @@ export function buildShopSeoTags(params: {
     settings?.aboutUs ||
     `Shop authentic products online from ${storeName} in ${city}. Nationwide Cash on Delivery, EasyPaisa, JazzCash & convenient store pickup across Pakistan.`;
 
+  const publicPhone = shop?.publicContactPhone || settings?.contactPhone;
+  const safePhone =
+    publicPhone && !PLACEHOLDER_PHONE_VALUES.has(publicPhone.trim()) ? publicPhone.trim() : undefined;
+
   return {
     title: clampText(rawTitle, 68),
     description: clampText(rawDesc, 160),
@@ -133,48 +186,191 @@ export function buildShopSeoTags(params: {
     siteName: storeName,
     ogType: 'website',
     imageUrl: storeOgImage || undefined,
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'Store',
-      name: storeName,
-      url: canonicalUrl,
-      image: storeOgImage || undefined,
-      description: clampText(rawDesc, 200),
-      telephone: shop?.publicContactPhone || settings?.contactPhone || undefined,
-      email: shop?.publicSupportEmail || settings?.contactEmail || undefined,
-      address: {
-        '@type': 'PostalAddress',
-        streetAddress: shop?.storefrontAddress || settings?.address || undefined,
-        addressLocality: city,
-        addressCountry: 'PK',
-      },
-    },
+    noindex,
+    jsonLd: noindex
+      ? {}
+      : stripUndefinedDeep({
+          '@context': 'https://schema.org',
+          '@type': 'Store',
+          name: storeName,
+          url: canonicalUrl,
+          image: storeOgImage || undefined,
+          description: clampText(rawDesc, 200),
+          telephone: safePhone,
+          email: shop?.publicSupportEmail || settings?.contactEmail || undefined,
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: shop?.storefrontAddress || settings?.address || undefined,
+            addressLocality: city,
+            addressCountry: 'PK',
+          },
+        }),
   };
 }
 
+export interface PlatformSeoOptions {
+  canonicalUrl?: string;
+  platformSettings?: Partial<PlatformSettings> | null;
+  pageTitle?: string;
+  pageDescription?: string;
+  noindex?: boolean;
+  plans?: SubscriptionPlan[];
+  faqs?: FaqSchemaItem[];
+  breadcrumbs?: BreadcrumbItem[];
+}
+
 export function buildPlatformSeoTags(
-  canonicalUrl = resolveCanonicalUrl('/'),
-  platformSettings?: {
-    platformName?: string;
-    seoTitle?: string;
-    seoDescription?: string;
-    ogImageUrl?: string;
-    logoUrl?: string;
-    currency?: string;
-    canonicalDomain?: string;
-  } | null
+  canonicalUrlOrOptions: string | PlatformSeoOptions = resolveCanonicalUrl('/'),
+  legacyPlatformSettings?: Partial<PlatformSettings> | null
 ): GeneratedSeoTags {
-  const siteName = (platformSettings?.platformName || 'SB Khush').trim();
+  const options: PlatformSeoOptions =
+    typeof canonicalUrlOrOptions === 'string'
+      ? {
+          canonicalUrl: canonicalUrlOrOptions,
+          platformSettings: legacyPlatformSettings,
+        }
+      : canonicalUrlOrOptions;
+
+  const platformSettings = options.platformSettings;
+  const siteName = (platformSettings?.platformName || BRAND.name).trim();
+  const baseUrl = 'https://sbkhush.com';
+  const rawCanonical = options.canonicalUrl || resolveCanonicalUrl('/');
+  const resolvedCanonical =
+    platformSettings?.canonicalDomain && rawCanonical === `${baseUrl}/`
+      ? platformSettings.canonicalDomain
+      : rawCanonical;
+
+  const isLegacyDefaultTitle =
+    (platformSettings?.seoTitle || '').trim() === 'SB Khush — Smart Business & Online Store SaaS';
+  const defaultTitle = 'SB Khush – Ecommerce Management Software & POS Platform';
   const title =
-    (platformSettings?.seoTitle || '').trim() ||
-    `${siteName} — Smart Business Management & Online Store SaaS`;
+    (options.pageTitle || '').trim() ||
+    (!isLegacyDefaultTitle ? (platformSettings?.seoTitle || '').trim() : '') ||
+    defaultTitle;
+
+  const defaultDesc =
+    'All-in-one ecommerce management software, POS software Pakistan, inventory tracking, customer Khata ledger & multi-vendor online store platform with EasyPaisa, JazzCash & COD.';
   const description =
+    (options.pageDescription || '').trim() ||
     (platformSettings?.seoDescription || '').trim() ||
-    'Manage products, stock inventory, POS billing, Khata credit ledger, and your own online storefront across Pakistan with COD, EasyPaisa, JazzCash & Self-Pickup.';
-  const resolvedCanonical = platformSettings?.canonicalDomain
-    ? platformSettings.canonicalDomain
-    : canonicalUrl;
-  const imageUrl = platformSettings?.ogImageUrl || platformSettings?.logoUrl || undefined;
+    defaultDesc;
+
+  const imageUrl =
+    platformSettings?.ogImageUrl || platformSettings?.logoUrl || DEFAULT_OG_IMAGE;
+
+  const supportEmail = (platformSettings?.supportEmail || BRAND.supportEmail).trim();
+  const rawPhone = (platformSettings?.supportPhone || '').trim();
+  const safePhone = rawPhone && !PLACEHOLDER_PHONE_VALUES.has(rawPhone) ? rawPhone : undefined;
+
+  const sameAs: string[] = [];
+  if (platformSettings?.socialLinks) {
+    for (const val of Object.values(platformSettings.socialLinks)) {
+      if (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) {
+        sameAs.push(val.trim());
+      }
+    }
+  }
+
+  const activePlans = (options.plans && options.plans.length > 0 ? options.plans : DEFAULT_SUBSCRIPTION_PLANS)
+    .filter((p) => p.isActive !== false);
+
+  const softwareOffers = activePlans.map((p) => ({
+    '@type': 'Offer',
+    name: p.name,
+    price: String(p.monthlyPrice ?? 0),
+    priceCurrency: platformSettings?.currency || 'PKR',
+    description: p.description,
+    url: `${baseUrl}/pricing`,
+  }));
+
+  const graphNodes: Record<string, any>[] = [
+    {
+      '@type': 'Organization',
+      '@id': `${baseUrl}/#organization`,
+      name: siteName,
+      url: `${baseUrl}/`,
+      logo: {
+        '@type': 'ImageObject',
+        url: DEFAULT_OG_IMAGE,
+      },
+      email: supportEmail,
+      telephone: safePhone,
+      sameAs: sameAs.length > 0 ? sameAs : undefined,
+      contactPoint: {
+        '@type': 'ContactPoint',
+        contactType: 'customer support',
+        email: supportEmail,
+        telephone: safePhone,
+        availableLanguage: ['English', 'Urdu'],
+      },
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${baseUrl}/#website`,
+      name: siteName,
+      url: `${baseUrl}/`,
+      publisher: { '@id': `${baseUrl}/#organization` },
+      inLanguage: 'en',
+    },
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${baseUrl}/#software`,
+      name: siteName,
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Web, Android, iOS',
+      url: `${baseUrl}/`,
+      image: imageUrl,
+      description: clampText(description, 220),
+      publisher: { '@id': `${baseUrl}/#organization` },
+      featureList: [
+        'Online Storefront Builder',
+        'Inventory Management Software',
+        'Counter POS & Barcode Billing',
+        'Customer Khata Credit Ledger',
+        'EasyPaisa, JazzCash, Bank Transfer & COD Checkout',
+        'Timed Self-Pickup Slots & OTP Verification',
+      ],
+      offers: softwareOffers.length > 0 ? softwareOffers : undefined,
+    },
+    {
+      '@type': 'WebPage',
+      '@id': `${resolvedCanonical}#webpage`,
+      url: resolvedCanonical,
+      name: clampText(title, 70),
+      description: clampText(description, 165),
+      isPartOf: { '@id': `${baseUrl}/#website` },
+      about: { '@id': `${baseUrl}/#software` },
+      inLanguage: 'en',
+    },
+  ];
+
+  if (options.faqs && options.faqs.length > 0) {
+    graphNodes.push({
+      '@type': 'FAQPage',
+      '@id': `${resolvedCanonical}#faq`,
+      mainEntity: options.faqs.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      })),
+    });
+  }
+
+  if (options.breadcrumbs && options.breadcrumbs.length > 0) {
+    graphNodes.push({
+      '@type': 'BreadcrumbList',
+      '@id': `${resolvedCanonical}#breadcrumbs`,
+      itemListElement: options.breadcrumbs.map((crumb, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: crumb.name,
+        item: crumb.url,
+      })),
+    });
+  }
 
   return {
     title: clampText(title, 70),
@@ -183,19 +379,33 @@ export function buildPlatformSeoTags(
     siteName,
     ogType: 'website',
     imageUrl,
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'WebApplication',
-      name: siteName,
-      applicationCategory: 'BusinessApplication',
-      operatingSystem: 'All',
-      description,
-      image: imageUrl,
-      offers: {
-        '@type': 'Offer',
-        price: '0',
-        priceCurrency: platformSettings?.currency || 'PKR',
-      },
-    },
+    noindex: Boolean(options.noindex),
+    jsonLd: options.noindex
+      ? {}
+      : stripUndefinedDeep({
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: siteName,
+          applicationCategory: 'BusinessApplication',
+          operatingSystem: 'Web, Android, iOS',
+          url: resolvedCanonical,
+          image: imageUrl,
+          description: clampText(description, 220),
+          publisher: {
+            '@type': 'Organization',
+            name: siteName,
+            url: `${baseUrl}/`,
+            email: supportEmail,
+            telephone: safePhone,
+            sameAs: sameAs.length > 0 ? sameAs : undefined,
+          },
+          offers: softwareOffers.length > 0 ? softwareOffers : undefined,
+        }),
+    extraJsonLd: options.noindex
+      ? undefined
+      : stripUndefinedDeep({
+          '@context': 'https://schema.org',
+          '@graph': graphNodes,
+        }),
   };
 }

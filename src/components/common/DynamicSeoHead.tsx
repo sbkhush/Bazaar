@@ -1,18 +1,36 @@
 import React, { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { PlatformSettings, Product, ShopPublic, StoreSettings } from '../../types';
-import { buildPlatformSeoTags, buildShopSeoTags, GeneratedSeoTags } from '../../utils/seo';
+import {
+  PlatformSettings,
+  Product,
+  ShopPublic,
+  StoreSettings,
+  SubscriptionPlan,
+} from '../../types';
+import {
+  BreadcrumbItem,
+  buildPlatformSeoTags,
+  buildShopSeoTags,
+  FaqSchemaItem,
+  GeneratedSeoTags,
+  resolveCanonicalUrl,
+} from '../../utils/seo';
+import { isNoIndexPath } from '../../utils/seoRoutes';
 
 interface DynamicSeoHeadProps {
   shop?: ShopPublic | null;
   settings?: Partial<StoreSettings> | null;
-  platformSettings?: PlatformSettings | null;
+  platformSettings?: Partial<PlatformSettings> | null;
   product?: Product | null;
   pageTitle?: string;
   pageDescription?: string;
   categoryName?: string;
   searchQuery?: string;
   mode?: 'shop' | 'platform';
+  noindex?: boolean;
+  plans?: SubscriptionPlan[];
+  faqs?: FaqSchemaItem[];
+  breadcrumbs?: BreadcrumbItem[];
 }
 
 function upsertMeta(selectorAttr: 'name' | 'property', key: string, content?: string) {
@@ -30,9 +48,13 @@ function upsertMeta(selectorAttr: 'name' | 'property', key: string, content?: st
   el.setAttribute('content', content);
 }
 
-function upsertCanonical(href: string) {
+function upsertCanonical(href?: string) {
   if (typeof document === 'undefined') return;
   let link = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+  if (!href) {
+    if (link) link.remove();
+    return;
+  }
   if (!link) {
     link = document.createElement('link');
     link.setAttribute('rel', 'canonical');
@@ -41,12 +63,16 @@ function upsertCanonical(href: string) {
   link.setAttribute('href', href);
 }
 
-function upsertJsonLd(data: Record<string, any>) {
+function upsertJsonLd(data?: Record<string, any>, scriptId = 'dynamic-seo-jsonld') {
   if (typeof document === 'undefined') return;
-  let script = document.head.querySelector('script#dynamic-seo-jsonld') as HTMLScriptElement | null;
+  let script = document.head.querySelector(`script#${scriptId}`) as HTMLScriptElement | null;
+  if (!data || Object.keys(data).length === 0) {
+    if (script) script.remove();
+    return;
+  }
   if (!script) {
     script = document.createElement('script');
-    script.id = 'dynamic-seo-jsonld';
+    script.id = scriptId;
     script.type = 'application/ld+json';
     document.head.appendChild(script);
   }
@@ -58,7 +84,12 @@ export function applySeoTagsToDocument(tags: GeneratedSeoTags): void {
   document.title = tags.title;
 
   upsertMeta('name', 'description', tags.description);
-  upsertCanonical(tags.canonicalUrl);
+  upsertMeta(
+    'name',
+    'robots',
+    tags.noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'
+  );
+  upsertCanonical(tags.noindex ? undefined : tags.canonicalUrl);
 
   // OpenGraph Tags
   upsertMeta('property', 'og:type', tags.ogType);
@@ -86,7 +117,8 @@ export function applySeoTagsToDocument(tags: GeneratedSeoTags): void {
   upsertMeta('name', 'twitter:image', tags.imageUrl);
 
   // Schema.org Structured Data
-  upsertJsonLd(tags.jsonLd);
+  upsertJsonLd(tags.noindex ? undefined : tags.jsonLd, 'dynamic-seo-jsonld');
+  upsertJsonLd(tags.noindex ? undefined : tags.extraJsonLd, 'dynamic-seo-jsonld-graph');
 }
 
 export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
@@ -99,18 +131,29 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
   categoryName,
   searchQuery,
   mode = 'shop',
+  noindex,
+  plans,
+  faqs,
+  breadcrumbs,
 }) => {
   const location = useLocation();
+  const effectiveNoindex = noindex !== undefined ? noindex : isNoIndexPath(location.pathname);
 
   useEffect(() => {
-    const canonicalUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}${window.location.pathname}`
-        : `https://sbkhush.com${location.pathname}`;
+    const canonicalUrl = resolveCanonicalUrl(location.pathname);
 
     const tags =
       mode === 'platform'
-        ? buildPlatformSeoTags(canonicalUrl, platformSettings)
+        ? buildPlatformSeoTags({
+            canonicalUrl,
+            platformSettings,
+            pageTitle,
+            pageDescription,
+            noindex: effectiveNoindex,
+            plans,
+            faqs,
+            breadcrumbs,
+          })
         : buildShopSeoTags({
             shop,
             settings,
@@ -120,11 +163,13 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
             categoryName,
             searchQuery,
             canonicalUrl,
+            noindex: effectiveNoindex,
           });
 
     applySeoTagsToDocument(tags);
   }, [
     mode,
+    effectiveNoindex,
     shop?.id,
     shop?.name,
     shop?.city,
@@ -145,6 +190,8 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
     platformSettings?.ogImageUrl,
     platformSettings?.logoUrl,
     platformSettings?.canonicalDomain,
+    platformSettings?.supportEmail,
+    platformSettings?.supportPhone,
     product?.id,
     product?.title,
     product?.regularPrice,
@@ -154,6 +201,9 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
     pageDescription,
     categoryName,
     searchQuery,
+    plans,
+    faqs,
+    breadcrumbs,
     location.pathname,
   ]);
 

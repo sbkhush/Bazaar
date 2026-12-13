@@ -10,7 +10,7 @@ import { DynamicSeoHead } from '../components/common/DynamicSeoHead';
 import { PublicNavbar } from './components/PublicNavbar';
 import { Hero3DShowcase } from './components/Hero3DShowcase';
 import { FeaturesAndSolutionsSection } from './components/FeaturesAndSolutionsSection';
-import { ShowcaseAndPricingSection } from './components/ShowcaseAndPricingSection';
+import { PLATFORM_FAQ_ITEMS, ShowcaseAndPricingSection } from './components/ShowcaseAndPricingSection';
 
 export const PlatformLandingPage: React.FC = () => {
   const [plans, setPlans] = useState<SubscriptionPlan[]>(() =>
@@ -46,7 +46,12 @@ export const PlatformLandingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
-      <DynamicSeoHead mode="platform" platformSettings={platformSettings} />
+      <DynamicSeoHead
+        mode="platform"
+        platformSettings={platformSettings}
+        plans={plans}
+        faqs={PLATFORM_FAQ_ITEMS}
+      />
       <PublicNavbar platformSettings={platformSettings} />
       <main className="flex-1">
         <Hero3DShowcase announcement={platformSettings.announcement} />

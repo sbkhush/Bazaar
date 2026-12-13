@@ -11,6 +11,7 @@ import { getPlatformSettings } from '../services/platformService';
 import { PlatformSettings } from '../types';
 import { DynamicSeoHead } from '../components/common/DynamicSeoHead';
 import { PublicNavbar } from '../platform/components/PublicNavbar';
+import { PlatformFooter } from '../platform/components/ShowcaseAndPricingSection';
 import { BrandLogo } from '../components/common/BrandLogo';
 
 interface PlatformLegalPageProps {
@@ -44,11 +45,12 @@ export const PlatformLegalPage: React.FC<PlatformLegalPageProps> = ({ type }) =>
   const customBody = isPrivacy
     ? platformSettings.privacyPolicyContent
     : platformSettings.termsContent;
-  const body = customBody && customBody.trim()
-    ? customBody.trim()
-    : isPrivacy
-      ? DEFAULT_PLATFORM_PRIVACY_POLICY
-      : DEFAULT_PLATFORM_TERMS;
+  const body =
+    customBody && customBody.trim()
+      ? customBody.trim()
+      : isPrivacy
+        ? DEFAULT_PLATFORM_PRIVACY_POLICY
+        : DEFAULT_PLATFORM_TERMS;
 
   const updatedLabel = platformSettings.legalUpdatedAt
     ? new Date(platformSettings.legalUpdatedAt).toLocaleDateString('en-PK', {
@@ -58,22 +60,30 @@ export const PlatformLegalPage: React.FC<PlatformLegalPageProps> = ({ type }) =>
       })
     : 'Production Release';
 
+  const pageUrl = isPrivacy
+    ? 'https://sbkhush.com/privacy-policy'
+    : 'https://sbkhush.com/terms-and-conditions';
+
   return (
-    <div className="min-h-screen bg-[#070B19] text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
       <DynamicSeoHead
         mode="platform"
         platformSettings={platformSettings}
-        pageTitle={`${title} — ${brandName}`}
+        pageTitle={`${title} | ${brandName}`}
         pageDescription={body.replace(/\s+/g, ' ').slice(0, 155)}
+        breadcrumbs={[
+          { name: 'Home', url: 'https://sbkhush.com/' },
+          { name: title, url: pageUrl },
+        ]}
       />
       <PublicNavbar platformSettings={platformSettings} />
 
-      <main className="flex-1 pt-28 pb-20 px-4 sm:px-6 lg:px-8">
+      <main className="flex-1 py-12 sm:py-16 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 text-xs font-semibold text-slate-300 hover:text-white transition"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#475569] hover:text-[#0F172A] transition"
             >
               <ArrowLeft className="w-4 h-4" />
               Back to {brandName} Home
@@ -81,23 +91,23 @@ export const PlatformLegalPage: React.FC<PlatformLegalPageProps> = ({ type }) =>
             <div className="flex items-center gap-2 text-xs">
               <Link
                 to={isPrivacy ? '/terms-and-conditions' : '/privacy-policy'}
-                className="px-3.5 py-1.5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 font-semibold transition"
+                className="px-3.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#065F46] text-[#0F172A] font-semibold transition"
               >
                 {isPrivacy ? 'Read Terms & Conditions' : 'Read Privacy Policy'}
               </Link>
               <Link
                 to="/register"
-                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-violet-600 text-white font-bold transition"
+                className="px-3.5 py-1.5 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white font-semibold transition"
               >
-                Start Free Store
+                Start Free Trial
               </Link>
             </div>
           </div>
 
-          <div className="rounded-3xl border border-white/10 bg-[#0D1326] p-6 sm:p-10 shadow-2xl space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-white/10">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 sm:p-10 shadow-xs space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-6 border-b border-[#E2E8F0]">
               <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-300">
+                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#065F46]">
                   {isPrivacy ? (
                     <ShieldCheck className="w-4 h-4" />
                   ) : (
@@ -105,47 +115,49 @@ export const PlatformLegalPage: React.FC<PlatformLegalPageProps> = ({ type }) =>
                   )}
                   <span>Platform Legal Governance · {BRAND.domain}</span>
                 </div>
-                <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+                <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A]">
                   {title}
                 </h1>
-                <p className="text-xs text-slate-400">
-                  Last Updated: <span className="text-slate-200 font-semibold">{updatedLabel}</span>{' '}
+                <p className="text-xs text-[#475569]">
+                  Last Updated: <span className="text-[#0F172A] font-semibold">{updatedLabel}</span>{' '}
                   · Support:{' '}
                   <a
                     href={`mailto:${platformSettings.supportEmail || BRAND.supportEmail}`}
-                    className="text-cyan-300 hover:underline"
+                    className="text-[#065F46] font-semibold hover:underline"
                   >
                     {platformSettings.supportEmail || BRAND.supportEmail}
                   </a>
                 </p>
               </div>
-              <BrandLogo variant="compact" tone="light" size="sm" />
+              <BrandLogo variant="compact" tone="dark" size="sm" />
             </div>
 
             {loading ? (
-              <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-400">
-                <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+              <div className="py-12 flex items-center justify-center gap-2 text-xs text-[#475569]">
+                <Loader2 className="w-4 h-4 animate-spin text-[#065F46]" />
                 Loading platform legal policy...
               </div>
             ) : (
-              <div className="text-xs sm:text-sm text-slate-200 leading-7 whitespace-pre-line font-normal">
+              <div className="text-xs sm:text-sm text-[#475569] leading-7 whitespace-pre-line font-normal">
                 {body}
               </div>
             )}
 
-            <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] text-slate-400">
+            <div className="pt-6 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[11px] text-[#475569]">
               <p>
                 Looking for an individual store&apos;s customer policy? Open the Privacy Policy or
                 Terms link inside that store&apos;s footer (
-                <span className="font-mono text-slate-300">/s/shop-slug/privacy-policy</span>).
+                <span className="font-mono text-[#0F172A]">/s/shop-slug/privacy-policy</span>).
               </p>
-              <span className="shrink-0 text-slate-500">
+              <span className="shrink-0">
                 © {new Date().getFullYear()} {brandName}
               </span>
             </div>
           </div>
         </div>
       </main>
+
+      <PlatformFooter platformSettings={platformSettings} />
     </div>
   );
 };
