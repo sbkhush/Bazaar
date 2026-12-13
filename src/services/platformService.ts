@@ -296,6 +296,42 @@ export function getShopSubscriptionStatus(shop?: Shop | null, gracePeriodDays = 
 // SUBSCRIPTION PLANS & PLATFORM SETTINGS
 // ====================================================
 
+const ACTIVE_PLANS_CACHE_KEY = 'sbkhush_active_plans_cache_v1';
+
+export function getCachedActiveSubscriptionPlans(): SubscriptionPlan[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_PLANS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is SubscriptionPlan =>
+        Boolean(item && typeof item === 'object' && typeof item.id === 'string' && typeof item.name === 'string')
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeActiveSubscriptionPlansCache(plans: SubscriptionPlan[]): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(ACTIVE_PLANS_CACHE_KEY, JSON.stringify(plans));
+  } catch {
+    // Ignore storage quota or private-browsing errors
+  }
+}
+
+export function clearActiveSubscriptionPlansCache(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(ACTIVE_PLANS_CACHE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export async function getSubscriptionPlans(activeOnly = false): Promise<SubscriptionPlan[]> {
   try {
     const snap = await getDocs(collection(db, 'platform_plans'));
@@ -309,7 +345,9 @@ export async function getSubscriptionPlans(activeOnly = false): Promise<Subscrip
       list.push({ ...(d.data() as SubscriptionPlan), id: d.id });
     });
     const sorted = list.sort((a, b) => (a.order || 0) - (b.order || 0));
-    return activeOnly ? sorted.filter((p) => p.isActive) : sorted;
+    const activePlans = sorted.filter((p) => p.isActive);
+    writeActiveSubscriptionPlansCache(activePlans);
+    return activeOnly ? activePlans : sorted;
   } catch (err) {
     console.warn('Could not load subscription plans from Firestore, using defaults:', err);
     return activeOnly
@@ -361,6 +399,7 @@ export async function saveSubscriptionPlan(plan: Partial<SubscriptionPlan>): Pro
 
   try {
     await setDoc(doc(db, 'platform_plans', id), payload, { merge: true });
+    clearActiveSubscriptionPlansCache();
     await logPlatformActivity('Updated Plan', 'plan', id, `Saved plan ${payload.name} (Rs. ${payload.monthlyPrice}/mo)`);
     return id;
   } catch (err) {
@@ -376,6 +415,7 @@ export async function deleteSubscriptionPlan(planId: string): Promise<void> {
   }
   try {
     await deleteDoc(doc(db, 'platform_plans', planId));
+    clearActiveSubscriptionPlansCache();
     await logPlatformActivity('Deleted Plan', 'plan', planId, `Deleted plan ${planId}`);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `platform_plans/${planId}`);

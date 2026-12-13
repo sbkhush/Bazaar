@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { PlatformSettings, SubscriptionPlan, ShopPublic } from '../types';
 import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS } from '../data/seedData';
 import {
+  getCachedActiveSubscriptionPlans,
   getSubscriptionPlans,
   getActiveDirectoryShopsPublic,
   getPlatformSettings,
@@ -13,8 +14,9 @@ import { FeaturesAndSolutionsSection } from './components/FeaturesAndSolutionsSe
 import { PLATFORM_FAQ_ITEMS, ShowcaseAndPricingSection } from './components/ShowcaseAndPricingSection';
 
 export const PlatformLandingPage: React.FC = () => {
-  const [plans, setPlans] = useState<SubscriptionPlan[]>(() =>
-    DEFAULT_SUBSCRIPTION_PLANS.filter((p) => p.isActive)
+  const [plans, setPlans] = useState<SubscriptionPlan[]>(() => getCachedActiveSubscriptionPlans());
+  const [plansLoading, setPlansLoading] = useState<boolean>(
+    () => getCachedActiveSubscriptionPlans().length === 0
   );
   const [shops, setShops] = useState<ShopPublic[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
@@ -23,9 +25,15 @@ export const PlatformLandingPage: React.FC = () => {
     let active = true;
     getSubscriptionPlans(true)
       .then((loaded) => {
-        if (active && loaded.length > 0) setPlans(loaded);
+        if (!active) return;
+        setPlans(loaded);
+        setPlansLoading(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!active) return;
+        setPlans((prev) => (prev.length > 0 ? prev : DEFAULT_SUBSCRIPTION_PLANS.filter((p) => p.isActive)));
+        setPlansLoading(false);
+      });
 
     getActiveDirectoryShopsPublic()
       .then((loadedShops) => {
@@ -58,6 +66,7 @@ export const PlatformLandingPage: React.FC = () => {
         <FeaturesAndSolutionsSection />
         <ShowcaseAndPricingSection
           plans={plans}
+          plansLoading={plansLoading}
           shops={shops}
           platformSettings={platformSettings}
         />

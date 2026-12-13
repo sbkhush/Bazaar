@@ -50,6 +50,7 @@ function renderPlatformSocialIcon(platform: SocialPlatformKey) {
 
 interface ShowcaseAndPricingSectionProps {
   plans: SubscriptionPlan[];
+  plansLoading?: boolean;
   shops: ShopPublic[];
   platformSettings?: PlatformSettings | null;
 }
@@ -231,6 +232,7 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
 
 export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps> = ({
   plans,
+  plansLoading = false,
   shops,
   platformSettings,
 }) => {
@@ -419,8 +421,39 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
             </div>
           </div>
 
-          <div className={`grid gap-6 items-stretch ${planGridClass}`}>
-            {plans.map((plan) => {
+          <div
+            className={`grid gap-6 items-stretch ${
+              plansLoading && plans.length === 0 ? 'grid-cols-1 md:grid-cols-3' : planGridClass
+            }`}
+          >
+            {plansLoading && plans.length === 0 ? (
+              [0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  className="rounded-xl p-6 sm:p-7 bg-white border border-[#E2E8F0] flex flex-col justify-between min-h-[420px]"
+                >
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <div className="h-5 w-32 rounded bg-slate-100" />
+                      <div className="h-3 w-full rounded bg-slate-100" />
+                      <div className="h-3 w-3/4 rounded bg-slate-100" />
+                    </div>
+                    <div className="pt-2 pb-4 border-b border-[#E2E8F0]">
+                      <div className="h-8 w-28 rounded bg-slate-100" />
+                    </div>
+                    <div className="space-y-2.5 pt-1">
+                      <div className="h-3.5 w-4/5 rounded bg-slate-100" />
+                      <div className="h-3.5 w-3/4 rounded bg-slate-100" />
+                      <div className="h-3.5 w-5/6 rounded bg-slate-100" />
+                      <div className="h-3.5 w-2/3 rounded bg-slate-100" />
+                    </div>
+                  </div>
+                  <div className="mt-7 h-10 w-full rounded-lg bg-slate-100" />
+                </div>
+              ))
+            ) : (
+              plans.map((plan) => {
               const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
               const isHighlighted = Boolean(plan.isPopular);
               return (
@@ -552,7 +585,8 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                   </Link>
                 </div>
               );
-            })}
+              })
+            )}
           </div>
         </div>
       </section>

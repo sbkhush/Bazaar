@@ -21,7 +21,11 @@ import {
 } from 'lucide-react';
 import { BRAND } from '../config/brand';
 import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS, formatPKR } from '../data/seedData';
-import { getPlatformSettings, getSubscriptionPlans } from '../services/platformService';
+import {
+  getCachedActiveSubscriptionPlans,
+  getPlatformSettings,
+  getSubscriptionPlans,
+} from '../services/platformService';
 import { PlatformSettings, SubscriptionPlan } from '../types';
 import { DynamicSeoHead } from '../components/common/DynamicSeoHead';
 import { PublicNavbar } from '../platform/components/PublicNavbar';
@@ -43,7 +47,10 @@ const BreadcrumbNav: React.FC<{ currentLabel: string }> = ({ currentLabel }) => 
 function usePlatformShellData(loadPlans = false) {
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
   const [plans, setPlans] = useState<SubscriptionPlan[]>(() =>
-    DEFAULT_SUBSCRIPTION_PLANS.filter((p) => p.isActive)
+    loadPlans ? getCachedActiveSubscriptionPlans() : []
+  );
+  const [plansLoading, setPlansLoading] = useState<boolean>(() =>
+    loadPlans ? getCachedActiveSubscriptionPlans().length === 0 : false
   );
 
   useEffect(() => {
@@ -57,16 +64,24 @@ function usePlatformShellData(loadPlans = false) {
     if (loadPlans) {
       getSubscriptionPlans(true)
         .then((loaded) => {
-          if (active && loaded.length > 0) setPlans(loaded);
+          if (!active) return;
+          setPlans(loaded);
+          setPlansLoading(false);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!active) return;
+          setPlans((prev) =>
+            prev.length > 0 ? prev : DEFAULT_SUBSCRIPTION_PLANS.filter((p) => p.isActive)
+          );
+          setPlansLoading(false);
+        });
     }
     return () => {
       active = false;
     };
   }, [loadPlans]);
 
-  return { platformSettings, plans };
+  return { platformSettings, plans, plansLoading };
 }
 
 /* ========================================================================== */
@@ -232,7 +247,7 @@ export const PlatformFeaturesPage: React.FC = () => {
 /* /pricing                                                                   */
 /* ========================================================================== */
 export const PlatformPricingPage: React.FC = () => {
-  const { platformSettings, plans } = usePlatformShellData(true);
+  const { platformSettings, plans, plansLoading } = usePlatformShellData(true);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
   const brandName = (platformSettings.platformName || BRAND.name).trim();
 
@@ -306,8 +321,39 @@ export const PlatformPricingPage: React.FC = () => {
             </div>
           </div>
 
-          <div className={`grid gap-6 items-stretch ${planGridClass}`}>
-            {plans.map((plan) => {
+          <div
+            className={`grid gap-6 items-stretch ${
+              plansLoading && plans.length === 0 ? 'grid-cols-1 md:grid-cols-3' : planGridClass
+            }`}
+          >
+            {plansLoading && plans.length === 0 ? (
+              [0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  aria-hidden="true"
+                  className="rounded-xl p-6 sm:p-7 bg-white border border-[#E2E8F0] flex flex-col justify-between min-h-[420px]"
+                >
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <div className="h-5 w-32 rounded bg-slate-100" />
+                      <div className="h-3 w-full rounded bg-slate-100" />
+                      <div className="h-3 w-3/4 rounded bg-slate-100" />
+                    </div>
+                    <div className="pt-2 pb-4 border-b border-[#E2E8F0]">
+                      <div className="h-8 w-28 rounded bg-slate-100" />
+                    </div>
+                    <div className="space-y-2.5 pt-1">
+                      <div className="h-3.5 w-4/5 rounded bg-slate-100" />
+                      <div className="h-3.5 w-3/4 rounded bg-slate-100" />
+                      <div className="h-3.5 w-5/6 rounded bg-slate-100" />
+                      <div className="h-3.5 w-2/3 rounded bg-slate-100" />
+                    </div>
+                  </div>
+                  <div className="mt-7 h-10 w-full rounded-lg bg-slate-100" />
+                </div>
+              ))
+            ) : (
+              plans.map((plan) => {
               const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
               const isHighlighted = Boolean(plan.isPopular);
               return (
@@ -429,7 +475,8 @@ export const PlatformPricingPage: React.FC = () => {
                   </Link>
                 </section>
               );
-            })}
+              })
+            )}
           </div>
         </div>
       </main>

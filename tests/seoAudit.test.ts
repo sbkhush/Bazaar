@@ -217,4 +217,22 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     ).not.toThrow();
     expect(() => trackContactSubmission({ scope: 'platform' })).not.toThrow();
   });
+
+  it('prevents 5-to-3 pricing card flash by avoiding eager DEFAULT_SUBSCRIPTION_PLANS state and supporting localStorage cache', async () => {
+    const landingSrc = fs.readFileSync(path.join(ROOT, 'src/platform/PlatformLandingPage.tsx'), 'utf-8');
+    const seoPagesSrc = fs.readFileSync(path.join(ROOT, 'src/pages/PlatformSeoPages.tsx'), 'utf-8');
+    const showcaseSrc = fs.readFileSync(
+      path.join(ROOT, 'src/platform/components/ShowcaseAndPricingSection.tsx'),
+      'utf-8'
+    );
+
+    expect(landingSrc).toContain('getCachedActiveSubscriptionPlans()');
+    expect(landingSrc).not.toContain('useState<SubscriptionPlan[]>(() =>\n    DEFAULT_SUBSCRIPTION_PLANS');
+    expect(seoPagesSrc).toContain('getCachedActiveSubscriptionPlans()');
+    expect(showcaseSrc).toContain('plansLoading');
+    expect(showcaseSrc).not.toContain('animate-pulse');
+
+    const { getCachedActiveSubscriptionPlans } = await import('../src/services/platformService');
+    expect(getCachedActiveSubscriptionPlans()).toEqual([]);
+  });
 });
