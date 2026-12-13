@@ -141,4 +141,7 @@
   .no-print {
     display: none !important;
   }
+  body {
+    overflow: visible !important;
+  }
 }

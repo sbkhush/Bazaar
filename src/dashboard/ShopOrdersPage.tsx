@@ -89,6 +89,17 @@ export const ShopOrdersPage: React.FC = () => {
     loadOrders();
   }, [shopId]);
 
+  useEffect(() => {
+    if (!selectedOrder) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || saving) return;
+      if (document.querySelector('[aria-label="Payment receipt full preview"]')) return;
+      setSelectedOrder(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedOrder, saving]);
+
   const deliveryCount = orders.filter((o) => o.fulfillmentMethod !== 'self_pickup').length;
   const selfPickupCount = orders.filter((o) => o.fulfillmentMethod === 'self_pickup').length;
 
@@ -395,422 +406,508 @@ export const ShopOrdersPage: React.FC = () => {
 
       {/* Order Detail & Invoice Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full p-6 space-y-5 my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="order-details-modal-title"
+          onClick={() => {
+            if (!saving) setSelectedOrder(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-2 sm:p-4 overflow-hidden print:static print:inset-auto print:bg-transparent print:p-0 print:block"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-slate-200 w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden shadow-2xl print:max-h-none print:overflow-visible print:border-0 print:shadow-none"
+          >
+            {/* Fixed Accessible Header */}
+            <div className="shrink-0 px-4 sm:px-6 py-3.5 border-b border-slate-200 bg-white flex flex-wrap items-start sm:items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <h3
+                  id="order-details-modal-title"
+                  className="text-sm sm:text-base font-extrabold text-slate-900 break-words [overflow-wrap:anywhere]"
+                >
                   Invoice {selectedOrder.orderNumber}
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 break-words [overflow-wrap:anywhere]">
                   {shop?.name} · Placed {new Date(selectedOrder.createdAt).toLocaleString()}
                 </p>
               </div>
-              <div className="flex items-center gap-2 no-print">
+              <div className="flex items-center gap-2 shrink-0 no-print">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1 hover:bg-slate-50"
+                  className="px-2.5 sm:px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-50 text-slate-800 whitespace-nowrap"
                 >
-                  <Printer className="w-3.5 h-3.5" /> Print Invoice
+                  <Printer className="w-3.5 h-3.5 shrink-0" /> Print Invoice
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="text-slate-400 hover:text-slate-700"
+                  aria-label="Close order details modal"
+                  className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl">
-              <div>
-                <p className="font-bold text-slate-900 mb-1">Customer &amp; Shipping</p>
-                <p>{selectedOrder.customer.name}</p>
-                <p>{selectedOrder.customer.phone}</p>
-                <p>{selectedOrder.customer.address}, {selectedOrder.customer.city}</p>
-              </div>
-              <div>
-                <p className="font-bold text-slate-900 mb-1">Payment &amp; Fulfillment</p>
-                <p>{getFulfillmentLabel(selectedOrder.fulfillmentMethod)}</p>
-                <p>{getPaymentMethodLabel(selectedOrder.paymentMethod, selectedOrder.fulfillmentMethod)}</p>
-                {(selectedOrder.paymentReference || selectedOrder.bankSlipReference) && (
-                  <p className="font-mono mt-1">
-                    TID/Ref: <strong>{selectedOrder.paymentReference || selectedOrder.bankSlipReference}</strong>
+            {/* Internally Scrollable Modal Content */}
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-4 sm:space-y-5 print:overflow-visible print:p-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-3.5 sm:p-4 rounded-xl border border-slate-100">
+                <div className="min-w-0 space-y-1">
+                  <p className="font-bold text-slate-900">Customer &amp; Shipping</p>
+                  <p className="font-semibold text-slate-800 break-words [overflow-wrap:anywhere]">
+                    {selectedOrder.customer.name}
                   </p>
-                )}
-                {selectedOrder.senderAccountNumber && (
-                  <p>Sender Account: {selectedOrder.senderAccountNumber}</p>
-                )}
-                {selectedOrder.fulfillmentMethod === 'self_pickup' && selectedOrder.pickupDetails && (
-                  <div className="mt-2 pt-2 border-t border-slate-200 space-y-1 text-[11px]">
-                    <div className="flex flex-wrap items-center justify-between gap-1">
-                      <p className="font-semibold text-emerald-900 flex items-center gap-1">
-                        <Store className="w-3.5 h-3.5" /> {selectedOrder.pickupDetails.locationName}
-                      </p>
-                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold text-[10px]">
-                        {derivePickupStatusFromOrderStatus(selectedOrder.orderStatus)}
-                      </span>
-                    </div>
-                    <p className="text-slate-600">{selectedOrder.pickupAddress || selectedOrder.pickupDetails.address}</p>
-                    {(selectedOrder.pickupDate || selectedOrder.pickupDetails.pickupDate) && (
-                      <p className="text-slate-700 tabular-nums flex items-center gap-1">
-                        <Calendar className="w-3 h-3 text-emerald-700" />
-                        {selectedOrder.pickupDate || selectedOrder.pickupDetails.pickupDate} · {selectedOrder.pickupTimeSlot || selectedOrder.pickupDetails.pickupSlotLabel || selectedOrder.pickupDetails.preferredTime}
-                      </p>
-                    )}
-                    {selectedOrder.pickupDetails.preparationTime && (
-                      <p className="text-slate-600">
-                        Est. Prep Time: <strong className="text-slate-900">{selectedOrder.pickupDetails.preparationTime}</strong>
-                      </p>
-                    )}
-                    {(selectedOrder.pickupInstructions || selectedOrder.pickupDetails.instructions) && (
-                      <p className="text-slate-600 italic">
-                        {selectedOrder.pickupInstructions || selectedOrder.pickupDetails.instructions}
-                      </p>
-                    )}
-                    {selectedOrder.pickupDetails.mapUrl && (
-                      <a
-                        href={selectedOrder.pickupDetails.mapUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#065F46] font-semibold inline-flex items-center gap-1 hover:underline"
-                      >
-                        <MapPin className="w-3 h-3" /> Open Outlet Map
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {selectedOrder.paymentProofImage && (
-              <div className="space-y-1.5">
-                <p className="text-xs font-bold text-slate-800">Uploaded Payment Proof Receipt</p>
-                <PrivateReceiptImage
-                  src={selectedOrder.paymentProofImage}
-                  alt="Customer payment receipt"
-                  className="max-h-60 rounded-xl border border-slate-200 object-contain bg-slate-50"
-                />
-              </div>
-            )}
-
-            <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
-              <div className="divide-y divide-slate-100">
-                {selectedOrder.items.map((item, idx) => (
-                  <div key={idx} className="p-3 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="font-bold text-slate-900">{item.title}</p>
-                      <p className="text-[11px] text-slate-500">Qty: {item.quantity}</p>
-                    </div>
-                    <p className="font-bold tabular-nums">{formatPKR(item.price * item.quantity)}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="bg-slate-50 p-3 border-t border-slate-200 flex justify-between font-extrabold text-sm tabular-nums">
-                <span>Total Payable</span>
-                <span>{formatPKR(selectedOrder.total)}</span>
-              </div>
-            </div>
-
-            {modalNotice && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2 no-print">
-                <CheckCircle2 className="w-4 h-4 shrink-0" /> {modalNotice}
-              </div>
-            )}
-
-            {errorMsg && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium flex items-center gap-2 no-print">
-                <AlertCircle className="w-4 h-4 shrink-0" /> {errorMsg}
-              </div>
-            )}
-
-            {!isReadOnly && selectedOrder.fulfillmentMethod === 'self_pickup' && (
-              <div className="pt-4 border-t border-slate-200 space-y-4 text-xs no-print">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h4 className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                      <PackageCheck className="w-4 h-4 text-[#065F46]" /> Self-Pickup Counter Workflow
-                    </h4>
-                    <p className="text-[11px] text-slate-500">
-                      Advance preparation status and verify customer 6-digit Pickup OTP at handover.
+                  <p className="text-slate-700 break-words [overflow-wrap:anywhere] tabular-nums">
+                    {selectedOrder.customer.phone}
+                  </p>
+                  {selectedOrder.customer.email && (
+                    <p className="text-slate-600 break-words [overflow-wrap:anywhere]">
+                      {selectedOrder.customer.email}
                     </p>
-                  </div>
-                  <div className="text-[11px] text-slate-600 tabular-nums">
-                    Payment:{' '}
-                    <span className={`font-bold uppercase ${selectedOrder.paymentStatus === 'paid' ? 'text-emerald-700' : 'text-amber-700'}`}>
-                      {selectedOrder.paymentStatus}
-                    </span>
-                    {' · '}
-                    Stock:{' '}
-                    <span className="font-bold text-slate-900">
-                      {selectedOrder.stockDeducted ? 'Deducted' : 'Pending Handover'}
-                    </span>
-                  </div>
+                  )}
+                  <p className="text-slate-600 break-words [overflow-wrap:anywhere]">
+                    {selectedOrder.customer.address}, {selectedOrder.customer.city}
+                  </p>
                 </div>
+                <div className="min-w-0 space-y-1">
+                  <p className="font-bold text-slate-900">Payment &amp; Fulfillment</p>
+                  <p className="text-slate-800 break-words [overflow-wrap:anywhere]">
+                    {getFulfillmentLabel(selectedOrder.fulfillmentMethod)}
+                  </p>
+                  <p className="text-slate-700 break-words [overflow-wrap:anywhere]">
+                    {getPaymentMethodLabel(selectedOrder.paymentMethod, selectedOrder.fulfillmentMethod)}
+                  </p>
+                  {(selectedOrder.paymentReference || selectedOrder.bankSlipReference) && (
+                    <p className="font-mono mt-1 text-slate-800 break-words [overflow-wrap:anywhere]">
+                      TID/Ref:{' '}
+                      <strong className="break-all">
+                        {selectedOrder.paymentReference || selectedOrder.bankSlipReference}
+                      </strong>
+                    </p>
+                  )}
+                  {selectedOrder.senderAccountNumber && (
+                    <p className="text-slate-700 break-words [overflow-wrap:anywhere]">
+                      Sender Account: {selectedOrder.senderAccountNumber}
+                    </p>
+                  )}
+                  {selectedOrder.fulfillmentMethod === 'self_pickup' && selectedOrder.pickupDetails && (
+                    <div className="mt-2 pt-2 border-t border-slate-200 space-y-1 text-[11px] min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <p className="font-semibold text-emerald-900 flex items-center gap-1 min-w-0 break-words [overflow-wrap:anywhere]">
+                          <Store className="w-3.5 h-3.5 shrink-0" />
+                          <span className="min-w-0 break-words">{selectedOrder.pickupDetails.locationName}</span>
+                        </p>
+                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold text-[10px] shrink-0">
+                          {derivePickupStatusFromOrderStatus(selectedOrder.orderStatus)}
+                        </span>
+                      </div>
+                      <p className="text-slate-600 break-words [overflow-wrap:anywhere]">
+                        {selectedOrder.pickupAddress || selectedOrder.pickupDetails.address}
+                      </p>
+                      {(selectedOrder.pickupDate || selectedOrder.pickupDetails.pickupDate) && (
+                        <p className="text-slate-700 tabular-nums flex items-start gap-1 min-w-0">
+                          <Calendar className="w-3 h-3 text-emerald-700 shrink-0 mt-0.5" />
+                          <span className="min-w-0 break-words [overflow-wrap:anywhere]">
+                            {selectedOrder.pickupDate || selectedOrder.pickupDetails.pickupDate} ·{' '}
+                            {selectedOrder.pickupTimeSlot ||
+                              selectedOrder.pickupDetails.pickupSlotLabel ||
+                              selectedOrder.pickupDetails.preferredTime}
+                          </span>
+                        </p>
+                      )}
+                      {selectedOrder.pickupDetails.preparationTime && (
+                        <p className="text-slate-600 break-words [overflow-wrap:anywhere]">
+                          Est. Prep Time:{' '}
+                          <strong className="text-slate-900">{selectedOrder.pickupDetails.preparationTime}</strong>
+                        </p>
+                      )}
+                      {(selectedOrder.pickupInstructions || selectedOrder.pickupDetails.instructions) && (
+                        <p className="text-slate-600 italic break-words [overflow-wrap:anywhere]">
+                          {selectedOrder.pickupInstructions || selectedOrder.pickupDetails.instructions}
+                        </p>
+                      )}
+                      {selectedOrder.pickupDetails.mapUrl && (
+                        <a
+                          href={selectedOrder.pickupDetails.mapUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#065F46] font-semibold inline-flex items-center gap-1 hover:underline break-all"
+                        >
+                          <MapPin className="w-3 h-3 shrink-0" /> Open Outlet Map
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
 
-                {/* Progress Timeline Strip */}
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                  {PICKUP_STEPS.map((step, idx) => {
-                    const effectiveStatus = selectedOrder.orderStatus === 'Confirmed' ? 'Accepted' : selectedOrder.orderStatus;
-                    const currentIdx = PICKUP_STEPS.indexOf(effectiveStatus as OrderStatus);
-                    const reached = currentIdx >= idx;
-                    return (
-                      <div
-                        key={step}
-                        className={`px-2 py-1.5 rounded-lg border text-center text-[10px] font-bold ${
-                          reached
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                            : 'bg-slate-50 border-slate-200 text-slate-400'
+              {selectedOrder.paymentProofImage && (
+                <div className="space-y-1.5 min-w-0">
+                  <p className="text-xs font-bold text-slate-800">Uploaded Payment Proof Receipt</p>
+                  <PrivateReceiptImage
+                    src={selectedOrder.paymentProofImage}
+                    alt={`Payment receipt for ${selectedOrder.orderNumber}`}
+                    className="max-h-56 w-auto max-w-full rounded-xl border border-slate-200 object-contain bg-slate-50"
+                    enablePreview
+                  />
+                </div>
+              )}
+
+              <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
+                <div className="divide-y divide-slate-100">
+                  {selectedOrder.items.map((item, idx) => (
+                    <div key={idx} className="p-3 flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-bold text-slate-900 break-words [overflow-wrap:anywhere]">{item.title}</p>
+                        {item.selectedVariants && Object.keys(item.selectedVariants).length > 0 && (
+                          <p className="text-[11px] text-slate-500 mt-0.5 break-words [overflow-wrap:anywhere]">
+                            {Object.entries(item.selectedVariants)
+                              .map(([k, v]) => `${k}: ${v}`)
+                              .join(' · ')}
+                          </p>
+                        )}
+                        <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">Qty: {item.quantity}</p>
+                      </div>
+                      <p className="font-bold tabular-nums shrink-0 text-right">
+                        {formatPKR(item.price * item.quantity)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-slate-50 p-3 border-t border-slate-200 flex items-center justify-between gap-3 font-extrabold text-sm tabular-nums">
+                  <span>Total Payable</span>
+                  <span className="shrink-0">{formatPKR(selectedOrder.total)}</span>
+                </div>
+              </div>
+
+              {selectedOrder.notes && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs min-w-0">
+                  <p className="font-bold text-slate-800 mb-0.5">Order Notes</p>
+                  <p className="text-slate-600 break-words [overflow-wrap:anywhere]">{selectedOrder.notes}</p>
+                </div>
+              )}
+
+              {modalNotice && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-start gap-2 no-print">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span className="min-w-0 break-words">{modalNotice}</span>
+                </div>
+              )}
+
+              {errorMsg && (
+                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium flex items-start gap-2 no-print">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span className="min-w-0 break-words">{errorMsg}</span>
+                </div>
+              )}
+
+              {!isReadOnly && selectedOrder.fulfillmentMethod === 'self_pickup' && (
+                <div className="pt-4 border-t border-slate-200 space-y-4 text-xs no-print min-w-0">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                        <PackageCheck className="w-4 h-4 text-[#065F46] shrink-0" />
+                        <span className="break-words">Self-Pickup Counter Workflow</span>
+                      </h4>
+                      <p className="text-[11px] text-slate-500 mt-0.5 break-words">
+                        Advance preparation status and verify customer 6-digit Pickup OTP at handover.
+                      </p>
+                    </div>
+                    <div className="text-[11px] text-slate-600 tabular-nums shrink-0">
+                      Payment:{' '}
+                      <span
+                        className={`font-bold uppercase ${
+                          selectedOrder.paymentStatus === 'paid' ? 'text-emerald-700' : 'text-amber-700'
                         }`}
                       >
-                        {idx + 1}. {step}
-                      </div>
-                    );
-                  })}
-                </div>
+                        {selectedOrder.paymentStatus}
+                      </span>
+                      {' · '}
+                      Stock:{' '}
+                      <span className="font-bold text-slate-900">
+                        {selectedOrder.stockDeducted ? 'Deducted' : 'Pending Handover'}
+                      </span>
+                    </div>
+                  </div>
 
-                {/* Optional staff note + step action buttons */}
-                {selectedOrder.orderStatus !== 'Cancelled' &&
-                  selectedOrder.orderStatus !== 'Returned' &&
-                  selectedOrder.orderStatus !== 'Refunded' && (
-                    <div className="space-y-3">
-                      {(selectedOrder.orderStatus === 'Pending' ||
-                        selectedOrder.orderStatus === 'Confirmed' ||
-                        selectedOrder.orderStatus === 'Accepted' ||
-                        selectedOrder.orderStatus === 'Preparing' ||
-                        selectedOrder.orderStatus === 'Collected') && (
-                        <input
-                          type="text"
-                          value={pickupNoteInput}
-                          onChange={(e) => setPickupNoteInput(e.target.value)}
-                          placeholder="Optional counter/packing note for pickup audit log..."
-                          className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
-                        />
-                      )}
+                  {/* Progress Timeline Strip */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-1.5">
+                    {PICKUP_STEPS.map((step, idx) => {
+                      const effectiveStatus =
+                        selectedOrder.orderStatus === 'Confirmed' ? 'Accepted' : selectedOrder.orderStatus;
+                      const currentIdx = PICKUP_STEPS.indexOf(effectiveStatus as OrderStatus);
+                      const reached = currentIdx >= idx;
+                      return (
+                        <div
+                          key={step}
+                          className={`px-2 py-1.5 rounded-lg border text-center text-[10px] font-bold break-words ${
+                            reached
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                              : 'bg-slate-50 border-slate-200 text-slate-400'
+                          }`}
+                        >
+                          {idx + 1}. {step}
+                        </div>
+                      );
+                    })}
+                  </div>
 
-                      <div className="flex flex-wrap gap-2">
-                        {(selectedOrder.orderStatus === 'Pending' || selectedOrder.orderStatus === 'Confirmed') && (
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => handlePickupTransition('Accepted')}
-                            className="px-3.5 py-2.5 bg-[#065F46] hover:bg-emerald-900 disabled:opacity-50 text-white rounded-lg font-bold whitespace-nowrap"
-                          >
-                            Accept Pickup Order
-                          </button>
-                        )}
+                  {/* Optional staff note + step action buttons */}
+                  {selectedOrder.orderStatus !== 'Cancelled' &&
+                    selectedOrder.orderStatus !== 'Returned' &&
+                    selectedOrder.orderStatus !== 'Refunded' && (
+                      <div className="space-y-3">
                         {(selectedOrder.orderStatus === 'Pending' ||
                           selectedOrder.orderStatus === 'Confirmed' ||
-                          selectedOrder.orderStatus === 'Accepted') && (
+                          selectedOrder.orderStatus === 'Accepted' ||
+                          selectedOrder.orderStatus === 'Preparing' ||
+                          selectedOrder.orderStatus === 'Collected') && (
+                          <input
+                            type="text"
+                            value={pickupNoteInput}
+                            onChange={(e) => setPickupNoteInput(e.target.value)}
+                            placeholder="Optional counter/packing note for pickup audit log..."
+                            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                          />
+                        )}
+
+                        <div className="flex flex-wrap gap-2">
+                          {(selectedOrder.orderStatus === 'Pending' || selectedOrder.orderStatus === 'Confirmed') && (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handlePickupTransition('Accepted')}
+                              className="px-3.5 py-2 bg-[#065F46] hover:bg-emerald-900 disabled:opacity-50 text-white rounded-lg font-bold"
+                            >
+                              Accept Pickup Order
+                            </button>
+                          )}
+                          {(selectedOrder.orderStatus === 'Pending' ||
+                            selectedOrder.orderStatus === 'Confirmed' ||
+                            selectedOrder.orderStatus === 'Accepted') && (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handlePickupTransition('Preparing')}
+                              className="px-3.5 py-2 bg-slate-900 hover:bg-black disabled:opacity-50 text-white rounded-lg font-bold"
+                            >
+                              Start Preparing
+                            </button>
+                          )}
+                          {(selectedOrder.orderStatus === 'Accepted' || selectedOrder.orderStatus === 'Preparing') && (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handlePickupTransition('Ready for Pickup')}
+                              className="px-3.5 py-2 bg-[#D97706] hover:bg-amber-700 disabled:opacity-50 text-white rounded-lg font-bold"
+                            >
+                              Mark Ready for Pickup
+                            </button>
+                          )}
+                          {selectedOrder.orderStatus === 'Collected' && (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handlePickupTransition('Completed')}
+                              className="px-3.5 py-2 bg-[#065F46] hover:bg-emerald-900 disabled:opacity-50 text-white rounded-lg font-bold"
+                            >
+                              Mark Completed
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={saving}
-                            onClick={() => handlePickupTransition('Preparing')}
-                            className="px-3.5 py-2.5 bg-slate-900 hover:bg-black disabled:opacity-50 text-white rounded-lg font-bold whitespace-nowrap"
+                            onClick={handleNotifyCustomer}
+                            className="px-3.5 py-2 border border-slate-300 text-slate-800 hover:bg-slate-50 disabled:opacity-50 rounded-lg font-bold inline-flex items-center gap-1.5"
                           >
-                            Start Preparing
+                            <Bell className="w-3.5 h-3.5 text-[#065F46] shrink-0" /> Notify Customer
                           </button>
-                        )}
-                        {(selectedOrder.orderStatus === 'Accepted' || selectedOrder.orderStatus === 'Preparing') && (
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => handlePickupTransition('Ready for Pickup')}
-                            className="px-3.5 py-2.5 bg-[#D97706] hover:bg-amber-700 disabled:opacity-50 text-white rounded-lg font-bold whitespace-nowrap"
-                          >
-                            Mark Ready for Pickup
-                          </button>
-                        )}
-                        {selectedOrder.orderStatus === 'Collected' && (
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => handlePickupTransition('Completed')}
-                            className="px-3.5 py-2.5 bg-[#065F46] hover:bg-emerald-900 disabled:opacity-50 text-white rounded-lg font-bold whitespace-nowrap"
-                          >
-                            Mark Completed
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={handleNotifyCustomer}
-                          className="px-3.5 py-2.5 border border-slate-300 text-slate-800 hover:bg-slate-50 disabled:opacity-50 rounded-lg font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
-                        >
-                          <Bell className="w-3.5 h-3.5 text-[#065F46]" /> Notify Customer
-                        </button>
-                        {selectedOrder.paymentStatus !== 'paid' && (
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => handleUpdate(selectedOrder.orderStatus, 'paid')}
-                            className="px-3.5 py-2.5 border border-emerald-300 text-emerald-800 hover:bg-emerald-50 disabled:opacity-50 rounded-lg font-bold whitespace-nowrap"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5 inline mr-1" /> Mark Payment Paid
-                          </button>
-                        )}
-                        {selectedOrder.orderStatus !== 'Collected' && selectedOrder.orderStatus !== 'Completed' && (
-                          <button
-                            type="button"
-                            disabled={saving}
-                            onClick={() => handlePickupTransition('Cancelled')}
-                            className="px-3.5 py-2.5 border border-red-200 text-red-600 rounded-lg font-bold hover:bg-red-50 ml-auto whitespace-nowrap"
-                          >
-                            Cancel Pickup Order
-                          </button>
-                        )}
+                          {selectedOrder.paymentStatus !== 'paid' && (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handleUpdate(selectedOrder.orderStatus, 'paid')}
+                              className="px-3.5 py-2 border border-emerald-300 text-emerald-800 hover:bg-emerald-50 disabled:opacity-50 rounded-lg font-bold inline-flex items-center gap-1"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Mark Payment Paid
+                            </button>
+                          )}
+                          {selectedOrder.orderStatus !== 'Collected' && selectedOrder.orderStatus !== 'Completed' && (
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => handlePickupTransition('Cancelled')}
+                              className="px-3.5 py-2 border border-red-200 text-red-600 rounded-lg font-bold hover:bg-red-50 sm:ml-auto"
+                            >
+                              Cancel Pickup Order
+                            </button>
+                          )}
+                        </div>
                       </div>
+                    )}
+
+                  {/* Counter OTP / QR Verification Form when Ready for Pickup */}
+                  {selectedOrder.orderStatus === 'Ready for Pickup' && (
+                    <form
+                      onSubmit={handleVerifyPickupOtp}
+                      className="p-3.5 sm:p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="font-extrabold text-slate-900 flex items-center gap-1.5 min-w-0">
+                          <KeyRound className="w-4 h-4 text-[#065F46] shrink-0" />
+                          <span className="break-words">Counter Pickup Verification (6-Digit Code or Scanned QR)</span>
+                        </label>
+                        <span className="text-[11px] text-slate-500">Deducts stock once upon verification</span>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <input
+                          type="text"
+                          maxLength={80}
+                          value={pickupOtpInput}
+                          onChange={(e) => setPickupOtpInput(e.target.value)}
+                          placeholder="Enter 6-digit code or scan QR (SBKHUSH-PICKUP|...)"
+                          className="min-w-0 flex-1 px-3 py-2.5 border border-slate-300 rounded-lg font-mono text-xs sm:text-sm tabular-nums bg-white focus:ring-2 focus:ring-[#065F46] focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={
+                            saving ||
+                            (!/^\d{6}$/.test(pickupOtpInput.trim()) &&
+                              !pickupOtpInput.trim().startsWith('SBKHUSH-PICKUP|'))
+                          }
+                          className="w-full sm:w-auto px-4 py-2.5 bg-[#065F46] hover:bg-emerald-900 disabled:opacity-50 text-white rounded-lg font-bold inline-flex items-center justify-center gap-1.5"
+                        >
+                          {saving ? (
+                            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                          ) : (
+                            <ShieldCheck className="w-4 h-4 shrink-0" />
+                          )}
+                          <span>Verify &amp; Confirm Picked Up</span>
+                        </button>
+                      </div>
+
+                      {selectedOrder.paymentMethod === 'cod' && selectedOrder.paymentStatus !== 'paid' && (
+                        <label className="flex items-start gap-2 text-xs font-semibold text-slate-700 cursor-pointer pt-1">
+                          <input
+                            type="checkbox"
+                            checked={markCashCollected}
+                            onChange={(e) => setMarkCashCollected(e.target.checked)}
+                            className="mt-0.5 shrink-0"
+                          />
+                          <span className="break-words">
+                            Confirm Cash Collected at Counter ({formatPKR(selectedOrder.total)})
+                          </span>
+                        </label>
+                      )}
+                    </form>
+                  )}
+
+                  {selectedOrder.pickupVerifiedAt && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" /> Verified &amp; Collected
+                      </span>
+                      <span className="text-[11px] tabular-nums break-words [overflow-wrap:anywhere]">
+                        {new Date(selectedOrder.pickupVerifiedAt).toLocaleString()} · By {selectedOrder.pickupVerifiedBy}
+                      </span>
                     </div>
                   )}
 
-                {/* Counter OTP / QR Verification Form when Ready for Pickup */}
-                {selectedOrder.orderStatus === 'Ready for Pickup' && (
-                  <form
-                    onSubmit={handleVerifyPickupOtp}
-                    className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                        <KeyRound className="w-4 h-4 text-[#065F46]" /> Counter Pickup Verification (6-Digit Code or Scanned QR)
-                      </label>
-                      <span className="text-[11px] text-slate-500">Deducts stock once upon verification</span>
+                  {selectedOrder.pickupHistory && selectedOrder.pickupHistory.length > 0 && (
+                    <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 shrink-0" /> Pickup Audit Timeline
+                      </p>
+                      <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
+                        {selectedOrder.pickupHistory.map((h, i) => (
+                          <div
+                            key={i}
+                            className="flex flex-wrap items-start justify-between gap-2 text-[11px] py-1 border-b border-slate-100 last:border-b-0"
+                          >
+                            <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+                              <span className="font-bold text-slate-800">{h.status}</span>
+                              {h.note && <span className="text-slate-500"> · {h.note}</span>}
+                            </div>
+                            <span className="text-slate-400 tabular-nums shrink-0">
+                              {new Date(h.timestamp).toLocaleString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
+                  )}
+                </div>
+              )}
 
-                    <div className="flex flex-col sm:flex-row gap-2.5">
+              {!isReadOnly && selectedOrder.fulfillmentMethod !== 'self_pickup' && (
+                <div className="pt-3 border-t border-slate-200 space-y-3 text-xs no-print min-w-0">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="min-w-0">
+                      <label className="block font-semibold text-slate-700 mb-1">Courier Service</label>
+                      <select
+                        value={courierName}
+                        onChange={(e) => setCourierName(e.target.value)}
+                        className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                      >
+                        {COURIERS.map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="min-w-0">
+                      <label className="block font-semibold text-slate-700 mb-1">Courier Tracking Number</label>
                       <input
                         type="text"
-                        maxLength={80}
-                        value={pickupOtpInput}
-                        onChange={(e) => setPickupOtpInput(e.target.value)}
-                        placeholder="Enter 6-digit code or scan QR (SBKHUSH-PICKUP|...)"
-                        className="flex-1 px-3 py-2.5 border border-slate-300 rounded-lg font-mono text-xs sm:text-sm tabular-nums bg-white focus:ring-2 focus:ring-[#065F46] focus:outline-none"
+                        value={trackingNumber}
+                        onChange={(e) => setTrackingNumber(e.target.value)}
+                        placeholder="e.g. TCS-77281920"
+                        className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono"
                       />
-                      <button
-                        type="submit"
-                        disabled={
-                          saving ||
-                          (!/^\d{6}$/.test(pickupOtpInput.trim()) &&
-                            !pickupOtpInput.trim().startsWith('SBKHUSH-PICKUP|'))
-                        }
-                        className="px-4 py-2.5 bg-[#065F46] hover:bg-emerald-900 disabled:opacity-50 text-white rounded-lg font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-                      >
-                        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                        Verify &amp; Confirm Picked Up
-                      </button>
-                    </div>
-
-                    {selectedOrder.paymentMethod === 'cod' && selectedOrder.paymentStatus !== 'paid' && (
-                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer pt-1">
-                        <input
-                          type="checkbox"
-                          checked={markCashCollected}
-                          onChange={(e) => setMarkCashCollected(e.target.checked)}
-                        />
-                        Confirm Cash Collected at Counter ({formatPKR(selectedOrder.total)})
-                      </label>
-                    )}
-                  </form>
-                )}
-
-                {selectedOrder.pickupVerifiedAt && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-emerald-700" /> Verified &amp; Collected
-                    </span>
-                    <span className="text-[11px] tabular-nums">
-                      {new Date(selectedOrder.pickupVerifiedAt).toLocaleString()} · By {selectedOrder.pickupVerifiedBy}
-                    </span>
-                  </div>
-                )}
-
-                {selectedOrder.pickupHistory && selectedOrder.pickupHistory.length > 0 && (
-                  <div className="pt-2 border-t border-slate-100 space-y-1.5">
-                    <p className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" /> Pickup Audit Timeline
-                    </p>
-                    <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
-                      {selectedOrder.pickupHistory.map((h, i) => (
-                        <div key={i} className="flex flex-wrap items-center justify-between gap-2 text-[11px] py-1 border-b border-slate-100 last:border-b-0">
-                          <div>
-                            <span className="font-bold text-slate-800">{h.status}</span>
-                            {h.note && <span className="text-slate-500"> · {h.note}</span>}
-                          </div>
-                          <span className="text-slate-400 tabular-nums">
-                            {new Date(h.timestamp).toLocaleString()}
-                          </span>
-                        </div>
-                      ))}
                     </div>
                   </div>
-                )}
-              </div>
-            )}
 
-            {!isReadOnly && selectedOrder.fulfillmentMethod !== 'self_pickup' && (
-              <div className="pt-3 border-t border-slate-200 space-y-3 text-xs no-print">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Courier Service</label>
-                    <select
-                      value={courierName}
-                      onChange={(e) => setCourierName(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white"
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleUpdate('Confirmed', 'paid')}
+                      className="px-3.5 py-2 bg-[#065F46] text-white rounded-lg font-bold flex items-center gap-1"
                     >
-                      {COURIERS.map((c) => (
-                        <option key={c.id} value={c.name}>{c.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Courier Tracking Number</label>
-                    <input
-                      type="text"
-                      value={trackingNumber}
-                      onChange={(e) => setTrackingNumber(e.target.value)}
-                      placeholder="e.g. TCS-77281920"
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg font-mono"
-                    />
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Confirm &amp; Mark Paid
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleUpdate('Shipped', selectedOrder.paymentStatus)}
+                      className="px-3.5 py-2 bg-slate-900 text-white rounded-lg font-bold"
+                    >
+                      Mark Shipped
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleUpdate('Delivered', 'paid')}
+                      className="px-3.5 py-2 border border-emerald-300 text-emerald-800 rounded-lg font-bold hover:bg-emerald-50"
+                    >
+                      Mark Delivered &amp; Settled
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleUpdate('Cancelled', 'failed')}
+                      className="px-3.5 py-2 border border-red-200 text-red-600 rounded-lg font-bold hover:bg-red-50 sm:ml-auto"
+                    >
+                      Cancel Order
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleUpdate('Confirmed', 'paid')}
-                    className="px-3.5 py-2 bg-[#065F46] text-white rounded-lg font-bold flex items-center gap-1"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Confirm &amp; Mark Paid
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleUpdate('Shipped', selectedOrder.paymentStatus)}
-                    className="px-3.5 py-2 bg-slate-900 text-white rounded-lg font-bold"
-                  >
-                    Mark Shipped
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleUpdate('Delivered', 'paid')}
-                    className="px-3.5 py-2 border border-emerald-300 text-emerald-800 rounded-lg font-bold hover:bg-emerald-50"
-                  >
-                    Mark Delivered &amp; Settled
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleUpdate('Cancelled', 'failed')}
-                    className="px-3.5 py-2 border border-red-200 text-red-600 rounded-lg font-bold hover:bg-red-50 ml-auto"
-                  >
-                    Cancel Order
-                  </button>
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       )}

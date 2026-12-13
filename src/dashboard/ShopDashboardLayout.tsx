@@ -48,7 +48,11 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { DashboardProvider, useDashboard } from './DashboardContext';
 import { NotificationItem } from '../types';
-import { getShopNotifications, markNotificationRead } from '../services/tenantService';
+import {
+  subscribeShopNotifications,
+  markNotificationRead,
+  markAllShopNotificationsRead,
+} from '../services/tenantService';
 import {
   buildIndustryPublicPath,
   getIndustryMeta,
@@ -133,11 +137,14 @@ const DashboardShell: React.FC = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (shopId && shop?.id === shopId) {
-      getShopNotifications(shopId).then(setNotifications).catch(() => {});
-    } else {
+    if (!shopId || shop?.id !== shopId) {
       setNotifications([]);
+      return;
     }
+    const unsubscribe = subscribeShopNotifications(shopId, setNotifications);
+    return () => {
+      unsubscribe();
+    };
   }, [shopId, shop?.id]);
 
   if (authLoading || dashLoading || (Boolean(currentUser) && workspaceResolutionState === 'loading')) {
@@ -525,37 +532,80 @@ const DashboardShell: React.FC = () => {
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-12 w-80 bg-white border border-[#E2E8F0] rounded-xl shadow-lg p-3 z-50 space-y-2">
-                <div className="flex items-center justify-between px-1 pb-1 border-b border-[#E2E8F0]">
-                  <span className="font-display text-xs font-bold text-[#0F172A]">Store Notifications</span>
-                  <button
-                    type="button"
-                    onClick={() => setNotifOpen(false)}
-                    className="text-[11px] font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
-                  >
-                    Close
-                  </button>
+              <div className="absolute right-0 top-12 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white border border-[#E2E8F0] rounded-xl shadow-lg p-3 z-50 space-y-2">
+                <div className="flex items-center justify-between gap-2 px-1 pb-2 border-b border-[#E2E8F0]">
+                  <span className="font-display text-xs font-bold text-[#0F172A]">
+                    Store Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
+                  </span>
+                  <div className="flex items-center gap-2.5">
+                    {unreadCount > 0 && !isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const unreadIds = notifications.filter((x) => !x.isRead).map((x) => x.id);
+                          setNotifications((prev) => prev.map((x) => ({ ...x, isRead: true })));
+                          markAllShopNotificationsRead(shopId, unreadIds);
+                        }}
+                        className="text-[11px] font-semibold text-[#065F46] hover:underline cursor-pointer"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setNotifOpen(false)}
+                      className="text-[11px] font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
                 </div>
                 {notifications.length === 0 ? (
                   <p className="text-xs text-[#475569] py-4 text-center">No notifications yet.</p>
                 ) : (
-                  <div className="max-h-64 overflow-y-auto divide-y divide-[#E2E8F0]">
-                    {notifications.slice(0, 8).map((n) => (
-                      <div
+                  <div className="max-h-72 overflow-y-auto divide-y divide-[#E2E8F0]">
+                    {notifications.slice(0, 15).map((n) => (
+                      <button
                         key={n.id}
+                        type="button"
                         onClick={() => {
-                          markNotificationRead(shopId, n.id);
-                          setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
-                          if (n.link) navigate(n.link);
+                          if (!isReadOnly && !n.isRead) {
+                            markNotificationRead(shopId, n.id);
+                            setNotifications((prev) =>
+                              prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x))
+                            );
+                          }
+                          if (n.link) {
+                            const [pathPart, hashPart] = n.link.split('#');
+                            const target = `${pathPart}${querySuffix}${hashPart ? `#${hashPart}` : ''}`;
+                            navigate(target);
+                          } else if (n.type === 'message') {
+                            navigate(`/dashboard/profile${querySuffix}#inquiries`);
+                          }
                           setNotifOpen(false);
                         }}
-                        className={`p-2.5 cursor-pointer text-xs hover:bg-[#F8FAFC] ${
-                          n.isRead ? 'opacity-65' : 'bg-[#F8FAFC]'
+                        className={`w-full text-left p-2.5 cursor-pointer text-xs hover:bg-[#F8FAFC] transition-colors ${
+                          n.isRead ? 'opacity-70' : 'bg-emerald-50/40'
                         }`}
                       >
-                        <p className="font-semibold text-[#0F172A]">{n.title}</p>
-                        <p className="text-[11px] text-[#475569] mt-0.5">{n.message}</p>
-                      </div>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="font-semibold text-[#0F172A] break-words min-w-0 flex-1">
+                            {!n.isRead && (
+                              <span
+                                aria-hidden="true"
+                                className="inline-block w-1.5 h-1.5 rounded-full bg-[#065F46] mr-1.5 align-middle"
+                              />
+                            )}
+                            {n.title}
+                          </p>
+                          <span className="text-[10px] text-slate-400 shrink-0 tabular-nums">
+                            {new Date(n.createdAt).toLocaleDateString('en-PK')}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#475569] mt-0.5 break-words [overflow-wrap:anywhere]">
+                          {n.message}
+                        </p>
+                      </button>
                     ))}
                   </div>
                 )}

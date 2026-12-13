@@ -26,7 +26,6 @@ import {
 import { Product, Category, Banner, Review } from '../types';
 import { ProductCard } from '../components/common/ProductCard';
 import { QuickViewModal } from '../components/common/QuickViewModal';
-import { FALLBACK_PRODUCT_IMAGE } from '../data/seedData';
 import { useTenant } from '../context/TenantContext';
 import defaultStoreBanner from '../assets/images/storefront_banner_default_1795028612348.webp';
 import {
@@ -35,6 +34,7 @@ import {
   resolveHeroStoreLink,
 } from '../utils/storefrontHero';
 import { getStorefrontTheme, resolveThemeColors } from '../config/storefrontThemes';
+import { getDefaultCategoryImage, resolveCategoryImage } from '../config/categoryImages';
 
 export const HomePage: React.FC = () => {
   const { shopId, shop, settings, storeBasePath } = useTenant();
@@ -513,9 +513,12 @@ export const HomePage: React.FC = () => {
                   }
                 >
                   <img
-                    src={cat.imageUrl || FALLBACK_PRODUCT_IMAGE}
+                    src={resolveCategoryImage(cat, shop?.businessType)}
                     onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src = FALLBACK_PRODUCT_IMAGE;
+                      (e.currentTarget as HTMLImageElement).src = getDefaultCategoryImage(
+                        cat,
+                        shop?.businessType
+                      );
                     }}
                     alt={cat.name}
                     width={160}

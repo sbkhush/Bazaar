@@ -12,10 +12,13 @@ import {
   runTransaction,
   orderBy,
   limit,
+  onSnapshot,
+  Unsubscribe,
 } from 'firebase/firestore';
 import { db, auth } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errorHandler';
-import { apiFetch } from '../utils/apiClient';
+import { apiFetch, ApiClientError } from '../utils/apiClient';
+import { isCustomCategoryImage } from '../config/categoryImages';
 import {
   Product,
   Category,
@@ -251,19 +254,61 @@ export async function getShopActivityLogs(shopId: string): Promise<ActivityLog[]
 
 export async function getShopNotifications(shopId: string): Promise<NotificationItem[]> {
   try {
-    const snap = await getDocs(collection(db, 'shops', shopId, 'notifications'));
+    const snap = await getDocs(query(collection(db, 'shops', shopId, 'notifications'), limit(60)));
     const list: NotificationItem[] = [];
     snap.forEach((d) => list.push({ ...(d.data() as NotificationItem), id: d.id }));
-    return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 40);
+    return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 50);
   } catch {
     return [];
   }
 }
 
+export function subscribeShopNotifications(
+  shopId: string,
+  onUpdate: (items: NotificationItem[]) => void,
+  onError?: (err: any) => void
+): Unsubscribe {
+  if (!shopId) {
+    onUpdate([]);
+    return () => {};
+  }
+  const q = query(collection(db, 'shops', shopId, 'notifications'), limit(60));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: NotificationItem[] = [];
+      snap.forEach((d) => list.push({ ...(d.data() as NotificationItem), id: d.id }));
+      list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      onUpdate(list.slice(0, 50));
+    },
+    (err) => {
+      console.warn('Notification listener error:', err);
+      onError?.(err);
+    }
+  );
+}
+
 export async function markNotificationRead(shopId: string, notifId: string): Promise<void> {
   try {
-    await setDoc(doc(db, 'shops', shopId, 'notifications', notifId), { isRead: true }, { merge: true });
-  } catch {}
+    await updateDoc(doc(db, 'shops', shopId, 'notifications', notifId), { isRead: true });
+  } catch {
+    await setDoc(doc(db, 'shops', shopId, 'notifications', notifId), { isRead: true }, { merge: true }).catch(() => {});
+  }
+}
+
+export async function markAllShopNotificationsRead(shopId: string, notifIds: string[]): Promise<void> {
+  if (!shopId || notifIds.length === 0) return;
+  const uniqueIds = Array.from(new Set(notifIds.filter(Boolean))).slice(0, 100);
+  if (uniqueIds.length === 0) return;
+  try {
+    const batch = writeBatch(db);
+    uniqueIds.forEach((id) => {
+      batch.update(doc(db, 'shops', shopId, 'notifications', id), { isRead: true });
+    });
+    await batch.commit();
+  } catch (err) {
+    console.warn('Mark all notifications read warning:', err);
+  }
 }
 
 // ====================================================
@@ -515,13 +560,16 @@ export async function saveShopCategory(shopId: string, category: Partial<Categor
   const parsedOrder = Number(category.order);
   const order = Number.isFinite(parsedOrder) ? parsedOrder : 1;
 
+  const rawImageUrl = String(category.imageUrl || '').trim();
+  const persistedImageUrl = isCustomCategoryImage(rawImageUrl) ? rawImageUrl : '';
+
   const docData = stripUndefined<Category>({
     id,
     shopId,
     name,
     slug,
     description: String(category.description || '').trim(),
-    imageUrl: String(category.imageUrl || '').trim() || FALLBACK_PRODUCT_IMAGE,
+    imageUrl: persistedImageUrl,
     order,
   });
   try {
@@ -2076,27 +2124,153 @@ export async function getShopCustomers(shopId: string): Promise<ShopCustomerSumm
   return Array.from(map.values()).sort((a, b) => b.totalSpent - a.totalSpent);
 }
 
+const CONTACT_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const recentContactSubmissions = new Map<string, number>();
+
+export interface ContactInquiryInput {
+  name: string;
+  email: string;
+  phone?: string;
+  subject?: string;
+  message: string;
+}
+
+export function validateContactInquiryInput(input: ContactInquiryInput): {
+  name: string;
+  email: string;
+  phone?: string;
+  subject?: string;
+  message: string;
+} {
+  const name = String(input.name || '').trim();
+  const email = String(input.email || '').trim().toLowerCase();
+  const rawPhone = String(input.phone || '').trim();
+  const phoneDigits = rawPhone.replace(/\D/g, '');
+  const subject = String(input.subject || '').trim();
+  const message = String(input.message || '').trim();
+
+  if (name.length < 2 || name.length > 120) {
+    throw new Error('Please enter your full name (2–120 characters).');
+  }
+  if (!CONTACT_EMAIL_REGEX.test(email) || email.length > 150) {
+    throw new Error('Please enter a valid email address.');
+  }
+  if (rawPhone) {
+    if (phoneDigits.length < 10 || phoneDigits.length > 15 || rawPhone.length > 30) {
+      throw new Error('Please enter a valid phone number (e.g. 0300 1234567).');
+    }
+  }
+  if (subject.length > 140) {
+    throw new Error('Subject must be 140 characters or fewer.');
+  }
+  if (message.length < 5 || message.length > 2000) {
+    throw new Error('Please enter a message between 5 and 2000 characters.');
+  }
+
+  return {
+    name,
+    email,
+    phone: rawPhone || undefined,
+    subject: subject || undefined,
+    message,
+  };
+}
+
 export async function saveShopContactMessage(
   shopId: string,
   msg: Omit<ContactMessage, 'id' | 'status' | 'createdAt'>
 ): Promise<string> {
-  const id = `msg_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+  const cleanShopId = String(shopId || '').trim();
+  if (!cleanShopId) {
+    throw new Error('Invalid storefront selected.');
+  }
+
+  const clean = validateContactInquiryInput(msg);
+  const dedupKey = `${cleanShopId}|${clean.email}|${clean.message.slice(0, 80).toLowerCase()}`;
+  const lastSubmittedAt = recentContactSubmissions.get(dedupKey) || 0;
+  if (Date.now() - lastSubmittedAt < 20_000) {
+    throw new Error('Your inquiry was already received. Please wait a moment before sending another.');
+  }
+
+  // Try Express backend first when available; fallback smoothly to Firestore rules-verified batch on static hosting
+  try {
+    const res = await apiFetch('/api/storefront/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        shopId: cleanShopId,
+        ...clean,
+      }),
+    });
+
+    if (res.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (json?.id) {
+        recentContactSubmissions.set(dedupKey, Date.now());
+        return String(json.id);
+      }
+    } else if (res.status === 400 || res.status === 429 || res.status === 403 || res.status === 404) {
+      const errJson = await res.json().catch(() => ({}));
+      if (errJson?.error) {
+        throw new Error(String(errJson.error));
+      }
+    }
+  } catch (err: any) {
+    if (err instanceof ApiClientError && err.isUnconfiguredBackend) {
+      // Expected on static hosts (GitHub Pages / Firebase Hosting)
+    } else if (err?.message && /valid|between|wait|suspended|not found|already/i.test(err.message)) {
+      throw err;
+    }
+  }
+
+  // Verify shop is active via public metadata before writing
+  const pubSnap = await getDoc(doc(db, 'shops_public', cleanShopId)).catch(() => null);
+  if (!pubSnap || !pubSnap.exists()) {
+    throw new Error('This store could not be verified or is currently unavailable.');
+  }
+  if (pubSnap.data()?.status === 'suspended') {
+    throw new Error('This storefront is currently suspended and cannot accept new messages.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const id = `msg_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`;
+  const notifId = `ntf_msg_${id}`;
+
   const docData = stripUndefined<ContactMessage>({
     id,
-    shopId,
-    name: msg.name.trim(),
-    email: msg.email.trim(),
-    phone: msg.phone?.trim() || undefined,
-    subject: msg.subject?.trim() || undefined,
-    message: msg.message.trim(),
-    status: 'new',
-    createdAt: new Date().toISOString(),
+    shopId: cleanShopId,
+    name: clean.name,
+    email: clean.email,
+    phone: clean.phone,
+    subject: clean.subject,
+    message: clean.message,
+    status: 'unread',
+    isRead: false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
   });
+
+  const previewText = `${clean.name}${clean.subject ? ` · ${clean.subject}` : ''}: ${clean.message}`;
+  const notifData: NotificationItem = {
+    id: notifId,
+    title: 'New Customer Inquiry',
+    message: previewText.slice(0, 220),
+    type: 'message',
+    isRead: false,
+    link: '/dashboard/profile#inquiries',
+    relatedId: id,
+    createdAt: nowIso,
+  };
+
   try {
-    await setDoc(doc(db, 'shops', shopId, 'contact_messages', id), docData);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'shops', cleanShopId, 'contact_messages', id), docData);
+    batch.set(doc(db, 'shops', cleanShopId, 'notifications', notifId), notifData);
+    await batch.commit();
+    recentContactSubmissions.set(dedupKey, Date.now());
     return id;
   } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, `shops/${shopId}/contact_messages/${id}`);
+    handleFirestoreError(err, OperationType.CREATE, `shops/${cleanShopId}/contact_messages/${id}`);
   }
 }
 
@@ -2111,11 +2285,61 @@ export async function getShopContactMessages(shopId: string): Promise<ContactMes
   }
 }
 
-export async function updateShopContactMessageStatus(shopId: string, msgId: string, status: 'new' | 'resolved'): Promise<void> {
+export function subscribeShopContactMessages(
+  shopId: string,
+  onUpdate: (messages: ContactMessage[]) => void,
+  onError?: (err: any) => void
+): Unsubscribe {
+  if (!shopId) {
+    onUpdate([]);
+    return () => {};
+  }
+  const q = query(collection(db, 'shops', shopId, 'contact_messages'), limit(100));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: ContactMessage[] = [];
+      snap.forEach((d) => list.push({ ...(d.data() as ContactMessage), id: d.id, shopId }));
+      list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      onUpdate(list);
+    },
+    (err) => {
+      console.warn('Contact messages listener error:', err);
+      onError?.(err);
+    }
+  );
+}
+
+export async function updateShopContactMessageStatus(
+  shopId: string,
+  msgId: string,
+  status: 'unread' | 'read' | 'resolved'
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const isRead = status !== 'unread';
+  const payload = stripUndefined({
+    status,
+    isRead,
+    readAt: isRead ? nowIso : undefined,
+    updatedAt: nowIso,
+  });
   try {
-    await updateDoc(doc(db, 'shops', shopId, 'contact_messages', msgId), { status });
+    await updateDoc(doc(db, 'shops', shopId, 'contact_messages', msgId), payload);
+    await updateDoc(doc(db, 'shops', shopId, 'notifications', `ntf_msg_${msgId}`), {
+      isRead,
+    }).catch(() => {});
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `shops/${shopId}/contact_messages/${msgId}`);
+  }
+}
+
+export async function deleteShopContactMessage(shopId: string, msgId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'shops', shopId, 'contact_messages', msgId));
+    await deleteDoc(doc(db, 'shops', shopId, 'notifications', `ntf_msg_${msgId}`)).catch(() => {});
+    await logShopActivity(shopId, 'Deleted Customer Inquiry', 'settings', msgId, `Removed inquiry ${msgId}`).catch(() => {});
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `shops/${shopId}/contact_messages/${msgId}`);
   }
 }
 

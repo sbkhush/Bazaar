@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { Mail, Phone, MapPin, Send, MessageSquare, Clock } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Mail, Phone, MapPin, Send, MessageSquare, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useTenant } from '../context/TenantContext';
 import { useToast } from '../components/common/Toast';
-import { saveShopContactMessage } from '../services/tenantService';
+import { saveShopContactMessage, validateContactInquiryInput } from '../services/tenantService';
 
 export const ContactPage: React.FC = () => {
   const { shopId, settings } = useTenant();
@@ -14,32 +14,57 @@ export const ContactPage: React.FC = () => {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<{ id: string; senderName: string } | null>(null);
+  const submittingLockRef = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim() || !message.trim()) {
-      showToast('Please fill in your name, email, and message.', 'error');
+    if (loading || submittingLockRef.current) return;
+
+    setFormError(null);
+    setConfirmation(null);
+
+    if (!phone.trim()) {
+      const msg = 'Please enter your Pakistani phone number so the store can reach you.';
+      setFormError(msg);
+      showToast(msg, 'error');
       return;
     }
 
-    setLoading(true);
+    let validated;
     try {
-      await saveShopContactMessage(shopId, {
+      validated = validateContactInquiryInput({
         name,
         email,
         phone,
         subject,
         message,
       });
-      showToast(`Thank you! Your message has been sent to ${settings.siteName}.`, 'success');
+    } catch (err: any) {
+      const msg = err?.message || 'Please complete all required inquiry fields.';
+      setFormError(msg);
+      showToast(msg, 'error');
+      return;
+    }
+
+    submittingLockRef.current = true;
+    setLoading(true);
+    try {
+      const inquiryId = await saveShopContactMessage(shopId, validated);
+      setConfirmation({ id: inquiryId, senderName: validated.name });
+      showToast(`Thank you, ${validated.name}! Your inquiry has been delivered to ${settings.siteName}.`, 'success');
       setName('');
       setEmail('');
       setPhone('');
       setSubject('');
       setMessage('');
-    } catch {
-      showToast('Could not submit message right now. Please reach us on WhatsApp.', 'error');
+    } catch (err: any) {
+      const msg = err?.message || 'Could not submit inquiry right now. Please reach us on WhatsApp.';
+      setFormError(msg);
+      showToast(msg, 'error');
     } finally {
+      submittingLockRef.current = false;
       setLoading(false);
     }
   };
@@ -66,7 +91,7 @@ export const ContactPage: React.FC = () => {
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
               <Phone className="w-5 h-5" />
             </div>
-            <h4 className="font-bold text-slate-900 text-sm">Direct Phone & WhatsApp</h4>
+            <h4 className="font-bold text-slate-900 text-sm">Direct Phone &amp; WhatsApp</h4>
             <p className="text-xs text-slate-500">Call us or message on WhatsApp for instant assistance.</p>
             <p className="font-bold text-emerald-800 text-sm">{settings.contactPhone}</p>
             <a
@@ -92,7 +117,7 @@ export const ContactPage: React.FC = () => {
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 flex items-center justify-center">
               <MapPin className="w-5 h-5" />
             </div>
-            <h4 className="font-bold text-slate-900 text-sm">Store & Self-Pickup Outlet</h4>
+            <h4 className="font-bold text-slate-900 text-sm">Store &amp; Self-Pickup Outlet</h4>
             <p className="text-xs text-slate-600 leading-relaxed">{settings.address}</p>
             <div className="flex items-center gap-1.5 text-[11px] text-slate-400 pt-1">
               <Clock className="w-3.5 h-3.5 text-emerald-700" /> {settings.selfPickupDetails?.timings || 'Mon - Sat: 11 AM - 9 PM PKT'}
@@ -106,6 +131,32 @@ export const ContactPage: React.FC = () => {
             Fill out the inquiry form and our representative at {settings.siteName} will respond promptly.
           </p>
 
+          {confirmation && (
+            <div
+              role="status"
+              className="mb-5 p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-2xl text-xs flex items-start gap-2.5"
+            >
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-bold">Inquiry Delivered to {settings.siteName}</p>
+                <p className="text-emerald-800 break-words">
+                  Thank you, {confirmation.senderName}. The store merchant has been notified in real time (Reference:{' '}
+                  <span className="font-mono font-semibold">{confirmation.id}</span>).
+                </p>
+              </div>
+            </div>
+          )}
+
+          {formError && (
+            <div
+              role="alert"
+              className="mb-5 p-3.5 bg-red-50 border border-red-200 text-red-800 rounded-2xl text-xs font-medium flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <span className="min-w-0 break-words">{formError}</span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -113,6 +164,7 @@ export const ContactPage: React.FC = () => {
                 <input
                   type="text"
                   required
+                  maxLength={120}
                   placeholder="e.g. Bilal Haider"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -125,6 +177,7 @@ export const ContactPage: React.FC = () => {
                 <input
                   type="email"
                   required
+                  maxLength={150}
                   placeholder="yourname@gmail.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -134,10 +187,12 @@ export const ContactPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Pakistani Phone Number
+                  Pakistani Phone Number *
                 </label>
                 <input
                   type="tel"
+                  required
+                  maxLength={30}
                   placeholder="0300 1234567"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -149,6 +204,7 @@ export const ContactPage: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
                 <input
                   type="text"
+                  maxLength={140}
                   placeholder="Order Inquiry / Size Guidance"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
@@ -162,6 +218,7 @@ export const ContactPage: React.FC = () => {
               <textarea
                 required
                 rows={5}
+                maxLength={2000}
                 placeholder="How can we help you? Include your Order Number if this is regarding an active shipment..."
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}

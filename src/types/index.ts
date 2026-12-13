@@ -460,9 +460,10 @@ export interface NotificationItem {
   id: string;
   title: string;
   message: string;
-  type: 'order' | 'payment' | 'subscription' | 'system';
+  type: 'order' | 'payment' | 'subscription' | 'message' | 'system';
   isRead: boolean;
   link?: string;
+  relatedId?: string;
   createdAt: string;
 }
 
@@ -845,13 +846,17 @@ export interface InventoryLog {
 export interface ContactMessage {
   id: string;
   shopId?: string;
+  merchantUid?: string;
   name: string;
   email: string;
   phone?: string;
   subject?: string;
   message: string;
-  status: 'new' | 'resolved';
+  status: 'new' | 'unread' | 'read' | 'resolved';
+  isRead?: boolean;
+  readAt?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface MigrationResult {

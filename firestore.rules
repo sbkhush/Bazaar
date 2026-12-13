@@ -11,41 +11,20 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isSuperAdminEmail() {
-      return isSignedIn() &&
-        ('email' in request.auth.token && request.auth.token.email is string &&
-         request.auth.token.email.lower() == 'hasanaamir815@gmail.com') &&
-        ('email_verified' in request.auth.token && request.auth.token.email_verified == true);
-    }
-
     function isSuperAdmin() {
-      return isSignedIn() && (
+      return request.auth != null && (
         ('super_admin' in request.auth.token && request.auth.token.super_admin == true) ||
-        isSuperAdminEmail() ||
+        ('email' in request.auth.token && 'email_verified' in request.auth.token &&
+         request.auth.token.email.lower() == 'hasanaamir815@gmail.com' &&
+         request.auth.token.email_verified == true) ||
         exists(/databases/$(database)/documents/platform_admins/$(request.auth.uid)) ||
         (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
-         'role' in get(/databases/$(database)/documents/admins/$(request.auth.uid)).data &&
-         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin')
+         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') == 'super_admin')
       );
     }
 
     function isValidId(id) {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-\\.@]+$');
-    }
-
-    function isValidSlug(slug) {
-      return slug is string &&
-        slug.size() >= 2 &&
-        slug.size() <= 60 &&
-        slug.matches('^[a-z0-9\\-]+$') &&
-        !(slug in [
-          'admin', 'super-admin', 'dashboard', 'login', 'merchant', 'register', 'api',
-          's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk',
-          'cart', 'checkout', 'account', 'tracking',
-          'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
-          'privacy-policy', 'terms-and-conditions', 'contact',
-          'salesman', 'sales-manager', 'referral', 'r'
-        ]);
     }
 
     function incoming() {
@@ -56,146 +35,33 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isAllowedSalesRole(role) {
-      return role in ['salesman', 'senior_salesman', 'sales_manager', 'referral_agent'];
-    }
-
     function hasSalesClaimRole(roles) {
-      return isSignedIn() && (
+      return request.auth != null && (
         isSuperAdmin() ||
         ('sales_role' in request.auth.token && request.auth.token.sales_role in roles) ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         'role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in roles)
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') in roles)
       );
     }
 
     function isManagerOfSalesMember(memberId) {
-      return isSignedIn() &&
+      return request.auth != null &&
         exists(/databases/$(database)/documents/salesMembers/$(memberId)) &&
-        'assignedManagerUid' in get(/databases/$(database)/documents/salesMembers/$(memberId)).data &&
-        get(/databases/$(database)/documents/salesMembers/$(memberId)).data.assignedManagerUid == request.auth.uid;
-    }
-
-    function isShopOwner(shopId) {
-      return isSignedIn() && (
-        (exists(/databases/$(database)/documents/shops/$(shopId)) && (
-          ('ownerId' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
-           get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid) ||
-          ('ownerUid' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
-           get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid) ||
-          ('merchantUid' in get(/databases/$(database)/documents/shops/$(shopId)).data &&
-           get(/databases/$(database)/documents/shops/$(shopId)).data.merchantUid == request.auth.uid)
-        )) ||
-        (exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
-         'role' in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data &&
-         'status' in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data &&
-         get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.role == 'shop_owner' &&
-         get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.status == 'active')
-      );
+        get(/databases/$(database)/documents/salesMembers/$(memberId)).data.get('assignedManagerUid', '') == request.auth.uid;
     }
 
     function isShopAdmin(shopId) {
-      return isSignedIn() && (
+      return request.auth != null && (
         isSuperAdmin() ||
-        isShopOwner(shopId) ||
+        (exists(/databases/$(database)/documents/shops/$(shopId)) && (
+          get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerId', '') == request.auth.uid ||
+          get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerUid', '') == request.auth.uid ||
+          get(/databases/$(database)/documents/shops/$(shopId)).data.get('merchantUid', '') == request.auth.uid
+        )) ||
         (exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
-         'status' in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data &&
-         'role' in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data &&
-         get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.status == 'active' &&
-         get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.role in ['shop_owner', 'shop_admin'])
+         get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('status', '') == 'active' &&
+         get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('role', '') in ['shop_owner', 'shop_admin'])
       );
-    }
-
-    function isShopMember(shopId) {
-      return isSignedIn() && (
-        isSuperAdmin() ||
-        isShopOwner(shopId) ||
-        (exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
-         'status' in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data &&
-         get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.status == 'active')
-      );
-    }
-
-    function hasShopPermission(shopId, perm) {
-      return isShopAdmin(shopId) || (
-        isSignedIn() &&
-        exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
-        'status' in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data &&
-        'permissions' in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data &&
-        get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.status == 'active' &&
-        get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.permissions is list &&
-        perm in get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.permissions
-      );
-    }
-
-    function isValidReview(data) {
-      return data.keys().hasAll(['productId', 'userId', 'userName', 'rating', 'comment', 'createdAt']) &&
-        data.productId is string && data.productId.size() <= 128 &&
-        data.userId is string && data.userId.size() <= 128 &&
-        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
-        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
-        data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 1000 &&
-        data.createdAt is string && data.createdAt.size() <= 50;
-    }
-
-    function isValidOrderCreate(data) {
-      return data.keys().hasAll(['id', 'orderNumber', 'userId', 'customer', 'items', 'total', 'paymentMethod', 'paymentStatus', 'orderStatus', 'trackingTokenHash', 'createdAt']) &&
-        data.orderNumber is string && data.orderNumber.size() <= 30 &&
-        data.trackingTokenHash is string && data.trackingTokenHash.size() == 64 &&
-        data.userId is string && data.userId.size() <= 128 &&
-        data.customer is map &&
-        data.items is list && data.items.size() > 0 && data.items.size() <= 100 &&
-        data.total is number && data.total >= 0 &&
-        data.paymentMethod in ['cod', 'bank_transfer', 'easypaisa', 'jazzcash', 'online'] &&
-        data.paymentStatus == 'pending' &&
-        data.orderStatus == 'Pending' &&
-        (!('fulfillmentMethod' in data) || data.fulfillmentMethod in ['delivery', 'self_pickup']) &&
-        (!('pickupDetails' in data) || data.pickupDetails is map) &&
-        (!('pickupStatus' in data) || data.pickupStatus in ['New Pickup Order', 'Preparing', 'Ready for Pickup', 'Picked Up', 'Cancelled']) &&
-        (!('pickupShopId' in data) || (data.pickupShopId is string && data.pickupShopId.size() <= 128)) &&
-        (!('pickupAddress' in data) || (data.pickupAddress is string && data.pickupAddress.size() <= 500)) &&
-        (!('pickupDate' in data) || (data.pickupDate is string && data.pickupDate.size() <= 20)) &&
-        (!('pickupTimeSlot' in data) || (data.pickupTimeSlot is string && data.pickupTimeSlot.size() <= 120)) &&
-        (!('pickupInstructions' in data) || (data.pickupInstructions is string && data.pickupInstructions.size() <= 500)) &&
-        (!('paymentProofImage' in data) || (data.paymentProofImage is string && data.paymentProofImage.size() <= 300000));
-    }
-
-    // Non-PII public tracking view: strictly forbids customer.email, phone, address, paymentProofImage
-    function isValidOrderTracking(data) {
-      return data.keys().hasAll(['orderNumber', 'orderId', 'orderStatus', 'paymentMethod', 'paymentStatus', 'customerName', 'city', 'items', 'total', 'trackingTokenHash', 'createdAt']) &&
-        data.keys().hasOnly(['orderNumber', 'orderId', 'shopId', 'orderStatus', 'fulfillmentMethod', 'pickupDetails', 'paymentMethod', 'paymentStatus', 'courierName', 'trackingNumber', 'customerName', 'city', 'items', 'total', 'trackingTokenHash', 'createdAt', 'updatedAt']) &&
-        data.orderNumber is string && data.orderNumber.size() <= 30 &&
-        data.orderId is string && data.orderId.size() <= 128 &&
-        data.trackingTokenHash is string && data.trackingTokenHash.size() == 64 &&
-        data.customerName is string && data.customerName.size() <= 120 &&
-        data.city is string && data.city.size() <= 80 &&
-        data.items is list && data.items.size() > 0 && data.items.size() <= 100 &&
-        data.total is number && data.total >= 0 &&
-        (!('fulfillmentMethod' in data) || data.fulfillmentMethod in ['delivery', 'self_pickup']) &&
-        (!('pickupDetails' in data) || data.pickupDetails is map);
-    }
-
-    function isValidContactMessage(data) {
-      return data.keys().hasAll(['id', 'name', 'email', 'message', 'status', 'createdAt']) &&
-        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
-        data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
-        data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
-        data.status == 'new';
-    }
-
-    function isValidShopPublicDoc(data, shopId) {
-      return data.keys().hasAll(['id', 'slug', 'name', 'status']) &&
-        data.keys().hasOnly([
-          'id', 'slug', 'name', 'businessType', 'logoUrl', 'city',
-          'publicContactPhone', 'publicSupportEmail', 'storefrontAddress',
-          'businessHours', 'seoTitle', 'seoDescription',
-          'ogImageUrl', 'websiteUrl', 'socialLinks',
-          'theme', 'status', 'createdAt', 'updatedAt'
-        ]) &&
-        data.id == shopId &&
-        isValidSlug(data.slug) &&
-        data.status in ['active', 'inactive', 'suspended'];
     }
 
     // ====================================================
@@ -207,7 +73,10 @@ service cloud.firestore {
       allow list: if isSuperAdmin();
       allow create, update, delete: if isValidId(adminId) && (
         isSuperAdmin() ||
-        (isSuperAdminEmail() && adminId == request.auth.uid)
+        (isSignedIn() &&
+         request.auth.token.get('email', '').lower() == 'hasanaamir815@gmail.com' &&
+         request.auth.token.get('email_verified', false) == true &&
+         adminId == request.auth.uid)
       );
     }
 
@@ -227,12 +96,16 @@ service cloud.firestore {
         (isSignedIn() && 'ownerId' in resource.data && resource.data.ownerId == request.auth.uid)
       );
       allow list: if isSuperAdmin() || (isSignedIn() && 'ownerId' in resource.data && resource.data.ownerId == request.auth.uid);
-      allow create: if isValidId(paymentId) && isSignedIn() && (
+      allow create: if isValidId(paymentId) && request.auth != null && (
         isSuperAdmin() || (
           incoming().ownerId == request.auth.uid &&
           incoming().status == 'pending' &&
           incoming().amount is number && incoming().amount >= 0 &&
-          isShopOwner(incoming().shopId)
+          exists(/databases/$(database)/documents/shops/$(incoming().shopId)) && (
+            get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('ownerId', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('ownerUid', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('merchantUid', '') == request.auth.uid
+          )
         )
       );
       allow update, delete: if isValidId(paymentId) && isSuperAdmin();
@@ -283,6 +156,21 @@ service cloud.firestore {
     // ====================================================
 
     match /shop_slugs/{slug} {
+      function isValidSlug(s) {
+        return s is string &&
+          s.size() >= 2 &&
+          s.size() <= 60 &&
+          s.matches('^[a-z0-9\\-]+$') &&
+          !(s in [
+            'admin', 'super-admin', 'dashboard', 'login', 'merchant', 'register', 'api',
+            's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk',
+            'cart', 'checkout', 'account', 'tracking',
+            'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
+            'privacy-policy', 'terms-and-conditions', 'contact',
+            'salesman', 'sales-manager', 'referral', 'r'
+          ]);
+      }
+
       allow get: if isValidSlug(slug);
       allow list: if isSuperAdmin();
       allow create: if isValidSlug(slug) && isSignedIn() && (
@@ -318,17 +206,25 @@ service cloud.firestore {
           ('shopId' in resource.data && isShopAdmin(resource.data.shopId))
         )
       );
-      allow create: if isValidId(inviteId) && isSignedIn() && (
+      allow create: if isValidId(inviteId) && request.auth != null && (
         isSuperAdmin() || (
           isShopAdmin(incoming().shopId) &&
           incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff'] &&
-          (incoming().role != 'shop_admin' || isShopOwner(incoming().shopId)) &&
+          (incoming().role != 'shop_admin' || (exists(/databases/$(database)/documents/shops/$(incoming().shopId)) && (
+            get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('ownerId', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('ownerUid', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('merchantUid', '') == request.auth.uid
+          ))) &&
           incoming().status == 'pending'
         )
       );
-      allow update: if isValidId(inviteId) && isSignedIn() && (
+      allow update: if isValidId(inviteId) && request.auth != null && (
         isSuperAdmin() ||
-        isShopOwner(existing().shopId) ||
+        (exists(/databases/$(database)/documents/shops/$(existing().shopId)) && (
+          get(/databases/$(database)/documents/shops/$(existing().shopId)).data.get('ownerId', '') == request.auth.uid ||
+          get(/databases/$(database)/documents/shops/$(existing().shopId)).data.get('ownerUid', '') == request.auth.uid ||
+          get(/databases/$(database)/documents/shops/$(existing().shopId)).data.get('merchantUid', '') == request.auth.uid
+        )) ||
         (existing().status == 'pending' &&
           'email' in request.auth.token && request.auth.token.email is string &&
           'email' in existing() && existing().email is string &&
@@ -347,6 +243,20 @@ service cloud.firestore {
     // ====================================================
 
     match /shops_public/{shopId} {
+      function isValidShopPublicDoc(data, id) {
+        return data.keys().hasAll(['id', 'slug', 'name', 'status']) &&
+          data.keys().hasOnly([
+            'id', 'slug', 'name', 'businessType', 'logoUrl', 'city',
+            'publicContactPhone', 'publicSupportEmail', 'storefrontAddress',
+            'businessHours', 'seoTitle', 'seoDescription',
+            'ogImageUrl', 'websiteUrl', 'socialLinks',
+            'theme', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          data.id == id &&
+          data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 60 && data.slug.matches('^[a-z0-9\\-]+$') &&
+          data.status in ['active', 'inactive', 'suspended'];
+      }
+
       allow get: if isValidId(shopId);
       allow list: if ('status' in resource.data && resource.data.status == 'active') || isSuperAdmin();
       allow create: if isValidId(shopId) && isValidShopPublicDoc(incoming(), shopId) && (
@@ -359,7 +269,12 @@ service cloud.firestore {
       );
       allow update: if isValidId(shopId) && isValidShopPublicDoc(incoming(), shopId) && (
         isSuperAdmin() || (
-          (isShopAdmin(shopId) || hasShopPermission(shopId, 'settings') || hasShopPermission(shopId, 'appearance')) &&
+          (isShopAdmin(shopId) || (
+            isSignedIn() &&
+            exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('status', '') == 'active' &&
+            get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('permissions', []).hasAny(['settings', 'appearance'])
+          )) &&
           incoming().status == existing().status &&
           incoming().slug == existing().slug
         )
@@ -407,7 +322,7 @@ service cloud.firestore {
       allow list: if isSuperAdmin();
       allow create: if isValidId(userId) && (
         (isSignedIn() && request.auth.uid == userId &&
-          (!('role' in incoming()) || incoming().role in ['customer', 'shop_owner'] || isSuperAdminEmail()) &&
+          (!('role' in incoming()) || incoming().role in ['customer', 'shop_owner']) &&
           (!('isBlocked' in incoming()) || incoming().isBlocked == false)) ||
         isSuperAdmin()
       );
@@ -422,9 +337,13 @@ service cloud.firestore {
         allow read: if isValidId(userId) && isValidId(shopId) && (
           (isSignedIn() && request.auth.uid == userId) || isSuperAdmin() || isShopAdmin(shopId)
         );
-        allow create, update: if isValidId(userId) && isValidId(shopId) && isSignedIn() && (
+        allow create, update: if isValidId(userId) && isValidId(shopId) && request.auth != null && (
           isSuperAdmin() ||
-          isShopOwner(shopId) ||
+          (exists(/databases/$(database)/documents/shops/$(shopId)) && (
+            get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerId', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerUid', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(shopId)).data.get('merchantUid', '') == request.auth.uid
+          )) ||
           (isShopAdmin(shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
           (request.auth.uid == userId && incoming().role == 'shop_owner' && (
             (exists(/databases/$(database)/documents/shops/$(shopId)) && (
@@ -470,7 +389,11 @@ service cloud.firestore {
         isSuperAdmin() ||
         (incoming().shopId is string && incoming().uid is string &&
           memberId == (incoming().shopId + '_' + incoming().uid) && (
-            isShopOwner(incoming().shopId) ||
+            (exists(/databases/$(database)/documents/shops/$(incoming().shopId)) && (
+              get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('ownerId', '') == request.auth.uid ||
+              get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('ownerUid', '') == request.auth.uid ||
+              get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('merchantUid', '') == request.auth.uid
+            )) ||
             (isShopAdmin(incoming().shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
             (incoming().uid == request.auth.uid && incoming().role == 'shop_owner' && incoming().status == 'active' && (
               (exists(/databases/$(database)/documents/shops/$(incoming().shopId)) && (
@@ -503,7 +426,11 @@ service cloud.firestore {
           ('email' in request.auth.token && request.auth.token.email is string &&
             'merchantEmail' in resource.data && resource.data.merchantEmail is string &&
             resource.data.merchantEmail.lower() == request.auth.token.email.lower()) ||
-          ('shopId' in resource.data && isShopOwner(resource.data.shopId))
+          ('shopId' in resource.data && exists(/databases/$(database)/documents/shops/$(resource.data.shopId)) && (
+            get(/databases/$(database)/documents/shops/$(resource.data.shopId)).data.get('ownerId', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(resource.data.shopId)).data.get('ownerUid', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(resource.data.shopId)).data.get('merchantUid', '') == request.auth.uid
+          ))
         ))
       );
       allow list: if isSuperAdmin() || (
@@ -532,15 +459,58 @@ service cloud.firestore {
     // ====================================================
 
     match /shops/{shopId} {
+      function isShopMember(sid) {
+        return request.auth != null && (
+          isSuperAdmin() ||
+          (exists(/databases/$(database)/documents/shops/$(sid)) && (
+            get(/databases/$(database)/documents/shops/$(sid)).data.get('ownerId', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(sid)).data.get('ownerUid', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(sid)).data.get('merchantUid', '') == request.auth.uid
+          )) ||
+          (exists(/databases/$(database)/documents/shops/$(sid)/staff/$(request.auth.uid)) &&
+           get(/databases/$(database)/documents/shops/$(sid)/staff/$(request.auth.uid)).data.get('status', '') == 'active')
+        );
+      }
+
+      function hasAnyShopPerm(perms) {
+        return request.auth != null && (
+          isSuperAdmin() ||
+          (exists(/databases/$(database)/documents/shops/$(shopId)) && (
+            get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerId', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerUid', '') == request.auth.uid ||
+            get(/databases/$(database)/documents/shops/$(shopId)).data.get('merchantUid', '') == request.auth.uid
+          )) ||
+          (exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
+           get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('status', '') == 'active' && (
+             get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('role', '') in ['shop_owner', 'shop_admin'] ||
+             get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('permissions', []).hasAny(perms)
+           ))
+        );
+      }
+
+      function hasShopPermission(sid, perm) {
+        return sid == shopId && hasAnyShopPerm([perm]);
+      }
+
       // Strictly NO public read on master shops/{shopId} (protects ownerEmail, ownerPhone, subscription, usage)
       allow get: if isValidId(shopId) && (isSuperAdmin() || isShopMember(shopId));
-      allow list: if isSuperAdmin() || (isSignedIn() && (
+      allow list: if isSuperAdmin() || (request.auth != null && (
         ('ownerId' in resource.data && resource.data.ownerId == request.auth.uid) ||
         ('ownerUid' in resource.data && resource.data.ownerUid == request.auth.uid) ||
         ('merchantUid' in resource.data && resource.data.merchantUid == request.auth.uid)
       ));
 
-      allow create: if isValidId(shopId) && isSignedIn() && isValidSlug(incoming().slug) && (
+      allow create: if isValidId(shopId) && request.auth != null &&
+        incoming().slug is string && incoming().slug.size() >= 2 && incoming().slug.size() <= 60 &&
+        incoming().slug.matches('^[a-z0-9\\-]+$') &&
+        !(incoming().slug in [
+          'admin', 'super-admin', 'dashboard', 'login', 'merchant', 'register', 'api',
+          's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk',
+          'cart', 'checkout', 'account', 'tracking',
+          'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
+          'privacy-policy', 'terms-and-conditions', 'contact',
+          'salesman', 'sales-manager', 'referral', 'r'
+        ]) && (
         isSuperAdmin() || (
           incoming().ownerId == request.auth.uid &&
           (!('ownerUid' in incoming()) || incoming().ownerUid == request.auth.uid) &&
@@ -596,14 +566,27 @@ service cloud.firestore {
 
       // Shop Staff RBAC (strict privilege escalation locks)
       match /staff/{staffUid} {
+        function isShopOwnerLocal() {
+          return request.auth != null && (
+            (exists(/databases/$(database)/documents/shops/$(shopId)) && (
+              get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerId', '') == request.auth.uid ||
+              get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerUid', '') == request.auth.uid ||
+              get(/databases/$(database)/documents/shops/$(shopId)).data.get('merchantUid', '') == request.auth.uid
+            )) ||
+            (exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('role', '') == 'shop_owner' &&
+             get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('status', '') == 'active')
+          );
+        }
+
         allow get: if isValidId(staffUid) && (
           isShopMember(shopId) ||
-          (isSignedIn() && request.auth.uid == staffUid)
+          (request.auth != null && request.auth.uid == staffUid)
         );
         allow list: if isShopMember(shopId);
-        allow create: if isValidId(staffUid) && isSignedIn() && (
+        allow create: if isValidId(staffUid) && request.auth != null && (
           isSuperAdmin() ||
-          (isShopOwner(shopId) && incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
+          (isShopOwnerLocal() && incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
           (isShopAdmin(shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
           (request.auth.uid == staffUid &&
             incoming().role == 'shop_owner' && (
@@ -633,27 +616,22 @@ service cloud.firestore {
         );
         allow update: if isValidId(staffUid) && (
           isSuperAdmin() ||
-          (isShopOwner(shopId) && existing().role != 'shop_owner' && incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
+          (isShopOwnerLocal() && existing().role != 'shop_owner' && incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
           (isShopAdmin(shopId) && !(existing().role in ['shop_owner', 'shop_admin']) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff'])
         );
         allow delete: if isValidId(staffUid) && (
           isSuperAdmin() ||
-          (isShopOwner(shopId) && existing().role != 'shop_owner') ||
+          (isShopOwnerLocal() && existing().role != 'shop_owner') ||
           (isShopAdmin(shopId) && !(existing().role in ['shop_owner', 'shop_admin']))
         );
       }
 
       // Shop Products
       match /products/{productId} {
-        allow get: if isValidId(productId) && (('isPublished' in resource.data && resource.data.isPublished == true) || hasShopPermission(shopId, 'products') || isShopMember(shopId));
+        allow get: if isValidId(productId) && (('isPublished' in resource.data && resource.data.isPublished == true) || isShopMember(shopId));
         allow list: if ('isPublished' in resource.data && resource.data.isPublished == true) || isShopMember(shopId);
         allow create, delete: if isValidId(productId) && hasShopPermission(shopId, 'products');
-        allow update: if isValidId(productId) && (
-          hasShopPermission(shopId, 'products') ||
-          hasShopPermission(shopId, 'inventory') ||
-          hasShopPermission(shopId, 'pos') ||
-          hasShopPermission(shopId, 'purchases')
-        );
+        allow update: if isValidId(productId) && hasAnyShopPerm(['products', 'inventory', 'pos', 'purchases']);
       }
 
       // Shop Categories
@@ -676,48 +654,51 @@ service cloud.firestore {
         );
         allow list: if isShopMember(shopId);
         allow create: if isValidId(settingId) && (
-          isShopAdmin(shopId) ||
           hasShopPermission(shopId, 'settings') ||
           (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)) &&
            get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid)
         );
-        allow update, delete: if isValidId(settingId) && (isShopAdmin(shopId) || hasShopPermission(shopId, 'settings'));
+        allow update, delete: if isValidId(settingId) && hasShopPermission(shopId, 'settings');
       }
 
       // Shop Pages (About, FAQ, Return Policy, Terms, Privacy)
       match /pages/{pageKey} {
         allow read: if true;
-        allow create, update, delete: if isValidId(pageKey) && (
-          hasShopPermission(shopId, 'appearance') ||
-          hasShopPermission(shopId, 'settings')
-        );
+        allow create, update, delete: if isValidId(pageKey) && hasAnyShopPerm(['appearance', 'settings']);
       }
 
       // Shop Coupons (only active/lookup public or tenant staff)
       match /coupons/{couponId} {
         allow get: if isValidId(couponId);
-        allow list: if hasShopPermission(shopId, 'coupons') || isShopMember(shopId) || ('isActive' in resource.data && resource.data.isActive == true);
+        allow list: if isShopMember(shopId) || ('isActive' in resource.data && resource.data.isActive == true);
         allow create, update, delete: if isValidId(couponId) && hasShopPermission(shopId, 'coupons');
       }
 
       // Shop Carts
       match /carts/{cartId} {
-        allow read, write: if isValidId(cartId) && ((isSignedIn() && request.auth.uid == cartId) || isShopMember(shopId));
+        allow read, write: if isValidId(cartId) && ((request.auth != null && request.auth.uid == cartId) || isShopMember(shopId));
       }
 
       // Shop Wishlists
       match /wishlists/{wishlistId} {
-        allow read, write: if isValidId(wishlistId) && ((isSignedIn() && request.auth.uid == wishlistId) || isShopMember(shopId));
+        allow read, write: if isValidId(wishlistId) && ((request.auth != null && request.auth.uid == wishlistId) || isShopMember(shopId));
       }
 
       // Shop Reviews
       match /reviews/{reviewId} {
         allow read: if true;
-        allow create: if isValidId(reviewId) && isValidReview(incoming()) && (
-          (isSignedIn() && incoming().userId == request.auth.uid) ||
-          (!isSignedIn() && incoming().userId == 'guest_buyer')
-        );
-        allow update, delete: if isValidId(reviewId) && ((isSignedIn() && 'userId' in existing() && existing().userId == request.auth.uid) || isShopMember(shopId));
+        allow create: if isValidId(reviewId) &&
+          incoming().keys().hasAll(['productId', 'userId', 'userName', 'rating', 'comment', 'createdAt']) &&
+          incoming().productId is string && incoming().productId.size() <= 128 &&
+          incoming().userId is string && incoming().userId.size() <= 128 &&
+          incoming().userName is string && incoming().userName.size() >= 1 && incoming().userName.size() <= 100 &&
+          incoming().rating is number && incoming().rating >= 1 && incoming().rating <= 5 &&
+          incoming().comment is string && incoming().comment.size() >= 1 && incoming().comment.size() <= 1000 &&
+          incoming().createdAt is string && incoming().createdAt.size() <= 50 && (
+            (request.auth != null && incoming().userId == request.auth.uid) ||
+            (request.auth == null && incoming().userId == 'guest_buyer')
+          );
+        allow update, delete: if isValidId(reviewId) && ((request.auth != null && 'userId' in existing() && existing().userId == request.auth.uid) || isShopMember(shopId));
       }
 
       // Shop Orders — BLOCK public & guest reads to protect customer PII!
@@ -727,19 +708,37 @@ service cloud.firestore {
           isShopMember(shopId) ||
           (isSignedIn() && resource.data.userId == request.auth.uid)
         );
-        allow list: if hasShopPermission(shopId, 'orders') ||
-          isShopMember(shopId) ||
+        allow list: if isShopMember(shopId) ||
           (isSignedIn() && 'userId' in resource.data && resource.data.userId == request.auth.uid);
 
-        allow create: if isValidId(orderId) && isValidOrderCreate(incoming()) && (
-          (incoming().userId == 'guest' && incoming().paymentStatus == 'pending' && incoming().orderStatus == 'Pending') ||
-          (isSignedIn() && incoming().userId == request.auth.uid && incoming().paymentStatus == 'pending' && incoming().orderStatus == 'Pending') ||
-          hasShopPermission(shopId, 'orders')
-        );
+        allow create: if isValidId(orderId) &&
+          incoming().keys().hasAll(['id', 'orderNumber', 'userId', 'customer', 'items', 'total', 'paymentMethod', 'paymentStatus', 'orderStatus', 'trackingTokenHash', 'createdAt']) &&
+          incoming().orderNumber is string && incoming().orderNumber.size() <= 30 &&
+          incoming().trackingTokenHash is string && incoming().trackingTokenHash.size() == 64 &&
+          incoming().userId is string && incoming().userId.size() <= 128 &&
+          incoming().customer is map &&
+          incoming().items is list && incoming().items.size() > 0 && incoming().items.size() <= 100 &&
+          incoming().total is number && incoming().total >= 0 &&
+          incoming().paymentMethod in ['cod', 'bank_transfer', 'easypaisa', 'jazzcash', 'online'] &&
+          incoming().paymentStatus == 'pending' &&
+          incoming().orderStatus == 'Pending' &&
+          (!('fulfillmentMethod' in incoming()) || incoming().fulfillmentMethod in ['delivery', 'self_pickup']) &&
+          (!('pickupDetails' in incoming()) || incoming().pickupDetails is map) &&
+          (!('pickupStatus' in incoming()) || incoming().pickupStatus in ['New Pickup Order', 'Preparing', 'Ready for Pickup', 'Picked Up', 'Cancelled']) &&
+          (!('pickupShopId' in incoming()) || (incoming().pickupShopId is string && incoming().pickupShopId.size() <= 128)) &&
+          (!('pickupAddress' in incoming()) || (incoming().pickupAddress is string && incoming().pickupAddress.size() <= 500)) &&
+          (!('pickupDate' in incoming()) || (incoming().pickupDate is string && incoming().pickupDate.size() <= 20)) &&
+          (!('pickupTimeSlot' in incoming()) || (incoming().pickupTimeSlot is string && incoming().pickupTimeSlot.size() <= 120)) &&
+          (!('pickupInstructions' in incoming()) || (incoming().pickupInstructions is string && incoming().pickupInstructions.size() <= 500)) &&
+          (!('paymentProofImage' in incoming()) || (incoming().paymentProofImage is string && incoming().paymentProofImage.size() <= 300000)) && (
+            (incoming().userId == 'guest' && incoming().paymentStatus == 'pending' && incoming().orderStatus == 'Pending') ||
+            (request.auth != null && incoming().userId == request.auth.uid && incoming().paymentStatus == 'pending' && incoming().orderStatus == 'Pending') ||
+            hasShopPermission(shopId, 'orders')
+          );
 
         allow update: if isValidId(orderId) && (
           hasShopPermission(shopId, 'orders') || (
-            isSignedIn() &&
+            request.auth != null &&
             'userId' in resource.data &&
             resource.data.userId == request.auth.uid &&
             existing().orderStatus == 'Pending' &&
@@ -753,9 +752,22 @@ service cloud.firestore {
 
       // Shop Non-PII Order Tracking (token-hashed document lookup or order member)
       match /order_tracking/{trackKey} {
+        function isValidOrderTracking(data) {
+          return data.keys().hasAll(['orderNumber', 'orderId', 'orderStatus', 'paymentMethod', 'paymentStatus', 'customerName', 'city', 'items', 'total', 'trackingTokenHash', 'createdAt']) &&
+            data.keys().hasOnly(['orderNumber', 'orderId', 'shopId', 'orderStatus', 'fulfillmentMethod', 'pickupDetails', 'paymentMethod', 'paymentStatus', 'courierName', 'trackingNumber', 'customerName', 'city', 'items', 'total', 'trackingTokenHash', 'createdAt', 'updatedAt']) &&
+            data.orderNumber is string && data.orderNumber.size() <= 30 &&
+            data.orderId is string && data.orderId.size() <= 128 &&
+            data.trackingTokenHash is string && data.trackingTokenHash.size() == 64 &&
+            data.customerName is string && data.customerName.size() <= 120 &&
+            data.city is string && data.city.size() <= 80 &&
+            data.items is list && data.items.size() > 0 && data.items.size() <= 100 &&
+            data.total is number && data.total >= 0 &&
+            (!('fulfillmentMethod' in data) || data.fulfillmentMethod in ['delivery', 'self_pickup']) &&
+            (!('pickupDetails' in data) || data.pickupDetails is map);
+        }
+
         allow get: if isValidId(trackKey) && (
           isShopMember(shopId) ||
-          // Tokenized tracking docs use lookup_<sha256Prefix> so knowing PK-XXXXXX alone cannot read unverified docs
           trackKey.matches('^trk_[a-f0-9]{32}$')
         );
         allow list: if isShopMember(shopId);
@@ -763,7 +775,7 @@ service cloud.firestore {
           incoming().orderStatus == 'Pending' && incoming().paymentStatus == 'pending';
         allow update: if isValidId(trackKey) && (
           hasShopPermission(shopId, 'orders') || (
-            isSignedIn() &&
+            request.auth != null &&
             existing().orderStatus == 'Pending' &&
             incoming().orderStatus == 'Cancelled' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['orderStatus', 'updatedAt']) &&
@@ -816,8 +828,35 @@ service cloud.firestore {
 
       // Shop Contact Messages
       match /contact_messages/{messageId} {
+        function isValidContactMessage(data) {
+          return data.keys().hasAll(['id', 'shopId', 'name', 'email', 'message', 'status', 'createdAt']) &&
+            data.keys().hasOnly(['id', 'shopId', 'merchantUid', 'name', 'email', 'phone', 'subject', 'message', 'status', 'isRead', 'createdAt', 'updatedAt']) &&
+            data.id == messageId &&
+            data.shopId == shopId &&
+            exists(/databases/$(database)/documents/shops_public/$(shopId)) &&
+            get(/databases/$(database)/documents/shops_public/$(shopId)).data.status != 'suspended' &&
+            data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+            data.email is string && data.email.size() >= 5 && data.email.size() <= 150 &&
+            data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+            (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+            (!('subject' in data) || (data.subject is string && data.subject.size() <= 140)) &&
+            data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+            data.status in ['new', 'unread'] &&
+            (!('isRead' in data) || data.isRead == false) &&
+            (!('merchantUid' in data) || (data.merchantUid is string && data.merchantUid.size() <= 128)) &&
+            data.createdAt is string && data.createdAt.size() <= 40 &&
+            (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+        }
+
         allow create: if isValidId(messageId) && isValidContactMessage(incoming());
-        allow read, update, delete: if isValidId(messageId) && isShopMember(shopId);
+        allow get: if isValidId(messageId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow update: if isValidId(messageId) &&
+          isShopMember(shopId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isRead', 'readAt', 'updatedAt']) &&
+          incoming().status in ['new', 'unread', 'read', 'resolved'] &&
+          (!('isRead' in incoming()) || incoming().isRead is bool);
+        allow delete: if isValidId(messageId) && isShopMember(shopId);
       }
 
       // Shop Newsletter Subscribers (public email signup, tenant read/manage only)
@@ -851,77 +890,40 @@ service cloud.firestore {
 
       // Shop Customers Directory
       match /customers/{customerId} {
-        allow get: if isValidId(customerId) && (
-          hasShopPermission(shopId, 'customers') ||
-          hasShopPermission(shopId, 'pos') ||
-          hasShopPermission(shopId, 'khata') ||
-          isShopMember(shopId)
-        );
-        allow list: if hasShopPermission(shopId, 'customers') ||
-          hasShopPermission(shopId, 'pos') ||
-          hasShopPermission(shopId, 'khata') ||
-          isShopMember(shopId);
-        allow write: if isValidId(customerId) && (
-          hasShopPermission(shopId, 'customers') ||
-          hasShopPermission(shopId, 'pos') ||
-          hasShopPermission(shopId, 'khata')
-        );
+        allow get: if isValidId(customerId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow write: if isValidId(customerId) && hasAnyShopPerm(['customers', 'pos', 'khata']);
       }
 
       // Stage 1 Retail Operations Subcollections (Strictly Tenant-Isolated)
       match /suppliers/{supplierId} {
         allow read: if isShopMember(shopId);
-        allow write: if isValidId(supplierId) && (
-          hasShopPermission(shopId, 'suppliers') ||
-          hasShopPermission(shopId, 'inventory') ||
-          isShopAdmin(shopId)
-        );
+        allow write: if isValidId(supplierId) && hasAnyShopPerm(['suppliers', 'inventory']);
       }
 
       match /purchases/{purchaseId} {
         allow read: if isShopMember(shopId);
-        allow write: if isValidId(purchaseId) && (
-          hasShopPermission(shopId, 'purchases') ||
-          hasShopPermission(shopId, 'inventory') ||
-          isShopAdmin(shopId)
-        );
+        allow write: if isValidId(purchaseId) && hasAnyShopPerm(['purchases', 'inventory']);
       }
 
       match /pos_sales/{saleId} {
         allow read: if isShopMember(shopId);
-        allow write: if isValidId(saleId) && (
-          hasShopPermission(shopId, 'pos') ||
-          hasShopPermission(shopId, 'orders') ||
-          isShopAdmin(shopId)
-        );
+        allow write: if isValidId(saleId) && hasAnyShopPerm(['pos', 'orders']);
       }
 
       match /stock_movements/{movementId} {
         allow read: if isShopMember(shopId);
-        allow write: if isValidId(movementId) && (
-          hasShopPermission(shopId, 'inventory') ||
-          hasShopPermission(shopId, 'pos') ||
-          hasShopPermission(shopId, 'purchases') ||
-          isShopAdmin(shopId)
-        );
+        allow write: if isValidId(movementId) && hasAnyShopPerm(['inventory', 'pos', 'purchases']);
       }
 
       match /khata_ledger/{entryId} {
         allow read: if isShopMember(shopId);
-        allow write: if isValidId(entryId) && (
-          hasShopPermission(shopId, 'khata') ||
-          hasShopPermission(shopId, 'customers') ||
-          hasShopPermission(shopId, 'pos') ||
-          isShopAdmin(shopId)
-        );
+        allow write: if isValidId(entryId) && hasAnyShopPerm(['khata', 'customers', 'pos']);
       }
 
       match /expenses/{expenseId} {
         allow read: if isShopMember(shopId);
-        allow write: if isValidId(expenseId) && (
-          hasShopPermission(shopId, 'reports') ||
-          isShopAdmin(shopId)
-        );
+        allow write: if isValidId(expenseId) && hasShopPermission(shopId, 'reports');
       }
 
       // Shop Notifications & Activity Logs
@@ -932,6 +934,15 @@ service cloud.firestore {
             incoming().isRead == false &&
             incoming().keys().hasOnly(['id', 'title', 'message', 'type', 'isRead', 'link', 'createdAt']) &&
             incoming().message is string && incoming().message.size() <= 240
+          ) || (
+            incoming().type == 'message' &&
+            incoming().id == notifId &&
+            incoming().isRead == false &&
+            incoming().keys().hasAll(['id', 'title', 'message', 'type', 'isRead', 'relatedId', 'createdAt']) &&
+            incoming().keys().hasOnly(['id', 'title', 'message', 'type', 'isRead', 'link', 'relatedId', 'createdAt']) &&
+            notifId == 'ntf_msg_' + incoming().relatedId &&
+            incoming().message is string && incoming().message.size() <= 240 &&
+            existsAfter(/databases/$(database)/documents/shops/$(shopId)/contact_messages/$(incoming().relatedId))
           )
         );
         allow get: if isValidId(notifId) && isShopMember(shopId);
@@ -958,63 +969,55 @@ service cloud.firestore {
 
       // 1. Gym & Fitness Center
       match /gym_plans/{planId} {
-        allow get: if isValidId(planId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(planId) && (hasShopPermission(shopId, 'gym_members') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(planId) && hasShopPermission(shopId, 'gym_members');
       }
 
       match /gym_trainers/{trainerId} {
-        allow get: if isValidId(trainerId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(trainerId) && (hasShopPermission(shopId, 'gym_trainers') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(trainerId) && hasShopPermission(shopId, 'gym_trainers');
       }
 
       match /gym_workout_plans/{planId} {
-        allow get: if isValidId(planId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(planId) && (hasShopPermission(shopId, 'gym_trainers') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(planId) && hasShopPermission(shopId, 'gym_trainers');
       }
 
       match /gym_members/{memberId} {
-        allow get: if isValidId(memberId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(memberId) && (hasShopPermission(shopId, 'gym_members') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(memberId) && hasShopPermission(shopId, 'gym_members');
       }
 
       match /gym_attendance/{attendanceId} {
-        allow get: if isValidId(attendanceId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(attendanceId) && (hasShopPermission(shopId, 'gym_attendance') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(attendanceId) && hasShopPermission(shopId, 'gym_attendance');
       }
 
       // 2. Clinic & Medical Center (Privacy-First Administrative Recordkeeping)
       match /clinic_doctors/{doctorId} {
-        allow get: if isValidId(doctorId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(doctorId) && (hasShopPermission(shopId, 'clinic_doctors') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(doctorId) && hasShopPermission(shopId, 'clinic_doctors');
       }
 
       // Strictly NO public read/write on Patient records
       match /clinic_patients/{patientId} {
-        allow get: if isValidId(patientId) && (hasShopPermission(shopId, 'clinic_patients') || isShopAdmin(shopId));
-        allow list: if hasShopPermission(shopId, 'clinic_patients') || isShopAdmin(shopId);
-        allow create, update, delete: if isValidId(patientId) && (hasShopPermission(shopId, 'clinic_patients') || isShopAdmin(shopId));
+        allow get: if isValidId(patientId) && hasShopPermission(shopId, 'clinic_patients');
+        allow list: if hasShopPermission(shopId, 'clinic_patients');
+        allow create, update, delete: if isValidId(patientId) && hasShopPermission(shopId, 'clinic_patients');
       }
 
       // Strictly NO public access; append-only for authorized clinic_notes staff; admin-only updates; never deleted
       match /clinic_medical_notes/{noteId} {
-        allow get: if isValidId(noteId) && (hasShopPermission(shopId, 'clinic_notes') || isShopAdmin(shopId));
-        allow list: if hasShopPermission(shopId, 'clinic_notes') || isShopAdmin(shopId);
-        allow create: if isValidId(noteId) && (hasShopPermission(shopId, 'clinic_notes') || isShopAdmin(shopId));
+        allow get: if isValidId(noteId) && hasShopPermission(shopId, 'clinic_notes');
+        allow list: if hasShopPermission(shopId, 'clinic_notes');
+        allow create: if isValidId(noteId) && hasShopPermission(shopId, 'clinic_notes');
         allow update: if isValidId(noteId) && isShopAdmin(shopId);
         allow delete: if false;
       }
 
       match /clinic_appointments/{appointmentId} {
-        allow get: if isValidId(appointmentId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
+        allow read: if isShopMember(shopId);
         allow create: if isValidId(appointmentId) && (
-          hasShopPermission(shopId, 'clinic_appointments') ||
           isShopMember(shopId) || (
             incoming().source == 'public_booking' &&
             incoming().status == 'Pending' &&
@@ -1025,33 +1028,28 @@ service cloud.firestore {
             incoming().patientPhone is string && incoming().patientPhone.size() >= 5 && incoming().patientPhone.size() <= 30
           )
         );
-        allow update, delete: if isValidId(appointmentId) && (hasShopPermission(shopId, 'clinic_appointments') || isShopAdmin(shopId));
+        allow update, delete: if isValidId(appointmentId) && hasShopPermission(shopId, 'clinic_appointments');
       }
 
       // 3. Car Wash & Auto Detailing
       match /carwash_packages/{packageId} {
-        allow get: if isValidId(packageId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(packageId) && (hasShopPermission(shopId, 'carwash_packages') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(packageId) && hasShopPermission(shopId, 'carwash_packages');
       }
 
       match /carwash_customers/{customerId} {
-        allow get: if isValidId(customerId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(customerId) && (hasShopPermission(shopId, 'carwash_vehicles') || hasShopPermission(shopId, 'carwash_queue') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(customerId) && hasAnyShopPerm(['carwash_vehicles', 'carwash_queue']);
       }
 
       match /carwash_vehicles/{vehicleId} {
-        allow get: if isValidId(vehicleId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(vehicleId) && (hasShopPermission(shopId, 'carwash_vehicles') || hasShopPermission(shopId, 'carwash_queue') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(vehicleId) && hasAnyShopPerm(['carwash_vehicles', 'carwash_queue']);
       }
 
       match /carwash_jobs/{jobId} {
-        allow get: if isValidId(jobId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
+        allow read: if isShopMember(shopId);
         allow create: if isValidId(jobId) && (
-          hasShopPermission(shopId, 'carwash_queue') ||
           isShopMember(shopId) || (
             incoming().source == 'public_booking' &&
             incoming().status == 'Booked' &&
@@ -1063,25 +1061,23 @@ service cloud.firestore {
             incoming().plateNumber is string && incoming().plateNumber.size() >= 1 && incoming().plateNumber.size() <= 30
           )
         );
-        allow update, delete: if isValidId(jobId) && (hasShopPermission(shopId, 'carwash_queue') || isShopAdmin(shopId));
+        allow update, delete: if isValidId(jobId) && hasShopPermission(shopId, 'carwash_queue');
       }
 
       // 4. Car Dealer & Used Car Showroom (Private Cost/Profit vs Sanitized Public Showroom)
       match /vehicles/{vehicleId} {
         // Strictly NEVER public: hides purchasePrice, expectedProfit, commissionAmount, internalNotes, registrationNumber
-        allow get: if isValidId(vehicleId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(vehicleId) && (hasShopPermission(shopId, 'dealer_vehicles') || hasShopPermission(shopId, 'dealer_deals') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(vehicleId) && hasAnyShopPerm(['dealer_vehicles', 'dealer_deals']);
       }
 
       match /publicVehicles/{vehicleId} {
         allow read: if true;
-        allow create, update, delete: if isValidId(vehicleId) && (hasShopPermission(shopId, 'dealer_vehicles') || hasShopPermission(shopId, 'dealer_deals') || isShopAdmin(shopId));
+        allow create, update, delete: if isValidId(vehicleId) && hasAnyShopPerm(['dealer_vehicles', 'dealer_deals']);
       }
 
       match /dealer_inquiries/{inquiryId} {
-        allow get: if isValidId(inquiryId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
+        allow read: if isShopMember(shopId);
         allow create: if isValidId(inquiryId) && (
           isShopMember(shopId) || (
             incoming().source == 'public_storefront' &&
@@ -1091,39 +1087,33 @@ service cloud.firestore {
             incoming().customerPhone is string && incoming().customerPhone.size() >= 5 && incoming().customerPhone.size() <= 30
           )
         );
-        allow update, delete: if isValidId(inquiryId) && (hasShopPermission(shopId, 'dealer_leads') || isShopAdmin(shopId));
+        allow update, delete: if isValidId(inquiryId) && hasShopPermission(shopId, 'dealer_leads');
       }
 
       match /dealer_leads/{leadId} {
-        allow get: if isValidId(leadId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(leadId) && (hasShopPermission(shopId, 'dealer_leads') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(leadId) && hasShopPermission(shopId, 'dealer_leads');
       }
 
       match /dealer_deals/{dealId} {
-        allow get: if isValidId(dealId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(dealId) && (hasShopPermission(shopId, 'dealer_deals') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(dealId) && hasShopPermission(shopId, 'dealer_deals');
       }
 
       // 5. Barber Shop & Men's Salon
       match /barber_services/{serviceId} {
-        allow get: if isValidId(serviceId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(serviceId) && (hasShopPermission(shopId, 'barber_services') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(serviceId) && hasShopPermission(shopId, 'barber_services');
       }
 
       match /barber_staff/{staffId} {
-        allow get: if isValidId(staffId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(staffId) && (hasShopPermission(shopId, 'barber_staff') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(staffId) && hasShopPermission(shopId, 'barber_staff');
       }
 
       match /barber_appointments/{appointmentId} {
-        allow get: if isValidId(appointmentId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
+        allow read: if isShopMember(shopId);
         allow create: if isValidId(appointmentId) && (
-          hasShopPermission(shopId, 'barber_appointments') ||
           isShopMember(shopId) || (
             incoming().source == 'public_booking' &&
             incoming().status == 'Pending' &&
@@ -1135,21 +1125,18 @@ service cloud.firestore {
             incoming().appointmentDate is string && incoming().appointmentDate.size() >= 8 && incoming().appointmentDate.size() <= 20
           )
         );
-        allow update, delete: if isValidId(appointmentId) && (hasShopPermission(shopId, 'barber_appointments') || isShopAdmin(shopId));
+        allow update, delete: if isValidId(appointmentId) && hasShopPermission(shopId, 'barber_appointments');
       }
 
       // 6. Milk Shop & Dairy Store
       match /milk_subscription_plans/{planId} {
-        allow get: if isValidId(planId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(planId) && (hasShopPermission(shopId, 'dairy_subscriptions') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(planId) && hasShopPermission(shopId, 'dairy_subscriptions');
       }
 
       match /milk_subscriptions/{subId} {
-        allow get: if isValidId(subId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
+        allow read: if isShopMember(shopId);
         allow create: if isValidId(subId) && (
-          hasShopPermission(shopId, 'dairy_subscriptions') ||
           isShopMember(shopId) || (
             incoming().source == 'public_subscription' &&
             incoming().status == 'Pending' &&
@@ -1159,36 +1146,27 @@ service cloud.firestore {
             incoming().customerPhone is string && incoming().customerPhone.size() >= 5 && incoming().customerPhone.size() <= 30
           )
         );
-        allow update, delete: if isValidId(subId) && (
-          hasShopPermission(shopId, 'dairy_subscriptions') ||
-          hasShopPermission(shopId, 'dairy_deliveries') ||
-          hasShopPermission(shopId, 'dairy_ledger') ||
-          isShopAdmin(shopId)
-        );
+        allow update, delete: if isValidId(subId) && hasAnyShopPerm(['dairy_subscriptions', 'dairy_deliveries', 'dairy_ledger']);
       }
 
       match /milk_deliveries/{deliveryId} {
-        allow get: if isValidId(deliveryId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(deliveryId) && (hasShopPermission(shopId, 'dairy_deliveries') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(deliveryId) && hasShopPermission(shopId, 'dairy_deliveries');
       }
 
       match /dairy_payments/{paymentId} {
-        allow get: if isValidId(paymentId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(paymentId) && (hasShopPermission(shopId, 'dairy_ledger') || hasShopPermission(shopId, 'payments_record') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(paymentId) && hasAnyShopPerm(['dairy_ledger', 'payments_record']);
       }
 
       // Shared Service-Vertical Payments & Immutable Audit Logs
       match /industry_payments/{paymentId} {
-        allow get: if isValidId(paymentId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(paymentId) && (hasShopPermission(shopId, 'payments_record') || isShopAdmin(shopId));
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(paymentId) && hasShopPermission(shopId, 'payments_record');
       }
 
       match /auditLogs/{logId} {
-        allow get: if isValidId(logId) && isShopMember(shopId);
-        allow list: if isShopMember(shopId);
+        allow read: if isShopMember(shopId);
         allow create: if isValidId(logId) && isShopMember(shopId) &&
           incoming().shopId == shopId &&
           incoming().actorId == request.auth.uid;
@@ -1218,6 +1196,10 @@ service cloud.firestore {
     }
 
     match /salesMembers/{memberId} {
+      function isAllowedSalesRole(role) {
+        return role in ['salesman', 'senior_salesman', 'sales_manager', 'referral_agent'];
+      }
+
       allow get: if isValidId(memberId) && (
         isSuperAdmin() || (
           isSignedIn() && (
@@ -1493,7 +1475,9 @@ service cloud.firestore {
     match /admins/{adminId} {
       allow get: if isValidId(adminId) && (isSuperAdmin() || (isSignedIn() && request.auth.uid == adminId));
       allow list: if isSuperAdmin();
-      allow create, update, delete: if isValidId(adminId) && isSuperAdminEmail();
+      allow create, update, delete: if isValidId(adminId) && isSignedIn() &&
+        request.auth.token.get('email', '').lower() == 'hasanaamir815@gmail.com' &&
+        request.auth.token.get('email_verified', false) == true;
     }
     match /products/{productId} {
       allow read: if isSuperAdmin() || ('isPublished' in resource.data && resource.data.isPublished == true);

@@ -546,6 +546,107 @@ Format cleanly in markdown with:
     }
   });
 
+  const contactIdempotencyCache = new Map<string, { expiresAt: number; id: string }>();
+
+  // API Route: Storefront Customer Contact Inquiry + Real-Time Merchant Notification
+  app.post('/api/storefront/contact', async (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(clientIp, 'contact-form', 10, 60_000)) {
+      return res.status(429).json({ error: 'Too many inquiries submitted. Please wait a minute and try again.' });
+    }
+
+    try {
+      const shopId = sanitizeShopId(req.body?.shopId);
+      const name = String(req.body?.name || '').trim();
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const phone = String(req.body?.phone || '').trim();
+      const phoneDigits = phone.replace(/\D/g, '');
+      const subject = String(req.body?.subject || '').trim();
+      const message = String(req.body?.message || '').trim();
+
+      if (!shopId || !/^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/.test(shopId)) {
+        return res.status(400).json({ error: 'Invalid shop identifier.' });
+      }
+      if (name.length < 2 || name.length > 120) {
+        return res.status(400).json({ error: 'Please provide a valid name (2–120 characters).' });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150) {
+        return res.status(400).json({ error: 'Please provide a valid email address.' });
+      }
+      if (phone && (phoneDigits.length < 10 || phoneDigits.length > 15 || phone.length > 30)) {
+        return res.status(400).json({ error: 'Please provide a valid phone number.' });
+      }
+      if (subject.length > 140) {
+        return res.status(400).json({ error: 'Subject cannot exceed 140 characters.' });
+      }
+      if (message.length < 5 || message.length > 2000) {
+        return res.status(400).json({ error: 'Message must be between 5 and 2000 characters.' });
+      }
+
+      const nowMs = Date.now();
+      for (const [k, v] of contactIdempotencyCache.entries()) {
+        if (v.expiresAt < nowMs) contactIdempotencyCache.delete(k);
+      }
+      const dedupKey = `${shopId}|${email}|${message.slice(0, 80).toLowerCase()}`;
+      const existing = contactIdempotencyCache.get(dedupKey);
+      if (existing && existing.expiresAt > nowMs) {
+        return res.status(429).json({
+          error: 'Duplicate submission detected. Your inquiry has already been delivered.',
+          id: existing.id,
+        });
+      }
+
+      const pubSnap = await getDoc(doc(db, 'shops_public', shopId));
+      if (!pubSnap.exists()) {
+        return res.status(404).json({ error: 'Storefront not found.' });
+      }
+      if (pubSnap.data()?.status === 'suspended') {
+        return res.status(403).json({ error: 'Storefront is currently suspended.' });
+      }
+
+      const nowIso = new Date().toISOString();
+      const msgId = `msg_${nowMs}_${crypto.randomBytes(2).toString('hex')}`;
+      const notifId = `ntf_msg_${msgId}`;
+
+      const contactDoc: Record<string, any> = {
+        id: msgId,
+        shopId,
+        name,
+        email,
+        message,
+        status: 'unread',
+        isRead: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      if (phone) contactDoc.phone = phone;
+      if (subject) contactDoc.subject = subject;
+
+      const preview = `${name}${subject ? ` · ${subject}` : ''}: ${message}`.slice(0, 220);
+      const notifDoc = {
+        id: notifId,
+        title: 'New Customer Inquiry',
+        message: preview,
+        type: 'message',
+        isRead: false,
+        link: '/dashboard/profile#inquiries',
+        relatedId: msgId,
+        createdAt: nowIso,
+      };
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'shops', shopId, 'contact_messages', msgId), contactDoc);
+      batch.set(doc(db, 'shops', shopId, 'notifications', notifId), notifDoc);
+      await batch.commit();
+
+      contactIdempotencyCache.set(dedupKey, { expiresAt: nowMs + 30_000, id: msgId });
+      return res.status(201).json({ ok: true, id: msgId, notificationId: notifId });
+    } catch (err: any) {
+      console.error('Contact inquiry error:', err);
+      return res.status(500).json({ error: err?.message || 'Could not submit inquiry right now.' });
+    }
+  });
+
   const orderIdempotencyCache = new Map<string, { expiresAt: number; payload: any }>();
 
   // API Route: Multi-Tenant Guest & Auth Order Creation (with authoritative Firestore price/discount recalculation)

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useTenant } from '../context/TenantContext';
 import { getStorefrontTheme, resolveThemeColors } from '../config/storefrontThemes';
+import { getDefaultCategoryImage, resolveCategoryImage } from '../config/categoryImages';
 import { getAccessibleContrastText } from '../utils/storefrontHero';
 import { getShopCategories, getShopProducts } from '../services/tenantService';
 import {
@@ -255,9 +256,20 @@ export const MilkPublicHomePage: React.FC = () => {
               <Link
                 key={cat.id}
                 to={`${storeBasePath}/shop?category=${cat.slug}`}
-                className="px-3 py-1.5 rounded-lg bg-white border border-emerald-200/80 hover:border-emerald-500 text-slate-800 font-semibold"
+                className="px-3 py-1.5 rounded-lg bg-white border border-emerald-200/80 hover:border-emerald-500 text-slate-800 font-semibold inline-flex items-center gap-2"
               >
-                {cat.name}
+                <img
+                  src={resolveCategoryImage(cat, shop?.businessType)}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = getDefaultCategoryImage(
+                      cat,
+                      shop?.businessType
+                    );
+                  }}
+                  alt={cat.name}
+                  className="w-6 h-6 rounded-sm object-cover shrink-0 bg-emerald-50"
+                />
+                <span>{cat.name}</span>
               </Link>
             ))}
           </div>

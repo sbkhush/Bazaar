@@ -2992,4 +2992,60 @@ export const purgeAllPlatformDataAdmin = onCall(CALLABLE_CORS_OPTIONS, async (re
   };
 });
 
+/**
+ * Guarantee merchant notification creation and authoritative merchantUid binding
+ * whenever a customer submits a contact inquiry to a shop storefront.
+ */
+export const onContactMessageWritten = onDocumentWritten(
+  {
+    document: 'shops/{shopId}/contact_messages/{messageId}',
+    database: FIRESTORE_DB_ID,
+  },
+  async (event) => {
+    if (event.data?.before?.exists || !event.data?.after?.exists) {
+      return;
+    }
 
+    const shopId = String(event.params.shopId || '').trim();
+    const messageId = String(event.params.messageId || '').trim();
+    const msgData = event.data.after.data() as Record<string, any> | undefined;
+    if (!shopId || !messageId || !msgData) return;
+
+    try {
+      const notifRef = db.collection('shops').doc(shopId).collection('notifications').doc(`ntf_msg_${messageId}`);
+      const [shopSnap, notifSnap] = await Promise.all([
+        db.collection('shops').doc(shopId).get(),
+        notifRef.get(),
+      ]);
+
+      const shopData = shopSnap.exists ? shopSnap.data() : undefined;
+      const authoritativeMerchantUid = String(
+        shopData?.ownerUid || shopData?.merchantUid || shopData?.ownerId || ''
+      ).trim();
+
+      if (authoritativeMerchantUid && msgData.merchantUid !== authoritativeMerchantUid) {
+        await event.data.after.ref.update({ merchantUid: authoritativeMerchantUid }).catch(() => {});
+      }
+
+      if (!notifSnap.exists) {
+        const sender = String(msgData.name || 'Customer').trim();
+        const subject = String(msgData.subject || '').trim();
+        const body = String(msgData.message || '').trim();
+        const preview = `${sender}${subject ? ` · ${subject}` : ''}: ${body}`.slice(0, 220);
+
+        await notifRef.set({
+          id: `ntf_msg_${messageId}`,
+          title: 'New Customer Inquiry',
+          message: preview,
+          type: 'message',
+          isRead: false,
+          link: '/dashboard/profile#inquiries',
+          relatedId: messageId,
+          createdAt: String(msgData.createdAt || new Date().toISOString()),
+        });
+      }
+    } catch (err) {
+      console.error('Failed processing contact_message trigger:', shopId, messageId, err);
+    }
+  }
+);
