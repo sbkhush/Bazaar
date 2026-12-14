@@ -6,18 +6,20 @@ import { PlatformSettings } from '../../types';
 import { BRAND } from '../../config/brand';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { SafeImage } from '../../components/common/SafeImage';
+import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
+import { useLanguage } from '../../i18n';
 
 interface NavLinkItem {
   to: string;
-  label: string;
+  labelKey: string;
 }
 
 const PUBLIC_NAV_LINKS: NavLinkItem[] = [
-  { to: '/features', label: 'Features' },
-  { to: '/pricing', label: 'Pricing' },
-  { to: '/about', label: 'About' },
-  { to: '/faq', label: 'FAQ' },
-  { to: '/contact', label: 'Contact' },
+  { to: '/features', labelKey: 'nav.features' },
+  { to: '/pricing', labelKey: 'nav.pricing' },
+  { to: '/about', labelKey: 'nav.about' },
+  { to: '/faq', labelKey: 'nav.faq' },
+  { to: '/contact', labelKey: 'nav.contact' },
 ];
 
 export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSettings> | null }> = ({
@@ -25,6 +27,7 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const location = useLocation();
+  const { t, isRtl } = useLanguage();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const brandName = (platformSettings?.platformName || BRAND.name).trim();
@@ -107,19 +110,23 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                     isActive ? 'text-[#065F46] font-semibold' : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right Zone: Primary Action + Mobile Trigger */}
-          <div className="flex items-center gap-3 shrink-0">
+          {/* Right Zone: Language Switcher + Primary Action + Mobile Trigger */}
+          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            <div className="hidden sm:block">
+              <LanguageSwitcher />
+            </div>
+
             <Link
               to="/register"
               className="px-4 py-2 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
             >
-              Get Started
+              {t('common.getStarted')}
             </Link>
 
             <button
@@ -148,12 +155,12 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
               className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
             />
             <motion.aside
-              initial={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+              initial={prefersReducedMotion ? { opacity: 0 } : { x: isRtl ? '-100%' : '100%' }}
               animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { x: '100%' }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { x: isRtl ? '-100%' : '100%' }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               aria-label="Mobile Navigation"
-              className="fixed right-0 top-0 bottom-0 w-full max-w-xs bg-white border-l border-[#E2E8F0] p-6 flex flex-col justify-between shadow-xl overflow-y-auto"
+              className="fixed end-0 top-0 bottom-0 w-full max-w-xs bg-white border-s border-[#E2E8F0] p-6 flex flex-col justify-between shadow-xl overflow-y-auto"
             >
               <div>
                 <div className="flex items-center justify-between pb-5 border-b border-[#E2E8F0]">
@@ -170,22 +177,26 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                   </button>
                 </div>
 
-                <div className="mt-5 flex flex-col gap-1">
+                <div className="mt-4 pb-4 border-b border-[#E2E8F0]">
+                  <LanguageSwitcher />
+                </div>
+
+                <div className="mt-4 flex flex-col gap-1">
                   <Link
                     to="/"
                     onClick={() => setMobileOpen(false)}
-                    className="w-full text-left px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
+                    className="w-full text-start px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
                   >
-                    Home
+                    {t('common.home')}
                   </Link>
                   {PUBLIC_NAV_LINKS.map((item) => (
                     <Link
                       key={item.to}
                       to={item.to}
                       onClick={() => setMobileOpen(false)}
-                      className="w-full text-left px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
+                      className="w-full text-start px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
                     >
-                      {item.label}
+                      {t(item.labelKey)}
                     </Link>
                   ))}
                 </div>
@@ -197,7 +208,7 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                   onClick={() => setMobileOpen(false)}
                   className="w-full py-3 px-4 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold flex items-center justify-center transition-colors"
                 >
-                  Get Started
+                  {t('common.getStarted')}
                 </Link>
               </div>
             </motion.aside>

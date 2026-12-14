@@ -35,12 +35,15 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { BRAND } from '../config/brand';
+import { useLanguage } from '../i18n';
+import { LanguageSwitcher } from '../components/common/LanguageSwitcher';
 
 export const SuperAdminLayout: React.FC = () => {
   const { currentUser, isSuperAdmin, authorizedHomePath, loading, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [salesOpen, setSalesOpen] = useState(true);
   const navigate = useNavigate();
+  const { t, isRtl } = useLanguage();
 
   if (loading) {
     return (
@@ -61,14 +64,14 @@ export const SuperAdminLayout: React.FC = () => {
   }
 
   const navItems = [
-    { to: '/super-admin', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/super-admin/shops', label: 'Shops & Migration', icon: Store },
-    { to: '/super-admin/plans', label: 'Subscription Plans', icon: CreditCard },
-    { to: '/super-admin/payments', label: 'Payment Approvals', icon: Receipt },
-    { to: '/super-admin/analytics', label: 'Platform Analytics', icon: BarChart3 },
-    { to: '/super-admin/support', label: 'Support Tickets', icon: LifeBuoy },
+    { to: '/super-admin', label: t('superAdmin.nationalOverview'), icon: LayoutDashboard, end: true },
+    { to: '/super-admin/shops', label: t('superAdmin.allShops'), icon: Store },
+    { to: '/super-admin/plans', label: t('superAdmin.plans'), icon: CreditCard },
+    { to: '/super-admin/payments', label: t('superAdmin.payments'), icon: Receipt },
+    { to: '/super-admin/analytics', label: t('superAdmin.analytics'), icon: BarChart3 },
+    { to: '/super-admin/support', label: t('superAdmin.supportTickets'), icon: LifeBuoy },
     { to: '/super-admin/audit-logs', label: 'Audit Logs', icon: History },
-    { to: '/super-admin/settings', label: 'Platform Settings', icon: Settings },
+    { to: '/super-admin/settings', label: t('superAdmin.settings'), icon: Settings },
   ];
 
   const salesNavItems = [
@@ -94,6 +97,14 @@ export const SuperAdminLayout: React.FC = () => {
     navigate('/login');
   };
 
+  const sidebarTranslate = isRtl
+    ? sidebarOpen
+      ? 'translate-x-0'
+      : 'translate-x-full lg:translate-x-0'
+    : sidebarOpen
+    ? 'translate-x-0'
+    : '-translate-x-full lg:translate-x-0';
+
   return (
     <div className="min-h-screen bg-slate-50 flex">
       {/* Mobile Sidebar Backdrop */}
@@ -106,9 +117,7 @@ export const SuperAdminLayout: React.FC = () => {
 
       {/* Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-slate-950 text-slate-200 flex flex-col transform transition-transform duration-200 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
+        className={`fixed lg:static inset-y-0 start-0 z-50 w-64 bg-slate-950 text-slate-200 flex flex-col transform transition-transform duration-200 ${sidebarTranslate}`}
       >
         <div className="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
           <Link to="/super-admin" className="flex items-center gap-2.5">
@@ -187,14 +196,14 @@ export const SuperAdminLayout: React.FC = () => {
 
         <div className="p-4 border-t border-slate-800 space-y-2">
           <div className="px-2 py-1">
-            <p className="text-[11px] font-semibold text-white truncate">{currentUser.email}</p>
+            <p className="text-[11px] font-semibold text-white truncate ltr-isolate">{currentUser.email}</p>
             <p className="text-[10px] text-slate-400">Platform Owner</p>
           </div>
           <Link
             to="/"
             className="flex items-center justify-between px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-900 transition"
           >
-            <span>SaaS Homepage</span>
+            <span>{t('common.home')}</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </Link>
           <button
@@ -203,7 +212,7 @@ export const SuperAdminLayout: React.FC = () => {
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-red-400 hover:bg-red-950/50 transition"
           >
             <LogOut className="w-4 h-4" />
-            <span>Sign Out</span>
+            <span>{t('common.signOut')}</span>
           </button>
         </div>
       </aside>
@@ -220,16 +229,17 @@ export const SuperAdminLayout: React.FC = () => {
               <Menu className="w-4 h-4" />
             </button>
             <h1 className="text-sm sm:text-base font-bold text-slate-900">
-              Platform Control Tower
+              {t('superAdmin.controlCenter')}
             </h1>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <LanguageSwitcher compact />
             <Link
               to="/dashboard"
               className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
-              Shop Workspace
+              {t('nav.overview')}
             </Link>
           </div>
         </header>

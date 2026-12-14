@@ -11,7 +11,9 @@ import {
   ArrowRight,
   Share2,
   MessageSquare,
+  MessageCircle,
 } from 'lucide-react';
+import { formatWhatsAppReminderUrl } from '../services/industryCommonService';
 import {
   getShopProductById,
   getShopProducts,
@@ -414,6 +416,30 @@ export const ProductDetailPage: React.FC = () => {
                 <Heart className={`w-5 h-5 ${isFavorited ? 'fill-rose-600' : ''}`} />
               </button>
             </div>
+
+            {(shop?.businessType === 'home_seller' ||
+              shop?.businessType === 'wholesaler' ||
+              shop?.businessType === 'distributor') &&
+              (settings.whatsappNumber || settings.contactPhone) && (
+                <a
+                  href={formatWhatsAppReminderUrl(
+                    settings.whatsappNumber || settings.contactPhone || '',
+                    `Assalam-o-Alaikum ${settings.siteName}, I want to ${
+                      shop?.businessType === 'wholesaler' || shop?.businessType === 'distributor'
+                        ? 'request bulk wholesale pricing'
+                        : 'order'
+                    } "${product.title}" (Qty: ${quantity}, ${formatPKR(price * quantity)}).`
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full py-3 px-5 rounded-xl border border-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs flex items-center justify-center gap-2 transition"
+                >
+                  <MessageCircle className="w-4 h-4 text-emerald-700" />
+                  {shop?.businessType === 'wholesaler' || shop?.businessType === 'distributor'
+                    ? 'Request Bulk / Carton Rate on WhatsApp'
+                    : '1-Tap Order on WhatsApp'}
+                </a>
+              )}
           </div>
 
           <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100 space-y-2.5 text-xs text-slate-700">

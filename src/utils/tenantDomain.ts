@@ -17,6 +17,7 @@ export const KNOWN_APP_ROOTS = [
   'barber',
   'dairy',
   'milk',
+  'service',
   'product',
   'cart',
   'checkout',

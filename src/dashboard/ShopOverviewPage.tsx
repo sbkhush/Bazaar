@@ -36,6 +36,10 @@ import { CarWashOverviewPage } from './industries/CarWashOverviewPage';
 import { DealerOverviewPage } from './industries/DealerOverviewPage';
 import { BarberOverviewPage } from './industries/BarberOverviewPage';
 import { MilkOverviewPage } from './industries/MilkOverviewPage';
+import { WholesaleOverviewPage } from './industries/WholesaleDashboardPages';
+import { MicroVendorOverviewPage } from './industries/MicroVendorDashboardPage';
+import { HomeSellerOverviewPage } from './industries/HomeSellerPages';
+import { ServiceOverviewPage } from './industries/ServiceRepairPages';
 
 export const ShopOverviewPage: React.FC = () => {
   const { industryGroup } = useDashboard();
@@ -45,6 +49,10 @@ export const ShopOverviewPage: React.FC = () => {
   if (industryGroup === 'car_dealer') return <DealerOverviewPage />;
   if (industryGroup === 'barber') return <BarberOverviewPage />;
   if (industryGroup === 'milk_shop') return <MilkOverviewPage />;
+  if (industryGroup === 'wholesale') return <WholesaleOverviewPage />;
+  if (industryGroup === 'micro_vendor') return <MicroVendorOverviewPage />;
+  if (industryGroup === 'home_seller') return <HomeSellerOverviewPage />;
+  if (industryGroup === 'service_provider') return <ServiceOverviewPage />;
   return <RetailOverviewContent />;
 };
 

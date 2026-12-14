@@ -154,7 +154,14 @@
             "car_dealer",
             "barber_shop",
             "milk_shop",
-            "other_retail"
+            "other_retail",
+            "wholesaler",
+            "distributor",
+            "micro_vendor",
+            "home_seller",
+            "service_provider",
+            "repair_service",
+            "mobile_repair"
           ]
         },
         "ownerId": { "type": "string" },
@@ -165,6 +172,8 @@
         "merchantEmail": { "type": "string" },
         "ownerPhone": { "type": "string" },
         "city": { "type": "string" },
+        "province": { "type": "string" },
+        "configurableBusinessLabel": { "type": "string" },
         "address": { "type": "string" },
         "logoUrl": { "type": "string" },
         "status": { "type": "string", "enum": ["active", "inactive", "suspended"] },
@@ -287,7 +296,14 @@
             "car_dealer",
             "barber_shop",
             "milk_shop",
-            "other_retail"
+            "other_retail",
+            "wholesaler",
+            "distributor",
+            "micro_vendor",
+            "home_seller",
+            "service_provider",
+            "repair_service",
+            "mobile_repair"
           ]
         },
         "logoUrl": { "type": "string" },
@@ -749,7 +765,10 @@
       "description": "Tenant Car Wash live queue, job cards, and public wash bookings"
     },
     "/shops/{shopId}/vehicles/{vehicleId}": {
-      "description": "Private Car Dealer showroom inventory including purchase cost, profit margin, and commission fields"
+      "description": "Private Car Dealer showroom inventory including vehicle details and showroom assignments"
+    },
+    "/shops/{shopId}/vehicle_private_financials/{vehicleId}": {
+      "description": "Strictly isolated Car Dealer confidential purchase price, repair cost, profit margin, and commission fields (dealer_private_pricing permission only)"
     },
     "/shops/{shopId}/publicVehicles/{vehicleId}": {
       "description": "Sanitized public showroom vehicle catalog stripping all confidential pricing, commission, and registration numbers"
@@ -783,6 +802,33 @@
     },
     "/shops/{shopId}/dairy_payments/{paymentId}": {
       "description": "Tenant Milk Shop customer ledger settlement and balance payment history"
+    },
+    "/shops/{shopId}/wholesale_price_lists/{listId}": {
+      "description": "Tenant Wholesale & Distribution tiered price lists with carton/MOQ pricing"
+    },
+    "/shops/{shopId}/wholesale_quotations/{quoteId}": {
+      "description": "Tenant Wholesale B2B quotations convertible into bulk orders"
+    },
+    "/shops/{shopId}/wholesale_orders/{orderId}": {
+      "description": "Tenant Wholesale bulk orders with partial credit settlement"
+    },
+    "/shops/{shopId}/wholesale_supplier_costs/{costId}": {
+      "description": "Isolated Wholesale private supplier cost records (wholesale_private_costs permission only)"
+    },
+    "/shops/{shopId}/vendor_quick_entries/{entryId}": {
+      "description": "Micro-vendor & thelay walay quick cash, udhaar, and daily expense entries"
+    },
+    "/shops/{shopId}/service_catalog/{serviceId}": {
+      "description": "Service & Repair center offerings synced to public_offerings"
+    },
+    "/shops/{shopId}/service_quotations/{quoteId}": {
+      "description": "Service & Repair customer estimates convertible into job cards"
+    },
+    "/shops/{shopId}/service_job_cards/{jobId}": {
+      "description": "Service & Repair active job workflow tracking and payment balance"
+    },
+    "/shops/{shopId}/service_bookings/{bookingId}": {
+      "description": "Publicly submitted /service/:slug booking & repair inquiries converted into job cards by staff"
     },
     "/shops/{shopId}/industry_payments/{paymentId}": {
       "description": "PKR fee, booking, and deal payment records across service verticals"

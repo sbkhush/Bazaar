@@ -414,6 +414,7 @@ export interface SalesAnalyticsFilter {
   customEnd?: string;
   salesmanId?: string;
   managerId?: string;
+  province?: string;
   city?: string;
   industry?: BusinessType | 'all';
 }

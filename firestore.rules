@@ -163,7 +163,7 @@ service cloud.firestore {
           s.matches('^[a-z0-9\\-]+$') &&
           !(s in [
             'admin', 'super-admin', 'dashboard', 'login', 'merchant', 'register', 'api',
-            's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk',
+            's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk', 'service',
             'cart', 'checkout', 'account', 'tracking',
             'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
             'privacy-policy', 'terms-and-conditions', 'contact',
@@ -492,6 +492,17 @@ service cloud.firestore {
         return sid == shopId && hasAnyShopPerm([perm]);
       }
 
+      function isShopOperationalForWrite(sid) {
+        return isSuperAdmin() || (
+          exists(/databases/$(database)/documents/shops/$(sid)) &&
+          get(/databases/$(database)/documents/shops/$(sid)).data.get('status', 'active') != 'suspended' &&
+          get(/databases/$(database)/documents/shops/$(sid)).data.get('subscriptionStatus', 'active') != 'expired' &&
+          get(/databases/$(database)/documents/shops/$(sid)).data.get('subscriptionStatus', 'active') != 'cancelled' &&
+          get(/databases/$(database)/documents/shops/$(sid)).data.get('subscription', {}).get('status', 'active') != 'expired' &&
+          get(/databases/$(database)/documents/shops/$(sid)).data.get('subscription', {}).get('status', 'active') != 'cancelled'
+        );
+      }
+
       // Strictly NO public read on master shops/{shopId} (protects ownerEmail, ownerPhone, subscription, usage)
       allow get: if isValidId(shopId) && (isSuperAdmin() || isShopMember(shopId));
       allow list: if isSuperAdmin() || (request.auth != null && (
@@ -505,7 +516,7 @@ service cloud.firestore {
         incoming().slug.matches('^[a-z0-9\\-]+$') &&
         !(incoming().slug in [
           'admin', 'super-admin', 'dashboard', 'login', 'merchant', 'register', 'api',
-          's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk',
+          's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk', 'service',
           'cart', 'checkout', 'account', 'tracking',
           'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
           'privacy-policy', 'terms-and-conditions', 'contact',
@@ -630,8 +641,8 @@ service cloud.firestore {
       match /products/{productId} {
         allow get: if isValidId(productId) && (('isPublished' in resource.data && resource.data.isPublished == true) || isShopMember(shopId));
         allow list: if ('isPublished' in resource.data && resource.data.isPublished == true) || isShopMember(shopId);
-        allow create, delete: if isValidId(productId) && hasShopPermission(shopId, 'products');
-        allow update: if isValidId(productId) && hasAnyShopPerm(['products', 'inventory', 'pos', 'purchases']);
+        allow create, delete: if isValidId(productId) && isShopOperationalForWrite(shopId) && hasShopPermission(shopId, 'products');
+        allow update: if isValidId(productId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['products', 'inventory', 'pos', 'purchases']);
       }
 
       // Shop Categories
@@ -903,12 +914,12 @@ service cloud.firestore {
 
       match /purchases/{purchaseId} {
         allow read: if isShopMember(shopId);
-        allow write: if isValidId(purchaseId) && hasAnyShopPerm(['purchases', 'inventory']);
+        allow write: if isValidId(purchaseId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['purchases', 'inventory']);
       }
 
       match /pos_sales/{saleId} {
         allow read: if isShopMember(shopId);
-        allow write: if isValidId(saleId) && hasAnyShopPerm(['pos', 'orders']);
+        allow write: if isValidId(saleId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['pos', 'orders']);
       }
 
       match /stock_movements/{movementId} {
@@ -1068,12 +1079,19 @@ service cloud.firestore {
       match /vehicles/{vehicleId} {
         // Strictly NEVER public: hides purchasePrice, expectedProfit, commissionAmount, internalNotes, registrationNumber
         allow read: if isShopMember(shopId);
-        allow create, update, delete: if isValidId(vehicleId) && hasAnyShopPerm(['dealer_vehicles', 'dealer_deals']);
+        allow create, update, delete: if isValidId(vehicleId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['dealer_vehicles', 'dealer_deals']);
+      }
+
+      match /vehicle_private_financials/{vehicleId} {
+        // Strictly isolated private dealer financials — only roles with dealer_private_pricing permission
+        allow get: if isValidId(vehicleId) && hasShopPermission(shopId, 'dealer_private_pricing');
+        allow list: if hasShopPermission(shopId, 'dealer_private_pricing');
+        allow create, update, delete: if isValidId(vehicleId) && isShopOperationalForWrite(shopId) && hasShopPermission(shopId, 'dealer_private_pricing');
       }
 
       match /publicVehicles/{vehicleId} {
         allow read: if true;
-        allow create, update, delete: if isValidId(vehicleId) && hasAnyShopPerm(['dealer_vehicles', 'dealer_deals']);
+        allow create, update, delete: if isValidId(vehicleId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['dealer_vehicles', 'dealer_deals']);
       }
 
       match /dealer_inquiries/{inquiryId} {
@@ -1157,6 +1175,65 @@ service cloud.firestore {
       match /dairy_payments/{paymentId} {
         allow read: if isShopMember(shopId);
         allow create, update, delete: if isValidId(paymentId) && hasAnyShopPerm(['dairy_ledger', 'payments_record']);
+      }
+
+      // 7. Wholesale & Distribution (MOQ, Quotations, Bulk Orders & Isolated Supplier Costs)
+      match /wholesale_price_lists/{listId} {
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(listId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['wholesale_pricing', 'products']);
+      }
+
+      match /wholesale_quotations/{quoteId} {
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(quoteId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['wholesale_quotations', 'orders']);
+      }
+
+      match /wholesale_orders/{orderId} {
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(orderId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['wholesale_orders', 'orders']);
+      }
+
+      match /wholesale_supplier_costs/{costId} {
+        allow get: if isValidId(costId) && hasShopPermission(shopId, 'wholesale_private_costs');
+        allow list: if hasShopPermission(shopId, 'wholesale_private_costs');
+        allow create, update, delete: if isValidId(costId) && isShopOperationalForWrite(shopId) && hasShopPermission(shopId, 'wholesale_private_costs');
+      }
+
+      // 8. Small Vendors & Thelay Walay (Quick Cash, Udhaar & Expense Ledger)
+      match /vendor_quick_entries/{entryId} {
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(entryId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['quick_sale', 'quick_udhaar', 'quick_expense', 'pos', 'reports']);
+      }
+
+      // 9. Service Providers, Repair & Maintenance Centers
+      match /service_catalog/{serviceId} {
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(serviceId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['service_catalog', 'products']);
+      }
+
+      match /service_quotations/{quoteId} {
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(quoteId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['service_quotations', 'service_jobs']);
+      }
+
+      match /service_job_cards/{jobId} {
+        allow read: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(jobId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['service_jobs', 'orders']);
+      }
+
+      match /service_bookings/{bookingId} {
+        allow read: if isShopMember(shopId);
+        allow create: if isValidId(bookingId) && (
+          isShopMember(shopId) || (
+            incoming().source == 'public_storefront' &&
+            incoming().status == 'Pending' &&
+            incoming().shopId == shopId &&
+            incoming().customerName is string && incoming().customerName.size() >= 1 && incoming().customerName.size() <= 120 &&
+            incoming().customerPhone is string && incoming().customerPhone.size() >= 5 && incoming().customerPhone.size() <= 30 &&
+            incoming().deviceOrTask is string && incoming().deviceOrTask.size() >= 2 && incoming().deviceOrTask.size() <= 240
+          )
+        );
+        allow update, delete: if isValidId(bookingId) && isShopOperationalForWrite(shopId) && hasAnyShopPerm(['service_jobs', 'orders']);
       }
 
       // Shared Service-Vertical Payments & Immutable Audit Logs

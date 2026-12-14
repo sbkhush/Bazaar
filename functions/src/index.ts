@@ -71,7 +71,7 @@ function computeCnicHmacServer(normalizedCnic: string): string {
 
 const RESERVED_SLUGS = new Set([
   'admin', 'super-admin', 'dashboard', 'login', 'merchant', 'register', 'api',
-  's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk',
+  's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk', 'service',
   'cart', 'checkout', 'account', 'tracking',
   'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
   'privacy-policy', 'terms-and-conditions', 'contact',
@@ -91,6 +91,13 @@ const ALLOWED_BUSINESS_TYPES = new Set([
   'barber_shop',
   'milk_shop',
   'other_retail',
+  'wholesaler',
+  'distributor',
+  'micro_vendor',
+  'home_seller',
+  'service_provider',
+  'repair_service',
+  'mobile_repair',
 ]);
 
 function getDefaultCategoriesForBusinessTypeServer(businessType: string) {
@@ -130,11 +137,28 @@ function getDefaultCategoriesForBusinessTypeServer(businessType: string) {
         { name: 'Butter & Desi Ghee', slug: 'butter-ghee', description: 'Homemade white makkhan & pure desi ghee', order: 3 },
         { name: 'Cheese & Dairy Essentials', slug: 'cheese-paneer', description: 'Fresh paneer, khoya, barfi & flavoured milk', order: 4 },
       ];
+    case 'wholesaler':
+    case 'distributor':
+      return [
+        { name: 'Bulk Cartons & Cases', slug: 'bulk-cartons', description: 'Master cartons and distributor wholesale lots', order: 1 },
+        { name: 'Fast-Moving Staples', slug: 'fmcg-staples', description: 'High-volume retail replenishment goods', order: 2 },
+        { name: 'Retailer Starter Packs', slug: 'starter-packs', description: 'Assorted dealer bundles and trade packs', order: 3 },
+      ];
+    case 'home_seller':
+      return [
+        { name: 'Featured Homemade', slug: 'featured-homemade', description: 'Signature home-crafted items and daily specials', order: 1 },
+        { name: 'Best Sellers', slug: 'best-sellers', description: 'Most ordered items on WhatsApp & storefront', order: 2 },
+        { name: 'Gift & Combo Boxes', slug: 'gift-combos', description: 'Curated bundles for family & events', order: 3 },
+      ];
     case 'gym':
     case 'clinic':
     case 'carwash':
     case 'car_dealer':
     case 'barber_shop':
+    case 'micro_vendor':
+    case 'service_provider':
+    case 'repair_service':
+    case 'mobile_repair':
       return [];
     case 'other_retail':
       return [
@@ -218,6 +242,9 @@ const ALL_OWNER_PERMISSIONS = [
   'dealer_vehicles', 'dealer_private_pricing', 'dealer_leads', 'dealer_deals',
   'barber_services', 'barber_staff', 'barber_appointments', 'barber_customers',
   'dairy_subscriptions', 'dairy_deliveries', 'dairy_ledger',
+  'wholesale_pricing', 'wholesale_quotations', 'wholesale_orders', 'wholesale_private_costs',
+  'quick_sale', 'quick_udhaar', 'quick_expense',
+  'service_jobs', 'service_quotations', 'service_catalog',
 ];
 
 async function assertSuperAdmin(uid?: string, email?: string, emailVerified?: boolean, tokenClaims?: Record<string, any>) {
@@ -838,7 +865,16 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
   const businessType = ALLOWED_BUSINESS_TYPES.has(String(data.businessType || ''))
     ? String(data.businessType)
     : 'general_store';
-  const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop'].includes(businessType);
+  const isServiceIndustry = [
+    'gym',
+    'clinic',
+    'carwash',
+    'car_dealer',
+    'barber_shop',
+    'service_provider',
+    'repair_service',
+    'mobile_repair',
+  ].includes(businessType);
 
   const normalizedCnic = normalizeCnicServer(data.cnic);
   if (!isValidCnicServer(normalizedCnic)) {

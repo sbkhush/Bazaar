@@ -3025,11 +3025,27 @@ Format cleanly in markdown with:
         'barber_shop',
         'milk_shop',
         'other_retail',
+        'wholesaler',
+        'distributor',
+        'micro_vendor',
+        'home_seller',
+        'service_provider',
+        'repair_service',
+        'mobile_repair',
       ]);
       const businessType = allowedServerBusinessTypes.has(String(body.businessType || ''))
         ? body.businessType
         : 'general_store';
-      const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop'].includes(businessType);
+      const isServiceIndustry = [
+        'gym',
+        'clinic',
+        'carwash',
+        'car_dealer',
+        'barber_shop',
+        'service_provider',
+        'repair_service',
+        'mobile_repair',
+      ].includes(businessType);
 
       const newShop = stripUndefined({
         id: shopId,
@@ -3195,6 +3211,16 @@ Format cleanly in markdown with:
           'dairy_subscriptions',
           'dairy_deliveries',
           'dairy_ledger',
+          'wholesale_pricing',
+          'wholesale_quotations',
+          'wholesale_orders',
+          'wholesale_private_costs',
+          'quick_sale',
+          'quick_udhaar',
+          'quick_expense',
+          'service_jobs',
+          'service_quotations',
+          'service_catalog',
         ],
         status: 'active',
         createdAt: nowIso,
@@ -3701,6 +3727,9 @@ Format cleanly in markdown with:
     'dealer_vehicles', 'dealer_private_pricing', 'dealer_leads', 'dealer_deals',
     'barber_services', 'barber_staff', 'barber_appointments', 'barber_customers',
     'dairy_subscriptions', 'dairy_deliveries', 'dairy_ledger',
+    'wholesale_pricing', 'wholesale_quotations', 'wholesale_orders', 'wholesale_private_costs',
+    'quick_sale', 'quick_udhaar', 'quick_expense',
+    'service_jobs', 'service_quotations', 'service_catalog',
   ];
 
   async function findUserByEmailViaFirestore(emailLower: string, idToken: string) {
@@ -4182,6 +4211,7 @@ Format cleanly in markdown with:
     'carwash_vehicles',
     'carwash_jobs',
     'vehicles',
+    'vehicle_private_financials',
     'publicVehicles',
     'dealer_inquiries',
     'dealer_leads',
@@ -4193,6 +4223,15 @@ Format cleanly in markdown with:
     'milk_subscriptions',
     'milk_deliveries',
     'dairy_payments',
+    'wholesale_price_lists',
+    'wholesale_quotations',
+    'wholesale_orders',
+    'wholesale_supplier_costs',
+    'vendor_quick_entries',
+    'service_catalog',
+    'service_quotations',
+    'service_job_cards',
+    'service_bookings',
   ];
 
   app.delete('/api/super-admin/shops/:shopId', async (req, res) => {

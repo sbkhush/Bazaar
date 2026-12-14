@@ -12,6 +12,7 @@ import {
   getDealerDeals,
   getDealerInquiries,
   getDealerLeads,
+  getDealerVehiclePrivateFinancials,
   getDealerVehicles,
   recordDealerDeal,
   saveDealerLead,
@@ -68,6 +69,7 @@ export const DealerLeadsDealsPage: React.FC = () => {
   const [paymentMethod, setPaymentMethod] =
     useState<ManualPaymentMethod>('bank_transfer');
   const [dealNotes, setDealNotes] = useState('');
+  const [privateFinancials, setPrivateFinancials] = useState<Record<string, { purchasePrice?: number }>>({});
   const [savingDeal, setSavingDeal] = useState(false);
 
   const load = async () => {
@@ -75,13 +77,17 @@ export const DealerLeadsDealsPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [v, i, l, d, s] = await Promise.all([
+      const [v, i, l, d, s, pf] = await Promise.all([
         getDealerVehicles(shopId),
         getDealerInquiries(shopId),
         getDealerLeads(shopId),
         getDealerDeals(shopId),
         getShopStaff(shopId).catch(() => ({ staff: [] as StaffMember[], invites: [] })),
+        canViewPrivatePricing
+          ? getDealerVehiclePrivateFinancials(shopId).catch(() => ({}))
+          : Promise.resolve({}),
       ]);
+      setPrivateFinancials(pf);
       setVehicles(v);
       setInquiries(i);
       setLeads(l);
@@ -175,6 +181,9 @@ export const DealerLeadsDealsPage: React.FC = () => {
       const veh = vehicles.find((v) => v.id === dealVehicleId);
       const sp = staffList.find((st) => st.uid === dealSalespersonId);
       const numericBooking = Math.max(0, Number(bookingAmount || 0));
+      const vehicleCost = canViewPrivatePricing
+        ? Number(privateFinancials[veh?.id || '']?.purchasePrice ?? veh?.purchasePrice ?? 0)
+        : 0;
       const deal = await recordDealerDeal(
         shopId,
         {
@@ -186,12 +195,13 @@ export const DealerLeadsDealsPage: React.FC = () => {
           salespersonName: sp?.name,
           agreedPrice: Number(agreedPrice) || 0,
           bookingAmount: numericBooking,
-          commissionAmount: Number(commissionAmount) || 0,
+          commissionAmount: canViewPrivatePricing ? Number(commissionAmount) || 0 : undefined,
           deliveryStatus,
           paymentMethod,
           notes: dealNotes,
         },
-        Number(veh?.purchasePrice || 0)
+        vehicleCost,
+        canViewPrivatePricing
       );
 
       if (numericBooking > 0) {

@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.purgeAllPlatformDataAdmin = exports.enforceExpiredSubscriptions = exports.incrementProductUsage = exports.deleteShopCompleteAdmin = exports.manageShopCnicAdmin = exports.migrateShopOwnershipSchemaAdmin = exports.claimMerchantInvitation = exports.revokeMerchantInvitationAdmin = exports.resendMerchantInvitationAdmin = exports.assignOrTransferShopOwnerAdmin = exports.createShopAndAssignMerchantAdmin = exports.lookupUserByEmailAdmin = exports.registerShopWithCnic = exports.manageShopTrialAdmin = exports.assignShopSubscriptionAdmin = exports.updateShopStatusAdmin = exports.rejectPlatformPayment = exports.approvePlatformPayment = exports.syncMyCustomClaims = exports.onSalesMemberWritten = exports.onShopMemberWritten = exports.onShopStaffWritten = exports.onPlatformAdminWritten = void 0;
+exports.onContactMessageWritten = exports.purgeAllPlatformDataAdmin = exports.enforceExpiredSubscriptions = exports.incrementProductUsage = exports.deleteShopCompleteAdmin = exports.manageShopCnicAdmin = exports.migrateShopOwnershipSchemaAdmin = exports.claimMerchantInvitation = exports.revokeMerchantInvitationAdmin = exports.resendMerchantInvitationAdmin = exports.assignOrTransferShopOwnerAdmin = exports.createShopAndAssignMerchantAdmin = exports.lookupUserByEmailAdmin = exports.registerShopWithCnic = exports.manageShopTrialAdmin = exports.assignShopSubscriptionAdmin = exports.updateShopStatusAdmin = exports.rejectPlatformPayment = exports.approvePlatformPayment = exports.syncMyCustomClaims = exports.onSalesMemberWritten = exports.onShopMemberWritten = exports.onShopStaffWritten = exports.onPlatformAdminWritten = void 0;
 const crypto = require("node:crypto");
 const app_1 = require("firebase-admin/app");
 const auth_1 = require("firebase-admin/auth");
@@ -60,7 +60,7 @@ function computeCnicHmacServer(normalizedCnic) {
 }
 const RESERVED_SLUGS = new Set([
     'admin', 'super-admin', 'dashboard', 'login', 'merchant', 'register', 'api',
-    's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk',
+    's', 'shop', 'gym', 'clinic', 'carwash', 'dealer', 'barber', 'dairy', 'milk', 'service',
     'cart', 'checkout', 'account', 'tracking',
     'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
     'privacy-policy', 'terms-and-conditions', 'contact',
@@ -79,6 +79,13 @@ const ALLOWED_BUSINESS_TYPES = new Set([
     'barber_shop',
     'milk_shop',
     'other_retail',
+    'wholesaler',
+    'distributor',
+    'micro_vendor',
+    'home_seller',
+    'service_provider',
+    'repair_service',
+    'mobile_repair',
 ]);
 function getDefaultCategoriesForBusinessTypeServer(businessType) {
     switch (businessType) {
@@ -117,11 +124,28 @@ function getDefaultCategoriesForBusinessTypeServer(businessType) {
                 { name: 'Butter & Desi Ghee', slug: 'butter-ghee', description: 'Homemade white makkhan & pure desi ghee', order: 3 },
                 { name: 'Cheese & Dairy Essentials', slug: 'cheese-paneer', description: 'Fresh paneer, khoya, barfi & flavoured milk', order: 4 },
             ];
+        case 'wholesaler':
+        case 'distributor':
+            return [
+                { name: 'Bulk Cartons & Cases', slug: 'bulk-cartons', description: 'Master cartons and distributor wholesale lots', order: 1 },
+                { name: 'Fast-Moving Staples', slug: 'fmcg-staples', description: 'High-volume retail replenishment goods', order: 2 },
+                { name: 'Retailer Starter Packs', slug: 'starter-packs', description: 'Assorted dealer bundles and trade packs', order: 3 },
+            ];
+        case 'home_seller':
+            return [
+                { name: 'Featured Homemade', slug: 'featured-homemade', description: 'Signature home-crafted items and daily specials', order: 1 },
+                { name: 'Best Sellers', slug: 'best-sellers', description: 'Most ordered items on WhatsApp & storefront', order: 2 },
+                { name: 'Gift & Combo Boxes', slug: 'gift-combos', description: 'Curated bundles for family & events', order: 3 },
+            ];
         case 'gym':
         case 'clinic':
         case 'carwash':
         case 'car_dealer':
         case 'barber_shop':
+        case 'micro_vendor':
+        case 'service_provider':
+        case 'repair_service':
+        case 'mobile_repair':
             return [];
         case 'other_retail':
             return [
@@ -195,6 +219,9 @@ const ALL_OWNER_PERMISSIONS = [
     'dealer_vehicles', 'dealer_private_pricing', 'dealer_leads', 'dealer_deals',
     'barber_services', 'barber_staff', 'barber_appointments', 'barber_customers',
     'dairy_subscriptions', 'dairy_deliveries', 'dairy_ledger',
+    'wholesale_pricing', 'wholesale_quotations', 'wholesale_orders', 'wholesale_private_costs',
+    'quick_sale', 'quick_udhaar', 'quick_expense',
+    'service_jobs', 'service_quotations', 'service_catalog',
 ];
 async function assertSuperAdmin(uid, email, emailVerified, tokenClaims) {
     if (!uid) {
@@ -697,7 +724,16 @@ exports.registerShopWithCnic = (0, https_1.onCall)((0, cors_1.withCallableCors)(
     const businessType = ALLOWED_BUSINESS_TYPES.has(String(data.businessType || ''))
         ? String(data.businessType)
         : 'general_store';
-    const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop'].includes(businessType);
+    const isServiceIndustry = [
+        'gym',
+        'clinic',
+        'carwash',
+        'car_dealer',
+        'barber_shop',
+        'service_provider',
+        'repair_service',
+        'mobile_repair',
+    ].includes(businessType);
     const normalizedCnic = normalizeCnicServer(data.cnic);
     if (!isValidCnicServer(normalizedCnic)) {
         throw new https_1.HttpsError('invalid-argument', 'Please enter a valid 13-digit Pakistani CNIC (XXXXX-XXXXXXX-X).');
@@ -2580,5 +2616,53 @@ exports.purgeAllPlatformDataAdmin = (0, https_1.onCall)(cors_1.CALLABLE_CORS_OPT
         deletedCounts,
         purgedAt,
     };
+});
+/**
+ * Guarantee merchant notification creation and authoritative merchantUid binding
+ * whenever a customer submits a contact inquiry to a shop storefront.
+ */
+exports.onContactMessageWritten = (0, firestore_2.onDocumentWritten)({
+    document: 'shops/{shopId}/contact_messages/{messageId}',
+    database: FIRESTORE_DB_ID,
+}, async (event) => {
+    if (event.data?.before?.exists || !event.data?.after?.exists) {
+        return;
+    }
+    const shopId = String(event.params.shopId || '').trim();
+    const messageId = String(event.params.messageId || '').trim();
+    const msgData = event.data.after.data();
+    if (!shopId || !messageId || !msgData)
+        return;
+    try {
+        const notifRef = db.collection('shops').doc(shopId).collection('notifications').doc(`ntf_msg_${messageId}`);
+        const [shopSnap, notifSnap] = await Promise.all([
+            db.collection('shops').doc(shopId).get(),
+            notifRef.get(),
+        ]);
+        const shopData = shopSnap.exists ? shopSnap.data() : undefined;
+        const authoritativeMerchantUid = String(shopData?.ownerUid || shopData?.merchantUid || shopData?.ownerId || '').trim();
+        if (authoritativeMerchantUid && msgData.merchantUid !== authoritativeMerchantUid) {
+            await event.data.after.ref.update({ merchantUid: authoritativeMerchantUid }).catch(() => { });
+        }
+        if (!notifSnap.exists) {
+            const sender = String(msgData.name || 'Customer').trim();
+            const subject = String(msgData.subject || '').trim();
+            const body = String(msgData.message || '').trim();
+            const preview = `${sender}${subject ? ` · ${subject}` : ''}: ${body}`.slice(0, 220);
+            await notifRef.set({
+                id: `ntf_msg_${messageId}`,
+                title: 'New Customer Inquiry',
+                message: preview,
+                type: 'message',
+                isRead: false,
+                link: '/dashboard/profile#inquiries',
+                relatedId: messageId,
+                createdAt: String(msgData.createdAt || new Date().toISOString()),
+            });
+        }
+    }
+    catch (err) {
+        console.error('Failed processing contact_message trigger:', shopId, messageId, err);
+    }
 });
 //# sourceMappingURL=index.js.map

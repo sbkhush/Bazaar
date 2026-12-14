@@ -60,6 +60,7 @@ export const SalesManagerDashboardPage: React.FC = () => {
   const [assignLeadId, setAssignLeadId] = useState('');
   const [assignMemberId, setAssignMemberId] = useState('');
   const [assigning, setAssigning] = useState(false);
+  const [territoryCityFilter, setTerritoryCityFilter] = useState<string>('all');
 
   const [bonusForm, setBonusForm] = useState({
     salesmanId: '',
@@ -103,22 +104,45 @@ export const SalesManagerDashboardPage: React.FC = () => {
     loadData();
   }, [currentUser?.uid]);
 
+  const teamCities = useMemo(() => {
+    const set = new Set<string>();
+    teamMembers.forEach((m) => m.city && set.add(m.city));
+    teamLeads.forEach((l) => l.city && set.add(l.city));
+    return Array.from(set).sort();
+  }, [teamMembers, teamLeads]);
+
+  const visibleMembers = useMemo(
+    () =>
+      territoryCityFilter === 'all'
+        ? teamMembers
+        : teamMembers.filter((m) => (m.city || '').toLowerCase() === territoryCityFilter.toLowerCase()),
+    [teamMembers, territoryCityFilter]
+  );
+
+  const visibleLeads = useMemo(
+    () =>
+      territoryCityFilter === 'all'
+        ? teamLeads
+        : teamLeads.filter((l) => (l.city || '').toLowerCase() === territoryCityFilter.toLowerCase()),
+    [teamLeads, territoryCityFilter]
+  );
+
   const teamStats = useMemo(() => {
-    const converted = teamLeads.filter((l) => l.status === 'Converted').length;
-    const followUps = teamLeads.filter((l) => l.status === 'Follow-up Required').length;
-    const conversionRate = teamLeads.length > 0 ? Math.round((converted / teamLeads.length) * 100) : 0;
-    const totalTarget = teamMembers.reduce((s, m) => s + Number(m.monthlyTarget || 0), 0);
+    const converted = visibleLeads.filter((l) => l.status === 'Converted').length;
+    const followUps = visibleLeads.filter((l) => l.status === 'Follow-up Required').length;
+    const conversionRate = visibleLeads.length > 0 ? Math.round((converted / visibleLeads.length) * 100) : 0;
+    const totalTarget = visibleMembers.reduce((s, m) => s + Number(m.monthlyTarget || 0), 0);
     return {
-      membersCount: teamMembers.length,
-      activeReps: teamMembers.filter((m) => m.accountStatus === 'active').length,
-      totalLeads: teamLeads.length,
+      membersCount: visibleMembers.length,
+      activeReps: visibleMembers.filter((m) => m.accountStatus === 'active').length,
+      totalLeads: visibleLeads.length,
       converted,
       followUps,
       conversionRate,
       activitiesCount: teamActivities.length,
       totalTarget,
     };
-  }, [teamMembers, teamLeads, teamActivities]);
+  }, [visibleMembers, visibleLeads, teamActivities]);
 
   if (!currentUser || !salesMember) return null;
 
@@ -232,13 +256,30 @@ export const SalesManagerDashboardPage: React.FC = () => {
                 Scoped regional leadership view · Territory: {salesMember.territory || salesMember.city}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handleExportTeamReport}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold inline-flex items-center gap-1.5"
-            >
-              <Download className="w-3.5 h-3.5" /> Export Team CSV
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {teamCities.length > 0 && (
+                <select
+                  value={territoryCityFilter}
+                  onChange={(e) => setTerritoryCityFilter(e.target.value)}
+                  aria-label="Filter by territory city"
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+                >
+                  <option value="all">All Team Cities</option>
+                  {teamCities.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button
+                type="button"
+                onClick={handleExportTeamReport}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" /> Export Team CSV
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
@@ -270,12 +311,12 @@ export const SalesManagerDashboardPage: React.FC = () => {
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-              <UsersRound className="w-4 h-4 text-[#065F46]" /> Assigned Sales Team ({teamMembers.length})
+              <UsersRound className="w-4 h-4 text-[#065F46]" /> Assigned Sales Team ({visibleMembers.length})
             </h3>
           </div>
-          {teamMembers.length === 0 ? (
+          {visibleMembers.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
-              No sales representatives have been assigned to your manager profile yet.
+              No sales representatives match the selected territory filter.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -290,8 +331,8 @@ export const SalesManagerDashboardPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {teamMembers.map((m) => {
-                    const mLeads = teamLeads.filter((l) => l.assignedSalesmanId === m.id);
+                  {visibleMembers.map((m) => {
+                    const mLeads = visibleLeads.filter((l) => l.assignedSalesmanId === m.id);
                     return (
                       <tr key={m.id}>
                         <td className="px-4 py-3">
@@ -361,8 +402,20 @@ export const SalesManagerDashboardPage: React.FC = () => {
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 font-extrabold text-sm text-slate-900">
-              Team CRM Pipeline ({teamLeads.length})
+            <div className="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-extrabold text-sm text-slate-900">Team CRM Pipeline ({visibleLeads.length})</span>
+              {teamCities.length > 0 && (
+                <select
+                  value={territoryCityFilter}
+                  onChange={(e) => setTerritoryCityFilter(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+                >
+                  <option value="all">All Cities</option>
+                  {teamCities.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              )}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -375,7 +428,7 @@ export const SalesManagerDashboardPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {teamLeads.map((l) => (
+                  {visibleLeads.map((l) => (
                     <tr key={l.id}>
                       <td className="px-4 py-3">
                         <p className="font-bold text-slate-900">{l.businessName}</p>

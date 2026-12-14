@@ -12,6 +12,7 @@ import {
 import { getRouterBasename } from './utils/tenantDomain';
 import { Store, ShieldAlert, ArrowRight, Loader2, RefreshCw } from 'lucide-react';
 import { AuthProvider } from './context/AuthContext';
+import { LanguageProvider } from './i18n';
 import { TenantProvider, useTenant } from './context/TenantContext';
 import { CartProvider } from './context/CartContext';
 import { WishlistProvider } from './context/WishlistContext';
@@ -203,6 +204,14 @@ const MilkSubscriptionsPage = lazyNamed(() => import('./dashboard/industries/Mil
 const MilkLedgerPage = lazyNamed(() => import('./dashboard/industries/MilkLedgerPage'), 'MilkLedgerPage');
 const IndustryPaymentsPage = lazyNamed(() => import('./dashboard/industries/IndustryPaymentsPage'), 'IndustryPaymentsPage');
 const IndustryReportsPage = lazyNamed(() => import('./dashboard/industries/IndustryReportsPage'), 'IndustryReportsPage');
+const WholesalePricingPage = lazyNamed(() => import('./dashboard/industries/WholesaleDashboardPages'), 'WholesalePricingPage');
+const WholesaleQuotationsPage = lazyNamed(() => import('./dashboard/industries/WholesaleDashboardPages'), 'WholesaleQuotationsPage');
+const WholesaleOrdersPage = lazyNamed(() => import('./dashboard/industries/WholesaleDashboardPages'), 'WholesaleOrdersPage');
+const MicroVendorQuickPage = lazyNamed(() => import('./dashboard/industries/MicroVendorDashboardPage'), 'MicroVendorQuickPage');
+const HomeSellerCatalogPage = lazyNamed(() => import('./dashboard/industries/HomeSellerPages'), 'HomeSellerCatalogPage');
+const ServiceJobsPage = lazyNamed(() => import('./dashboard/industries/ServiceRepairPages'), 'ServiceJobsPage');
+const ServiceQuotationsPage = lazyNamed(() => import('./dashboard/industries/ServiceRepairPages'), 'ServiceQuotationsPage');
+const ServiceCatalogPage = lazyNamed(() => import('./dashboard/industries/ServiceRepairPages'), 'ServiceCatalogPage');
 
 // Layer 4 (Secondary): Storefront Interior Pages & Service Industry Public Page
 const IndustryPublicPage = lazyNamed(() => import('./pages/IndustryPublicPage'), 'IndustryPublicPage');
@@ -398,7 +407,7 @@ const StorefrontIndexPage: React.FC = () => {
 };
 
 const TenantRouteWrapper: React.FC<{
-  basePrefix?: '/s' | '/shop' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy';
+  basePrefix?: '/s' | '/shop' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy' | '/service';
 }> = ({ basePrefix = '/s' }) => {
   const { shopSlug } = useParams<{ shopSlug: string }>();
   return (
@@ -484,8 +493,9 @@ export default function App() {
 
   return (
     <AppErrorBoundary>
-      <AuthProvider>
-        <ToastProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <ToastProvider>
           <BrowserRouter basename={basename}>
             <RouteSeoAndAnalyticsBridge />
             <PWAStatusBanner />
@@ -617,6 +627,14 @@ export default function App() {
                 <Route path="dairy/deliveries" element={<MilkDeliveriesPage />} />
                 <Route path="dairy/subscriptions" element={<MilkSubscriptionsPage />} />
                 <Route path="dairy/ledger" element={<MilkLedgerPage />} />
+                <Route path="wholesale/pricing" element={<WholesalePricingPage />} />
+                <Route path="wholesale/quotations" element={<WholesaleQuotationsPage />} />
+                <Route path="wholesale/orders" element={<WholesaleOrdersPage />} />
+                <Route path="quick-vendor" element={<MicroVendorQuickPage />} />
+                <Route path="home-seller/catalog" element={<HomeSellerCatalogPage />} />
+                <Route path="service/jobs" element={<ServiceJobsPage />} />
+                <Route path="service/quotations" element={<ServiceQuotationsPage />} />
+                <Route path="service/catalog" element={<ServiceCatalogPage />} />
                 <Route path="payments" element={<IndustryPaymentsPage />} />
                 <Route path="industry-reports" element={<IndustryReportsPage />} />
               </Route>
@@ -652,13 +670,14 @@ export default function App() {
                 </Route>
               ))}
 
-              {/* Layer 4B: Industry Vertical Public Portals (/gym, /clinic, /carwash, /dealer, /barber) */}
+              {/* Layer 4B: Industry Vertical Public Portals (/gym, /clinic, /carwash, /dealer, /barber, /service) */}
               {[
                 { path: '/gym/:shopSlug', prefix: '/gym' as const },
                 { path: '/clinic/:shopSlug', prefix: '/clinic' as const },
                 { path: '/carwash/:shopSlug', prefix: '/carwash' as const },
                 { path: '/dealer/:shopSlug', prefix: '/dealer' as const },
                 { path: '/barber/:shopSlug', prefix: '/barber' as const },
+                { path: '/service/:shopSlug', prefix: '/service' as const },
               ].map((mount) => (
                 <Route
                   key={mount.path}
@@ -695,6 +714,7 @@ export default function App() {
           </BrowserRouter>
         </ToastProvider>
       </AuthProvider>
+      </LanguageProvider>
     </AppErrorBoundary>
   );
 }

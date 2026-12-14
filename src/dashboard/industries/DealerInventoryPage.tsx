@@ -12,10 +12,15 @@ import {
 import { useDashboard } from '../DashboardContext';
 import {
   deleteDealerVehicle,
+  getDealerVehiclePrivateFinancials,
   getDealerVehicles,
   saveDealerVehicle,
 } from '../../services/carDealerService';
-import { DealerVehicle, DealerVehicleStatus } from '../../types';
+import {
+  DealerVehicle,
+  DealerVehiclePrivateFinancials,
+  DealerVehicleStatus,
+} from '../../types';
 import { formatPKR } from '../../data/seedData';
 import { ImageUploader } from '../../components/common/ImageUploader';
 import { SafeImage } from '../../components/common/SafeImage';
@@ -59,7 +64,9 @@ export const DealerInventoryPage: React.FC = () => {
   const [status, setStatus] = useState<DealerVehicleStatus>('Available');
   const [featured, setFeatured] = useState(false);
 
-  // Private fields (strictly excluded from publicVehicles)
+  const [privateFinancials, setPrivateFinancials] = useState<
+    Record<string, DealerVehiclePrivateFinancials>
+  >({});
   const [purchasePrice, setPurchasePrice] = useState('');
   const [commissionAmount, setCommissionAmount] = useState('');
   const [internalNotes, setInternalNotes] = useState('');
@@ -70,7 +77,38 @@ export const DealerInventoryPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      setVehicles(await getDealerVehicles(shopId));
+      const [list, priv] = await Promise.all([
+        getDealerVehicles(shopId),
+        canViewPrivatePricing
+          ? getDealerVehiclePrivateFinancials(shopId).catch(() => ({} as Record<string, DealerVehiclePrivateFinancials>))
+          : Promise.resolve({} as Record<string, DealerVehiclePrivateFinancials>),
+      ]);
+      setPrivateFinancials(priv);
+      setVehicles(
+        list.map((v) => {
+          if (!canViewPrivatePricing) {
+            return {
+              ...v,
+              purchasePrice: undefined,
+              expectedProfit: undefined,
+              commissionAmount: undefined,
+              internalNotes: undefined,
+              registrationNumber: undefined,
+            };
+          }
+          const pf = priv[v.id];
+          return pf
+            ? {
+                ...v,
+                registrationNumber: pf.registrationNumber ?? v.registrationNumber,
+                purchasePrice: pf.purchasePrice ?? v.purchasePrice,
+                expectedProfit: pf.expectedProfit ?? v.expectedProfit,
+                commissionAmount: pf.commissionAmount ?? v.commissionAmount,
+                internalNotes: pf.internalNotes ?? v.internalNotes,
+              }
+            : v;
+        })
+      );
     } catch (err: any) {
       setError(err?.message || 'Could not load showroom inventory.');
     } finally {
@@ -80,7 +118,7 @@ export const DealerInventoryPage: React.FC = () => {
 
   useEffect(() => {
     load();
-  }, [shopId]);
+  }, [shopId, canViewPrivatePricing]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -139,41 +177,48 @@ export const DealerInventoryPage: React.FC = () => {
     setError(null);
     try {
       const existing = editingId ? vehicles.find((x) => x.id === editingId) : undefined;
-      await saveDealerVehicle(shopId, {
-        id: editingId || undefined,
-        createdAt: existing?.createdAt,
-        make,
-        model,
-        variant,
-        year: Number(year) || new Date().getFullYear(),
-        registrationCity,
-        registrationNumber: canViewPrivatePricing
-          ? registrationNumber
-          : existing?.registrationNumber,
-        mileageKm: Number(mileageKm) || 0,
-        transmission,
-        fuelType,
-        engineCapacity,
-        color,
-        condition,
-        exteriorDetails,
-        interiorDetails,
-        images,
-        askingPrice: Number(askingPrice) || 0,
-        purchasePrice: canViewPrivatePricing
-          ? purchasePrice !== ''
-            ? Number(purchasePrice)
-            : undefined
-          : existing?.purchasePrice,
-        commissionAmount: canViewPrivatePricing
-          ? commissionAmount !== ''
-            ? Number(commissionAmount)
-            : undefined
-          : existing?.commissionAmount,
-        internalNotes: canViewPrivatePricing ? internalNotes : existing?.internalNotes,
-        status,
-        featured,
-      });
+      const existingPf = editingId ? privateFinancials[editingId] : undefined;
+      await saveDealerVehicle(
+        shopId,
+        {
+          id: editingId || undefined,
+          createdAt: existing?.createdAt,
+          make,
+          model,
+          variant,
+          year: Number(year) || new Date().getFullYear(),
+          registrationCity,
+          registrationNumber: canViewPrivatePricing
+            ? registrationNumber
+            : existingPf?.registrationNumber ?? existing?.registrationNumber,
+          mileageKm: Number(mileageKm) || 0,
+          transmission,
+          fuelType,
+          engineCapacity,
+          color,
+          condition,
+          exteriorDetails,
+          interiorDetails,
+          images,
+          askingPrice: Number(askingPrice) || 0,
+          purchasePrice: canViewPrivatePricing
+            ? purchasePrice !== ''
+              ? Number(purchasePrice)
+              : undefined
+            : existingPf?.purchasePrice ?? existing?.purchasePrice,
+          commissionAmount: canViewPrivatePricing
+            ? commissionAmount !== ''
+              ? Number(commissionAmount)
+              : undefined
+            : existingPf?.commissionAmount ?? existing?.commissionAmount,
+          internalNotes: canViewPrivatePricing
+            ? internalNotes
+            : existingPf?.internalNotes ?? existing?.internalNotes,
+          status,
+          featured,
+        },
+        { allowPrivateFinancials: canViewPrivatePricing }
+      );
       resetForm();
       await load();
     } catch (err: any) {

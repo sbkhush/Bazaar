@@ -6,16 +6,55 @@ import {
   StaffRole,
 } from '../types';
 
+export type IndustryPublicPrefix =
+  | '/s'
+  | '/gym'
+  | '/clinic'
+  | '/carwash'
+  | '/dealer'
+  | '/barber'
+  | '/dairy'
+  | '/service';
+
+export type DashboardLayoutMode =
+  | 'standard'
+  | 'b2b'
+  | 'ultra_simple'
+  | 'catalog_whatsapp'
+  | 'job_board'
+  | 'vertical';
+
+export type OnboardingFieldKey =
+  | 'delivery_cod'
+  | 'custom_business_label'
+  | 'wholesale_moq_terms'
+  | 'daily_expense_mode'
+  | 'whatsapp_catalog_only'
+  | 'service_warranty_tech'
+  | 'clinic_disclaimer'
+  | 'gym_qr_desk'
+  | 'carwash_bays'
+  | 'dealer_margin_privacy'
+  | 'barber_chair_slots'
+  | 'dairy_delivery_shifts';
+
 export interface IndustryMetadata {
   id: BusinessType;
   label: string;
   shortLabel: string;
   group: IndustryGroup;
-  publicPrefix: '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy';
+  publicPrefix: IndustryPublicPrefix;
   description: string;
   recordNoun: string;
   recordPluralNoun: string;
   isServiceIndustry: boolean;
+  dashboardLayout: DashboardLayoutMode;
+  enabledModules: string[];
+  defaultQuickActions: string[];
+  dashboardMetrics: string[];
+  publicStorefrontType: 'retail_catalog' | 'b2b_catalog' | 'whatsapp_catalog' | 'service_booking' | 'vertical_portal';
+  relevantReports: string[];
+  onboardingFields: OnboardingFieldKey[];
 }
 
 export const ALL_INDUSTRY_META: IndustryMetadata[] = [
@@ -29,6 +68,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Product',
     recordPluralNoun: 'Products',
     isServiceIndustry: false,
+    dashboardLayout: 'standard',
+    enabledModules: ['pos', 'products', 'orders', 'khata', 'inventory', 'suppliers', 'purchases', 'reports'],
+    defaultQuickActions: ['pos', 'products', 'orders', 'khata'],
+    dashboardMetrics: ['today_sales', 'orders_count', 'low_stock', 'khata_due'],
+    publicStorefrontType: 'retail_catalog',
+    relevantReports: ['sales', 'profit', 'khata', 'inventory', 'expenses'],
+    onboardingFields: ['delivery_cod'],
   },
   {
     id: 'clothing',
@@ -40,6 +86,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Product',
     recordPluralNoun: 'Products',
     isServiceIndustry: false,
+    dashboardLayout: 'standard',
+    enabledModules: ['pos', 'products', 'orders', 'coupons', 'banners', 'inventory', 'reports'],
+    defaultQuickActions: ['products', 'orders', 'pos', 'banners'],
+    dashboardMetrics: ['today_sales', 'orders_count', 'top_styles', 'low_stock'],
+    publicStorefrontType: 'retail_catalog',
+    relevantReports: ['sales', 'profit', 'inventory', 'expenses'],
+    onboardingFields: ['delivery_cod'],
   },
   {
     id: 'cosmetics',
@@ -51,6 +104,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Product',
     recordPluralNoun: 'Products',
     isServiceIndustry: false,
+    dashboardLayout: 'standard',
+    enabledModules: ['pos', 'products', 'orders', 'coupons', 'banners', 'inventory', 'reports'],
+    defaultQuickActions: ['products', 'orders', 'coupons', 'pos'],
+    dashboardMetrics: ['today_sales', 'orders_count', 'low_stock', 'customer_repeat'],
+    publicStorefrontType: 'retail_catalog',
+    relevantReports: ['sales', 'profit', 'inventory', 'expenses'],
+    onboardingFields: ['delivery_cod'],
   },
   {
     id: 'electronics',
@@ -62,6 +122,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Product',
     recordPluralNoun: 'Products',
     isServiceIndustry: false,
+    dashboardLayout: 'standard',
+    enabledModules: ['pos', 'products', 'orders', 'inventory', 'suppliers', 'purchases', 'reports'],
+    defaultQuickActions: ['pos', 'products', 'orders', 'purchases'],
+    dashboardMetrics: ['today_sales', 'orders_count', 'inventory_value', 'suppliers_payable'],
+    publicStorefrontType: 'retail_catalog',
+    relevantReports: ['sales', 'profit', 'inventory', 'purchases'],
+    onboardingFields: ['delivery_cod'],
   },
   {
     id: 'pharmacy',
@@ -73,6 +140,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Product',
     recordPluralNoun: 'Products',
     isServiceIndustry: false,
+    dashboardLayout: 'standard',
+    enabledModules: ['pos', 'products', 'orders', 'inventory', 'suppliers', 'purchases', 'reports'],
+    defaultQuickActions: ['pos', 'products', 'inventory', 'orders'],
+    dashboardMetrics: ['today_sales', 'orders_count', 'low_stock', 'suppliers_payable'],
+    publicStorefrontType: 'retail_catalog',
+    relevantReports: ['sales', 'profit', 'inventory', 'expenses'],
+    onboardingFields: ['delivery_cod'],
   },
   {
     id: 'gym',
@@ -84,6 +158,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Member',
     recordPluralNoun: 'Members',
     isServiceIndustry: true,
+    dashboardLayout: 'vertical',
+    enabledModules: ['gym_members', 'gym_attendance', 'gym_trainers', 'payments_record', 'industry_reports'],
+    defaultQuickActions: ['gym_members', 'gym_attendance', 'payments_record', 'gym_trainers'],
+    dashboardMetrics: ['active_members', 'today_attendance', 'monthly_fees', 'pending_dues'],
+    publicStorefrontType: 'vertical_portal',
+    relevantReports: ['memberships', 'attendance', 'fees'],
+    onboardingFields: ['gym_qr_desk'],
   },
   {
     id: 'clinic',
@@ -95,6 +176,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Patient / Appointment',
     recordPluralNoun: 'Records',
     isServiceIndustry: true,
+    dashboardLayout: 'vertical',
+    enabledModules: ['clinic_appointments', 'clinic_patients', 'clinic_doctors', 'payments_record', 'industry_reports'],
+    defaultQuickActions: ['clinic_appointments', 'clinic_patients', 'payments_record', 'clinic_doctors'],
+    dashboardMetrics: ['today_appointments', 'registered_patients', 'monthly_fees', 'pending_dues'],
+    publicStorefrontType: 'vertical_portal',
+    relevantReports: ['appointments', 'fees', 'audit'],
+    onboardingFields: ['clinic_disclaimer'],
   },
   {
     id: 'carwash',
@@ -106,6 +194,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Job / Vehicle',
     recordPluralNoun: 'Jobs & Vehicles',
     isServiceIndustry: true,
+    dashboardLayout: 'vertical',
+    enabledModules: ['carwash_queue', 'carwash_vehicles', 'carwash_packages', 'payments_record', 'industry_reports'],
+    defaultQuickActions: ['carwash_queue', 'carwash_vehicles', 'carwash_packages', 'payments_record'],
+    dashboardMetrics: ['today_bookings', 'jobs_in_progress', 'today_revenue', 'pending_payments'],
+    publicStorefrontType: 'vertical_portal',
+    relevantReports: ['jobs', 'revenue'],
+    onboardingFields: ['carwash_bays'],
   },
   {
     id: 'car_dealer',
@@ -117,6 +212,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Vehicle',
     recordPluralNoun: 'Vehicles',
     isServiceIndustry: true,
+    dashboardLayout: 'vertical',
+    enabledModules: ['dealer_vehicles', 'dealer_leads', 'dealer_deals', 'payments_record', 'industry_reports'],
+    defaultQuickActions: ['dealer_vehicles', 'dealer_leads', 'payments_record', 'industry_reports'],
+    dashboardMetrics: ['available_vehicles', 'open_inquiries', 'active_leads', 'deals_closed'],
+    publicStorefrontType: 'vertical_portal',
+    relevantReports: ['deals', 'profit', 'inventory'],
+    onboardingFields: ['dealer_margin_privacy'],
   },
   {
     id: 'barber_shop',
@@ -128,6 +230,13 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Appointment / Service',
     recordPluralNoun: 'Services & Bookings',
     isServiceIndustry: true,
+    dashboardLayout: 'vertical',
+    enabledModules: ['barber_appointments', 'barber_services', 'barber_staff', 'barber_customers', 'payments_record', 'industry_reports'],
+    defaultQuickActions: ['barber_appointments', 'barber_services', 'barber_staff', 'payments_record'],
+    dashboardMetrics: ['today_appointments', 'completed_today', 'monthly_revenue', 'repeat_clients'],
+    publicStorefrontType: 'vertical_portal',
+    relevantReports: ['appointments', 'revenue'],
+    onboardingFields: ['barber_chair_slots'],
   },
   {
     id: 'milk_shop',
@@ -139,17 +248,160 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     recordNoun: 'Product / Subscription',
     recordPluralNoun: 'Products & Plans',
     isServiceIndustry: false,
+    dashboardLayout: 'vertical',
+    enabledModules: ['dairy_deliveries', 'dairy_subscriptions', 'dairy_ledger', 'pos', 'products', 'orders', 'reports'],
+    defaultQuickActions: ['dairy_deliveries', 'dairy_subscriptions', 'dairy_ledger', 'pos'],
+    dashboardMetrics: ['today_litres', 'active_subscriptions', 'outstanding_ledger', 'today_sales'],
+    publicStorefrontType: 'retail_catalog',
+    relevantReports: ['deliveries', 'sales', 'ledger'],
+    onboardingFields: ['dairy_delivery_shifts', 'delivery_cod'],
   },
   {
     id: 'other_retail',
     label: 'Other Business',
-    shortLabel: 'General Retail',
+    shortLabel: 'General Business',
     group: 'retail',
     publicPrefix: '/s',
-    description: 'Flexible multi-category Pakistani retail storefront, online orders & POS billing.',
-    recordNoun: 'Product',
-    recordPluralNoun: 'Products',
+    description: 'Flexible configurable Pakistani small & medium business storefront, billing & operations.',
+    recordNoun: 'Item',
+    recordPluralNoun: 'Items',
     isServiceIndustry: false,
+    dashboardLayout: 'standard',
+    enabledModules: ['pos', 'products', 'orders', 'customers', 'khata', 'inventory', 'reports'],
+    defaultQuickActions: ['products', 'pos', 'orders', 'khata'],
+    dashboardMetrics: ['today_sales', 'orders_count', 'customers_count', 'khata_due'],
+    publicStorefrontType: 'retail_catalog',
+    relevantReports: ['sales', 'profit', 'expenses'],
+    onboardingFields: ['custom_business_label', 'delivery_cod'],
+  },
+  // ====================================================
+  // NATIONAL EXPANSION VERTICALS (INDICES 12..18)
+  // ====================================================
+  {
+    id: 'wholesaler',
+    label: 'Wholesaler / Mandi & Trade',
+    shortLabel: 'Wholesaler (B2B)',
+    group: 'wholesale',
+    publicPrefix: '/s',
+    description: 'Bulk tier pricing, MOQ controls, B2B quotations, bulk orders, retailer credit ledger & private landed cost control.',
+    recordNoun: 'SKU / Bulk Order',
+    recordPluralNoun: 'Wholesale Records',
+    isServiceIndustry: false,
+    dashboardLayout: 'b2b',
+    enabledModules: ['wholesale_pricing', 'wholesale_quotations', 'wholesale_orders', 'products', 'khata', 'inventory', 'suppliers', 'purchases', 'reports'],
+    defaultQuickActions: ['wholesale_quotations', 'wholesale_orders', 'wholesale_pricing', 'khata'],
+    dashboardMetrics: ['monthly_b2b_volume', 'open_quotations', 'credit_receivable', 'low_stock'],
+    publicStorefrontType: 'b2b_catalog',
+    relevantReports: ['wholesale_sales', 'credit_ledger', 'margins', 'inventory'],
+    onboardingFields: ['wholesale_moq_terms', 'delivery_cod'],
+  },
+  {
+    id: 'distributor',
+    label: 'Distributor & Supply Agency',
+    shortLabel: 'Distributor',
+    group: 'wholesale',
+    publicPrefix: '/s',
+    description: 'Multi-tier retailer supply, MOQ rate cards, quotation-to-order dispatch, territory supply ledger & stock tracking.',
+    recordNoun: 'SKU / Dispatch',
+    recordPluralNoun: 'Distribution Records',
+    isServiceIndustry: false,
+    dashboardLayout: 'b2b',
+    enabledModules: ['wholesale_pricing', 'wholesale_quotations', 'wholesale_orders', 'products', 'khata', 'inventory', 'suppliers', 'purchases', 'reports'],
+    defaultQuickActions: ['wholesale_orders', 'wholesale_quotations', 'wholesale_pricing', 'inventory'],
+    dashboardMetrics: ['monthly_b2b_volume', 'pending_dispatches', 'credit_receivable', 'low_stock'],
+    publicStorefrontType: 'b2b_catalog',
+    relevantReports: ['wholesale_sales', 'credit_ledger', 'margins', 'inventory'],
+    onboardingFields: ['wholesale_moq_terms', 'delivery_cod'],
+  },
+  {
+    id: 'micro_vendor',
+    label: 'Small Vendor / Thelay Walay',
+    shortLabel: 'Quick Cash & Udhaar',
+    group: 'micro_vendor',
+    publicPrefix: '/s',
+    description: 'Ultra-simple mobile-first daily sale entry, cash received, udhaar recovery, daily expenses & simple item rates.',
+    recordNoun: 'Daily Entry',
+    recordPluralNoun: 'Daily Entries',
+    isServiceIndustry: false,
+    dashboardLayout: 'ultra_simple',
+    enabledModules: ['vendor_quick_sale', 'products', 'khata'],
+    defaultQuickActions: ['vendor_quick_sale', 'products', 'settings'],
+    dashboardMetrics: ['today_sales', 'cash_received', 'udhaar_due', 'today_expense'],
+    publicStorefrontType: 'whatsapp_catalog',
+    relevantReports: ['daily_summary'],
+    onboardingFields: ['daily_expense_mode'],
+  },
+  {
+    id: 'home_seller',
+    label: 'Home-Based Seller / Instagram & WhatsApp',
+    shortLabel: 'Home Business',
+    group: 'home_seller',
+    publicPrefix: '/s',
+    description: 'Simple product catalog, direct WhatsApp order links, COD/wallet tracking & lightweight delivery/customer status.',
+    recordNoun: 'Catalog Item',
+    recordPluralNoun: 'Catalog Items',
+    isServiceIndustry: false,
+    dashboardLayout: 'catalog_whatsapp',
+    enabledModules: ['home_catalog', 'products', 'orders', 'customers', 'marketing_qr', 'reports'],
+    defaultQuickActions: ['home_catalog', 'products', 'orders', 'marketing_qr'],
+    dashboardMetrics: ['today_sales', 'pending_orders', 'catalog_items', 'customers_count'],
+    publicStorefrontType: 'whatsapp_catalog',
+    relevantReports: ['sales', 'orders'],
+    onboardingFields: ['whatsapp_catalog_only', 'delivery_cod'],
+  },
+  {
+    id: 'service_provider',
+    label: 'General Service Provider',
+    shortLabel: 'Services & Bookings',
+    group: 'service_provider',
+    publicPrefix: '/service',
+    description: 'Service catalog, client quotations, job cards, bookings, technician assignment & billing.',
+    recordNoun: 'Job / Booking',
+    recordPluralNoun: 'Jobs & Bookings',
+    isServiceIndustry: true,
+    dashboardLayout: 'job_board',
+    enabledModules: ['service_catalog', 'service_quotations', 'service_jobs', 'payments_record', 'industry_reports'],
+    defaultQuickActions: ['service_jobs', 'service_quotations', 'service_catalog', 'payments_record'],
+    dashboardMetrics: ['open_jobs', 'pending_bookings', 'monthly_revenue', 'pending_dues'],
+    publicStorefrontType: 'service_booking',
+    relevantReports: ['service_jobs', 'revenue', 'quotations'],
+    onboardingFields: ['service_warranty_tech'],
+  },
+  {
+    id: 'repair_service',
+    label: 'Repair & Maintenance Center',
+    shortLabel: 'Repair Workshop',
+    group: 'service_provider',
+    publicPrefix: '/service',
+    description: 'Appliance, AC, computer & electrical repair job cards, estimates, spare parts cost, technician status & warranties.',
+    recordNoun: 'Repair Job',
+    recordPluralNoun: 'Repair Jobs',
+    isServiceIndustry: true,
+    dashboardLayout: 'job_board',
+    enabledModules: ['service_catalog', 'service_quotations', 'service_jobs', 'payments_record', 'industry_reports'],
+    defaultQuickActions: ['service_jobs', 'service_quotations', 'service_catalog', 'payments_record'],
+    dashboardMetrics: ['open_jobs', 'ready_for_delivery', 'monthly_revenue', 'pending_dues'],
+    publicStorefrontType: 'service_booking',
+    relevantReports: ['service_jobs', 'revenue', 'parts_cost'],
+    onboardingFields: ['service_warranty_tech'],
+  },
+  {
+    id: 'mobile_repair',
+    label: 'Mobile & Laptop Repair Shop',
+    shortLabel: 'Mobile Repair',
+    group: 'service_provider',
+    publicPrefix: '/service',
+    description: 'Device model & IMEI/serial job cards, fault diagnosis, repair quotations, spare parts margin & warranty invoices.',
+    recordNoun: 'Repair Ticket',
+    recordPluralNoun: 'Repair Tickets',
+    isServiceIndustry: true,
+    dashboardLayout: 'job_board',
+    enabledModules: ['service_catalog', 'service_quotations', 'service_jobs', 'payments_record', 'industry_reports'],
+    defaultQuickActions: ['service_jobs', 'service_quotations', 'service_catalog', 'payments_record'],
+    dashboardMetrics: ['open_jobs', 'ready_for_delivery', 'monthly_revenue', 'pending_dues'],
+    publicStorefrontType: 'service_booking',
+    relevantReports: ['service_jobs', 'revenue', 'parts_cost'],
+    onboardingFields: ['service_warranty_tech'],
   },
 ];
 
@@ -178,7 +430,7 @@ export function getIndustryGroup(businessType?: BusinessType | string | null): I
 
 export function getIndustryPublicPrefix(
   businessType?: BusinessType | string | null
-): '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy' {
+): IndustryPublicPrefix {
   return getIndustryMeta(businessType).publicPrefix;
 }
 
@@ -209,6 +461,10 @@ export function getRequiredPlanFeatureForIndustry(
       return 'barberModule';
     case 'milk_shop':
       return 'milkModule';
+    case 'wholesale':
+      return 'wholesaleModule';
+    case 'service_provider':
+      return 'serviceJobsModule';
     default:
       return null;
   }
@@ -235,11 +491,20 @@ export function getRoleOptionsForIndustry(
       label: 'Doctor / Practitioner',
       description: 'Appointments, patient profiles & audit-logged visit notes',
     });
-  } else if (group === 'car_dealer') {
+  } else if (group === 'car_dealer' || group === 'wholesale') {
     base.splice(2, 0, {
       value: 'salesperson',
-      label: 'Showroom Salesperson',
-      description: 'Handles inquiries, test drives, leads & vehicle deals',
+      label: group === 'wholesale' ? 'Wholesale Sales Rep' : 'Showroom Salesperson',
+      description:
+        group === 'wholesale'
+          ? 'Prepares quotations, bulk orders & manages buyer credit without seeing supplier cost'
+          : 'Handles inquiries, test drives, leads & vehicle deals',
+    });
+  } else if (group === 'service_provider') {
+    base.splice(2, 0, {
+      value: 'technician',
+      label: 'Repair Technician',
+      description: 'Diagnoses devices/appliances, updates repair job cards & logs spare parts',
     });
   }
   return base;
@@ -337,6 +602,60 @@ export function getPermissionsForIndustry(
     ];
   }
 
+  if (group === 'wholesale') {
+    return [
+      { key: 'overview', label: 'Wholesale Overview' },
+      { key: 'wholesale_pricing', label: 'Wholesale Price Lists & MOQ Tiers' },
+      { key: 'wholesale_quotations', label: 'B2B Quotations' },
+      { key: 'wholesale_orders', label: 'Bulk Orders & Credit Ledger' },
+      { key: 'wholesale_private_costs', label: 'Private Supplier Cost & Margin' },
+      { key: 'products', label: 'Wholesale SKU Catalog' },
+      { key: 'categories', label: 'Categories' },
+      { key: 'orders', label: 'Online Storefront Orders' },
+      { key: 'inventory', label: 'Warehouse Stock' },
+      { key: 'purchases', label: 'Supplier Purchases' },
+      { key: 'suppliers', label: 'Suppliers & Payables' },
+      { key: 'customers', label: 'Retailer / Buyer Accounts' },
+      { key: 'khata', label: 'Trade Credit Khata' },
+      ...sharedTail,
+    ];
+  }
+
+  if (group === 'micro_vendor') {
+    return [
+      { key: 'overview', label: 'Quick Daily Dashboard' },
+      { key: 'vendor_quick_sale', label: 'Quick Sale, Cash, Udhaar & Expenses' },
+      { key: 'products', label: 'Simple Item Rates' },
+      { key: 'khata', label: 'Customer Udhaar List' },
+      { key: 'settings', label: 'Shop & Payment Details' },
+      { key: 'subscription', label: 'Subscription Plan' },
+    ];
+  }
+
+  if (group === 'home_seller') {
+    return [
+      { key: 'overview', label: 'Home Business Overview' },
+      { key: 'home_catalog', label: 'WhatsApp Catalog & Direct Links' },
+      { key: 'products', label: 'Products & Photos' },
+      { key: 'categories', label: 'Categories' },
+      { key: 'orders', label: 'Customer Orders & Delivery Status' },
+      { key: 'customers', label: 'Customer List' },
+      { key: 'khata', label: 'Pending Payments / Udhaar' },
+      ...sharedTail,
+    ];
+  }
+
+  if (group === 'service_provider') {
+    return [
+      { key: 'overview', label: 'Service Center Overview' },
+      { key: 'service_jobs', label: 'Repair & Service Job Cards' },
+      { key: 'service_quotations', label: 'Customer Quotations & Estimates' },
+      { key: 'service_catalog', label: 'Service Catalog & Base Rates' },
+      { key: 'payments_record', label: 'Job Invoices & Payment Collection' },
+      ...sharedTail,
+    ];
+  }
+
   return [
     { key: 'overview', label: 'Dashboard Overview' },
     { key: 'pos', label: 'POS & Counter Billing' },
@@ -392,11 +711,16 @@ export type NavIconKey =
   | 'payments'
   | 'barber_services'
   | 'milk_deliveries'
-  | 'milk_plans';
+  | 'milk_plans'
+  | 'wholesale'
+  | 'quotations'
+  | 'quick_sale'
+  | 'service_jobs';
 
 export interface IndustryNavItem {
   to: string;
   label: string;
+  labelKey?: string;
   iconKey: NavIconKey;
   perm: StaffPermission;
   feature?: keyof PlanFeatures;
@@ -410,132 +734,200 @@ export function getSidebarNavForIndustry(
 
   if (group === 'gym') {
     return [
-      { to: '/dashboard', label: 'Gym Overview', iconKey: 'overview', perm: 'overview', end: true },
-      { to: '/dashboard/gym/members', label: 'Members & Plans', iconKey: 'members', perm: 'gym_members' },
-      { to: '/dashboard/gym/attendance', label: 'Attendance & QR', iconKey: 'attendance', perm: 'gym_attendance' },
-      { to: '/dashboard/gym/trainers', label: 'Trainers & Workouts', iconKey: 'trainers', perm: 'gym_trainers' },
-      { to: '/dashboard/payments', label: 'Fee Collection', iconKey: 'payments', perm: 'payments_record' },
-      { to: '/dashboard/marketing', label: 'Gym QR & Marketing', iconKey: 'marketing', perm: 'overview' },
-      { to: '/dashboard/appearance', label: 'Public Page Setup', iconKey: 'appearance', perm: 'appearance' },
-      { to: '/dashboard/settings', label: 'Payments & Hours', iconKey: 'settings', perm: 'settings' },
-      { to: '/dashboard/staff', label: 'Staff & Trainers', iconKey: 'staff', perm: 'staff' },
-      { to: '/dashboard/industry-reports', label: 'Gym Reports', iconKey: 'reports', perm: 'reports' },
-      { to: '/dashboard/subscription', label: 'Subscription Plan', iconKey: 'subscription', perm: 'subscription' },
-      { to: '/dashboard/profile', label: 'Support, Logs & Profile', iconKey: 'profile', perm: 'overview' },
+      { to: '/dashboard', label: 'Gym Overview', labelKey: 'nav.gymOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/gym/members', label: 'Members & Plans', labelKey: 'nav.gymMembers', iconKey: 'members', perm: 'gym_members' },
+      { to: '/dashboard/gym/attendance', label: 'Attendance & QR', labelKey: 'nav.gymAttendance', iconKey: 'attendance', perm: 'gym_attendance' },
+      { to: '/dashboard/gym/trainers', label: 'Trainers & Workouts', labelKey: 'nav.gymTrainers', iconKey: 'trainers', perm: 'gym_trainers' },
+      { to: '/dashboard/payments', label: 'Fee Collection', labelKey: 'nav.feeCollection', iconKey: 'payments', perm: 'payments_record' },
+      { to: '/dashboard/marketing', label: 'Gym QR & Marketing', labelKey: 'nav.marketingQr', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/appearance', label: 'Public Page Setup', labelKey: 'nav.appearance', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'Payments & Hours', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Staff & Trainers', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/industry-reports', label: 'Gym Reports', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support, Logs & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
     ];
   }
 
   if (group === 'clinic') {
     return [
-      { to: '/dashboard', label: 'Clinic Overview', iconKey: 'overview', perm: 'overview', end: true },
-      { to: '/dashboard/clinic/appointments', label: 'Appointments & Queue', iconKey: 'appointments', perm: 'clinic_appointments' },
-      { to: '/dashboard/clinic/patients', label: 'Patients & Visit Notes', iconKey: 'patients', perm: 'clinic_patients' },
-      { to: '/dashboard/clinic/doctors', label: 'Doctors & Schedules', iconKey: 'doctors', perm: 'clinic_doctors' },
-      { to: '/dashboard/payments', label: 'Consultation Fees', iconKey: 'payments', perm: 'payments_record' },
-      { to: '/dashboard/marketing', label: 'Clinic Booking QR', iconKey: 'marketing', perm: 'overview' },
-      { to: '/dashboard/appearance', label: 'Public Page Setup', iconKey: 'appearance', perm: 'appearance' },
-      { to: '/dashboard/settings', label: 'Payments & Hours', iconKey: 'settings', perm: 'settings' },
-      { to: '/dashboard/staff', label: 'Doctors & Staff Roles', iconKey: 'staff', perm: 'staff' },
-      { to: '/dashboard/industry-reports', label: 'Clinic Reports', iconKey: 'reports', perm: 'reports' },
-      { to: '/dashboard/subscription', label: 'Subscription Plan', iconKey: 'subscription', perm: 'subscription' },
-      { to: '/dashboard/profile', label: 'Support, Audit & Profile', iconKey: 'profile', perm: 'overview' },
+      { to: '/dashboard', label: 'Clinic Overview', labelKey: 'nav.clinicOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/clinic/appointments', label: 'Appointments & Queue', labelKey: 'nav.clinicAppointments', iconKey: 'appointments', perm: 'clinic_appointments' },
+      { to: '/dashboard/clinic/patients', label: 'Patients & Visit Notes', labelKey: 'nav.clinicPatients', iconKey: 'patients', perm: 'clinic_patients' },
+      { to: '/dashboard/clinic/doctors', label: 'Doctors & Schedules', labelKey: 'nav.clinicDoctors', iconKey: 'doctors', perm: 'clinic_doctors' },
+      { to: '/dashboard/payments', label: 'Consultation Fees', labelKey: 'nav.consultationFees', iconKey: 'payments', perm: 'payments_record' },
+      { to: '/dashboard/marketing', label: 'Clinic Booking QR', labelKey: 'nav.marketingQr', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/appearance', label: 'Public Page Setup', labelKey: 'nav.appearance', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'Payments & Hours', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Doctors & Staff Roles', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/industry-reports', label: 'Clinic Reports', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support, Audit & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
     ];
   }
 
   if (group === 'carwash') {
     return [
-      { to: '/dashboard', label: 'Car Wash Overview', iconKey: 'overview', perm: 'overview', end: true },
-      { to: '/dashboard/carwash/queue', label: 'Queue & Job Cards', iconKey: 'queue', perm: 'carwash_queue' },
-      { to: '/dashboard/carwash/vehicles', label: 'Customers & Vehicles', iconKey: 'vehicles', perm: 'carwash_vehicles' },
-      { to: '/dashboard/carwash/packages', label: 'Service Packages', iconKey: 'packages', perm: 'carwash_packages' },
-      { to: '/dashboard/payments', label: 'Payments & Pending', iconKey: 'payments', perm: 'payments_record' },
-      { to: '/dashboard/marketing', label: 'Station QR & Marketing', iconKey: 'marketing', perm: 'overview' },
-      { to: '/dashboard/appearance', label: 'Public Page Setup', iconKey: 'appearance', perm: 'appearance' },
-      { to: '/dashboard/settings', label: 'Payments & Hours', iconKey: 'settings', perm: 'settings' },
-      { to: '/dashboard/staff', label: 'Staff & Wash Crew', iconKey: 'staff', perm: 'staff' },
-      { to: '/dashboard/industry-reports', label: 'Car Wash Reports', iconKey: 'reports', perm: 'reports' },
-      { to: '/dashboard/subscription', label: 'Subscription Plan', iconKey: 'subscription', perm: 'subscription' },
-      { to: '/dashboard/profile', label: 'Support, Logs & Profile', iconKey: 'profile', perm: 'overview' },
+      { to: '/dashboard', label: 'Car Wash Overview', labelKey: 'nav.carwashOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/carwash/queue', label: 'Queue & Job Cards', labelKey: 'nav.carwashQueue', iconKey: 'queue', perm: 'carwash_queue' },
+      { to: '/dashboard/carwash/vehicles', label: 'Customers & Vehicles', labelKey: 'nav.carwashVehicles', iconKey: 'vehicles', perm: 'carwash_vehicles' },
+      { to: '/dashboard/carwash/packages', label: 'Service Packages', labelKey: 'nav.carwashPackages', iconKey: 'packages', perm: 'carwash_packages' },
+      { to: '/dashboard/payments', label: 'Payments & Pending', labelKey: 'nav.payments', iconKey: 'payments', perm: 'payments_record' },
+      { to: '/dashboard/marketing', label: 'Station QR & Marketing', labelKey: 'nav.marketingQr', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/appearance', label: 'Public Page Setup', labelKey: 'nav.appearance', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'Payments & Hours', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Staff & Wash Crew', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/industry-reports', label: 'Car Wash Reports', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support, Logs & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
     ];
   }
 
   if (group === 'car_dealer') {
     return [
-      { to: '/dashboard', label: 'Showroom Overview', iconKey: 'overview', perm: 'overview', end: true },
-      { to: '/dashboard/dealer/inventory', label: 'Vehicle Inventory', iconKey: 'vehicles', perm: 'dealer_vehicles' },
-      { to: '/dashboard/dealer/leads-deals', label: 'Inquiries, Leads & Deals', iconKey: 'deals', perm: 'dealer_leads' },
-      { to: '/dashboard/payments', label: 'Payments & Bookings', iconKey: 'payments', perm: 'payments_record' },
-      { to: '/dashboard/marketing', label: 'Showroom QR & Posters', iconKey: 'marketing', perm: 'overview' },
-      { to: '/dashboard/appearance', label: 'Showroom Appearance', iconKey: 'appearance', perm: 'appearance' },
-      { to: '/dashboard/settings', label: 'Payments & Hours', iconKey: 'settings', perm: 'settings' },
-      { to: '/dashboard/staff', label: 'Salespersons & Staff', iconKey: 'staff', perm: 'staff' },
-      { to: '/dashboard/industry-reports', label: 'Inventory & P&L Reports', iconKey: 'reports', perm: 'reports' },
-      { to: '/dashboard/subscription', label: 'Subscription Plan', iconKey: 'subscription', perm: 'subscription' },
-      { to: '/dashboard/profile', label: 'Support, Logs & Profile', iconKey: 'profile', perm: 'overview' },
+      { to: '/dashboard', label: 'Showroom Overview', labelKey: 'nav.dealerOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/dealer/inventory', label: 'Vehicle Inventory', labelKey: 'nav.dealerInventory', iconKey: 'vehicles', perm: 'dealer_vehicles' },
+      { to: '/dashboard/dealer/leads-deals', label: 'Inquiries, Leads & Deals', labelKey: 'nav.dealerLeadsDeals', iconKey: 'deals', perm: 'dealer_leads' },
+      { to: '/dashboard/payments', label: 'Payments & Bookings', labelKey: 'nav.payments', iconKey: 'payments', perm: 'payments_record' },
+      { to: '/dashboard/marketing', label: 'Showroom QR & Posters', labelKey: 'nav.marketingQr', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/appearance', label: 'Showroom Appearance', labelKey: 'nav.appearance', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'Payments & Hours', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Salespersons & Staff', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/industry-reports', label: 'Inventory & P&L Reports', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support, Logs & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
     ];
   }
 
   if (group === 'barber') {
     return [
-      { to: '/dashboard', label: 'Salon Overview', iconKey: 'overview', perm: 'overview', end: true },
-      { to: '/dashboard/barber/appointments', label: 'Appointments & Walk-ins', iconKey: 'appointments', perm: 'barber_appointments' },
-      { to: '/dashboard/barber/services', label: 'Services & Pricing', iconKey: 'barber_services', perm: 'barber_services' },
-      { to: '/dashboard/barber/staff', label: 'Barber Profiles', iconKey: 'trainers', perm: 'barber_staff' },
-      { to: '/dashboard/barber/customers', label: 'Customers & History', iconKey: 'customers', perm: 'barber_customers' },
-      { to: '/dashboard/payments', label: 'Payments & Collection', iconKey: 'payments', perm: 'payments_record' },
-      { to: '/dashboard/marketing', label: 'Salon Booking QR', iconKey: 'marketing', perm: 'overview' },
-      { to: '/dashboard/appearance', label: 'Salon Appearance', iconKey: 'appearance', perm: 'appearance' },
-      { to: '/dashboard/settings', label: 'Hours & Payment Info', iconKey: 'settings', perm: 'settings' },
-      { to: '/dashboard/staff', label: 'Staff & Access', iconKey: 'staff', perm: 'staff' },
-      { to: '/dashboard/industry-reports', label: 'Salon Reports', iconKey: 'reports', perm: 'reports' },
-      { to: '/dashboard/subscription', label: 'Subscription Plan', iconKey: 'subscription', perm: 'subscription' },
-      { to: '/dashboard/profile', label: 'Support, Logs & Profile', iconKey: 'profile', perm: 'overview' },
+      { to: '/dashboard', label: 'Salon Overview', labelKey: 'nav.barberOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/barber/appointments', label: 'Appointments & Walk-ins', labelKey: 'nav.barberAppointments', iconKey: 'appointments', perm: 'barber_appointments' },
+      { to: '/dashboard/barber/services', label: 'Services & Pricing', labelKey: 'nav.barberServices', iconKey: 'barber_services', perm: 'barber_services' },
+      { to: '/dashboard/barber/staff', label: 'Barber Profiles', labelKey: 'nav.barberStaff', iconKey: 'trainers', perm: 'barber_staff' },
+      { to: '/dashboard/barber/customers', label: 'Customers & History', labelKey: 'nav.customers', iconKey: 'customers', perm: 'barber_customers' },
+      { to: '/dashboard/payments', label: 'Payments & Collection', labelKey: 'nav.payments', iconKey: 'payments', perm: 'payments_record' },
+      { to: '/dashboard/marketing', label: 'Salon Booking QR', labelKey: 'nav.marketingQr', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/appearance', label: 'Salon Appearance', labelKey: 'nav.appearance', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'Hours & Payment Info', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Staff & Access', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/industry-reports', label: 'Salon Reports', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support, Logs & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
     ];
   }
 
   if (group === 'milk_shop') {
     return [
-      { to: '/dashboard', label: 'Dairy Overview', iconKey: 'overview', perm: 'overview', end: true },
-      { to: '/dashboard/dairy/deliveries', label: 'Daily Deliveries', iconKey: 'milk_deliveries', perm: 'dairy_deliveries' },
-      { to: '/dashboard/dairy/subscriptions', label: 'Milk Subscriptions', iconKey: 'milk_plans', perm: 'dairy_subscriptions' },
-      { to: '/dashboard/dairy/ledger', label: 'Customer Ledger', iconKey: 'khata', perm: 'dairy_ledger' },
-      { to: '/dashboard/pos', label: 'Counter POS', iconKey: 'pos', perm: 'pos', feature: 'pos' },
-      { to: '/dashboard/products', label: 'Dairy Products & Rates', iconKey: 'products', perm: 'products' },
-      { to: '/dashboard/categories', label: 'Dairy Categories', iconKey: 'categories', perm: 'categories' },
-      { to: '/dashboard/orders', label: 'Online Orders', iconKey: 'orders', perm: 'orders' },
-      { to: '/dashboard/inventory', label: 'Milk Stock & Supply', iconKey: 'inventory', perm: 'inventory' },
-      { to: '/dashboard/purchases', label: 'Farm Purchases', iconKey: 'purchases', perm: 'purchases', feature: 'suppliersPurchases' },
-      { to: '/dashboard/suppliers', label: 'Farm Suppliers', iconKey: 'suppliers', perm: 'suppliers', feature: 'suppliersPurchases' },
-      { to: '/dashboard/marketing', label: 'Dairy Store QR', iconKey: 'marketing', perm: 'overview' },
-      { to: '/dashboard/appearance', label: 'Dairy Page Setup', iconKey: 'appearance', perm: 'appearance' },
-      { to: '/dashboard/settings', label: 'Delivery & Payments', iconKey: 'settings', perm: 'settings' },
-      { to: '/dashboard/staff', label: 'Staff & Riders', iconKey: 'staff', perm: 'staff' },
-      { to: '/dashboard/reports', label: 'Sales & Dairy Reports', iconKey: 'reports', perm: 'reports' },
-      { to: '/dashboard/subscription', label: 'Subscription Plan', iconKey: 'subscription', perm: 'subscription' },
-      { to: '/dashboard/profile', label: 'Support, Logs & Profile', iconKey: 'profile', perm: 'overview' },
+      { to: '/dashboard', label: 'Dairy Overview', labelKey: 'nav.dairyOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/dairy/deliveries', label: 'Daily Deliveries', labelKey: 'nav.dairyDeliveries', iconKey: 'milk_deliveries', perm: 'dairy_deliveries' },
+      { to: '/dashboard/dairy/subscriptions', label: 'Milk Subscriptions', labelKey: 'nav.dairySubscriptions', iconKey: 'milk_plans', perm: 'dairy_subscriptions' },
+      { to: '/dashboard/dairy/ledger', label: 'Customer Ledger', labelKey: 'nav.dairyLedger', iconKey: 'khata', perm: 'dairy_ledger' },
+      { to: '/dashboard/pos', label: 'Counter POS', labelKey: 'nav.pos', iconKey: 'pos', perm: 'pos', feature: 'pos' },
+      { to: '/dashboard/products', label: 'Dairy Products & Rates', labelKey: 'nav.products', iconKey: 'products', perm: 'products' },
+      { to: '/dashboard/categories', label: 'Dairy Categories', labelKey: 'nav.categories', iconKey: 'categories', perm: 'categories' },
+      { to: '/dashboard/orders', label: 'Online Orders', labelKey: 'nav.orders', iconKey: 'orders', perm: 'orders' },
+      { to: '/dashboard/inventory', label: 'Milk Stock & Supply', labelKey: 'nav.inventory', iconKey: 'inventory', perm: 'inventory' },
+      { to: '/dashboard/purchases', label: 'Farm Purchases', labelKey: 'nav.purchases', iconKey: 'purchases', perm: 'purchases', feature: 'suppliersPurchases' },
+      { to: '/dashboard/suppliers', label: 'Farm Suppliers', labelKey: 'nav.suppliers', iconKey: 'suppliers', perm: 'suppliers', feature: 'suppliersPurchases' },
+      { to: '/dashboard/marketing', label: 'Dairy Store QR', labelKey: 'nav.marketingQr', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/appearance', label: 'Dairy Page Setup', labelKey: 'nav.appearance', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'Delivery & Payments', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Staff & Riders', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/reports', label: 'Sales & Dairy Reports', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support, Logs & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
+    ];
+  }
+
+  if (group === 'wholesale') {
+    return [
+      { to: '/dashboard', label: 'Wholesale Overview', labelKey: 'nav.wholesaleOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/wholesale/pricing', label: 'Bulk Price Lists & MOQ', labelKey: 'nav.wholesalePricing', iconKey: 'wholesale', perm: 'wholesale_pricing' },
+      { to: '/dashboard/wholesale/quotations', label: 'B2B Quotations', labelKey: 'nav.wholesaleQuotations', iconKey: 'quotations', perm: 'wholesale_quotations' },
+      { to: '/dashboard/wholesale/orders', label: 'Bulk Orders & Credit', labelKey: 'nav.wholesaleOrders', iconKey: 'deals', perm: 'wholesale_orders' },
+      { to: '/dashboard/products', label: 'Wholesale Catalog', labelKey: 'nav.products', iconKey: 'products', perm: 'products' },
+      { to: '/dashboard/orders', label: 'Storefront Orders', labelKey: 'nav.orders', iconKey: 'orders', perm: 'orders' },
+      { to: '/dashboard/inventory', label: 'Warehouse Stock', labelKey: 'nav.inventory', iconKey: 'inventory', perm: 'inventory' },
+      { to: '/dashboard/purchases', label: 'Supplier Purchases', labelKey: 'nav.purchases', iconKey: 'purchases', perm: 'purchases', feature: 'suppliersPurchases' },
+      { to: '/dashboard/suppliers', label: 'Suppliers & Payables', labelKey: 'nav.suppliers', iconKey: 'suppliers', perm: 'suppliers', feature: 'suppliersPurchases' },
+      { to: '/dashboard/khata', label: 'Trade Credit Khata', labelKey: 'nav.khata', iconKey: 'khata', perm: 'khata', feature: 'khata' },
+      { to: '/dashboard/customers', label: 'Buyers & Retailers', labelKey: 'nav.customers', iconKey: 'customers', perm: 'customers' },
+      { to: '/dashboard/marketing', label: 'Catalog QR & Share', labelKey: 'nav.marketingQr', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/settings', label: 'Payments & Terms', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Sales Team & Roles', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/reports', label: 'Trade & Profit Reports', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
+    ];
+  }
+
+  if (group === 'micro_vendor') {
+    return [
+      { to: '/dashboard', label: 'Aaj Ka Hisab', labelKey: 'nav.quickDailyOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/quick-vendor', label: 'Quick Sale & Expense', labelKey: 'nav.quickSale', iconKey: 'quick_sale', perm: 'vendor_quick_sale' },
+      { to: '/dashboard/products', label: 'Simple Items & Rates', labelKey: 'nav.simpleItems', iconKey: 'products', perm: 'products' },
+      { to: '/dashboard/khata', label: 'Udhaar Khata', labelKey: 'nav.khata', iconKey: 'khata', perm: 'khata' },
+      { to: '/dashboard/settings', label: 'Shop & Wallet Info', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/subscription', label: 'Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
+    ];
+  }
+
+  if (group === 'home_seller') {
+    return [
+      { to: '/dashboard', label: 'Home Business Overview', labelKey: 'nav.homeSellerOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/home-seller/catalog', label: 'WhatsApp Catalog & Share', labelKey: 'nav.homeCatalog', iconKey: 'marketing', perm: 'home_catalog' },
+      { to: '/dashboard/products', label: 'Products & Photos', labelKey: 'nav.products', iconKey: 'products', perm: 'products' },
+      { to: '/dashboard/categories', label: 'Categories', labelKey: 'nav.categories', iconKey: 'categories', perm: 'categories' },
+      { to: '/dashboard/orders', label: 'Orders & Delivery', labelKey: 'nav.orders', iconKey: 'orders', perm: 'orders' },
+      { to: '/dashboard/customers', label: 'Customers', labelKey: 'nav.customers', iconKey: 'customers', perm: 'customers' },
+      { to: '/dashboard/khata', label: 'Udhaar & Pending', labelKey: 'nav.khata', iconKey: 'khata', perm: 'khata' },
+      { to: '/dashboard/appearance', label: 'Storefront Setup', labelKey: 'nav.appearance', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'COD & Wallet Details', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/reports', label: 'Sales Summary', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
+    ];
+  }
+
+  if (group === 'service_provider') {
+    return [
+      { to: '/dashboard', label: 'Service Center Overview', labelKey: 'nav.serviceOverview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/service/jobs', label: 'Repair & Service Jobs', labelKey: 'nav.serviceJobs', iconKey: 'service_jobs', perm: 'service_jobs' },
+      { to: '/dashboard/service/quotations', label: 'Quotations & Estimates', labelKey: 'nav.serviceQuotations', iconKey: 'quotations', perm: 'service_quotations' },
+      { to: '/dashboard/service/catalog', label: 'Service Catalog & Rates', labelKey: 'nav.serviceCatalog', iconKey: 'packages', perm: 'service_catalog' },
+      { to: '/dashboard/payments', label: 'Invoices & Collection', labelKey: 'nav.payments', iconKey: 'payments', perm: 'payments_record' },
+      { to: '/dashboard/marketing', label: 'Service Booking QR', labelKey: 'nav.marketingQr', iconKey: 'marketing', perm: 'overview' },
+      { to: '/dashboard/appearance', label: 'Public Page Setup', labelKey: 'nav.appearance', iconKey: 'appearance', perm: 'appearance' },
+      { to: '/dashboard/settings', label: 'Hours & Payment Info', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+      { to: '/dashboard/staff', label: 'Technicians & Staff', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/industry-reports', label: 'Service Revenue Reports', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support, Logs & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
     ];
   }
 
   return [
-    { to: '/dashboard', label: 'Overview', iconKey: 'overview', perm: 'overview', end: true },
-    { to: '/dashboard/pos', label: 'POS & Billing', iconKey: 'pos', perm: 'pos', feature: 'pos' },
-    { to: '/dashboard/products', label: 'Products', iconKey: 'products', perm: 'products' },
-    { to: '/dashboard/categories', label: 'Categories', iconKey: 'categories', perm: 'categories' },
-    { to: '/dashboard/orders', label: 'Orders & Invoices', iconKey: 'orders', perm: 'orders' },
-    { to: '/dashboard/purchases', label: 'Purchases', iconKey: 'purchases', perm: 'purchases', feature: 'suppliersPurchases' },
-    { to: '/dashboard/suppliers', label: 'Suppliers', iconKey: 'suppliers', perm: 'suppliers', feature: 'suppliersPurchases' },
-    { to: '/dashboard/customers', label: 'Customers', iconKey: 'customers', perm: 'customers' },
-    { to: '/dashboard/khata', label: 'Customer Khata', iconKey: 'khata', perm: 'khata', feature: 'khata' },
-    { to: '/dashboard/inventory', label: 'Inventory', iconKey: 'inventory', perm: 'inventory' },
-    { to: '/dashboard/coupons', label: 'Coupons', iconKey: 'coupons', perm: 'coupons' },
-    { to: '/dashboard/banners', label: 'Banners', iconKey: 'banners', perm: 'banners' },
-    { to: '/dashboard/marketing', label: 'Shop QR & Marketing', iconKey: 'marketing', perm: 'overview' },
-    { to: '/dashboard/appearance', label: 'Appearance & Pages', iconKey: 'appearance', perm: 'appearance' },
-    { to: '/dashboard/settings', label: 'Payments & Self-Pickup', iconKey: 'settings', perm: 'settings' },
-    { to: '/dashboard/staff', label: 'Staff & Roles', iconKey: 'staff', perm: 'staff' },
-    { to: '/dashboard/reports', label: 'Reports & Profit', iconKey: 'reports', perm: 'reports' },
-    { to: '/dashboard/subscription', label: 'Subscription Plan', iconKey: 'subscription', perm: 'subscription' },
-    { to: '/dashboard/profile', label: 'Support, Logs & Profile', iconKey: 'profile', perm: 'overview' },
+    { to: '/dashboard', label: 'Overview', labelKey: 'nav.overview', iconKey: 'overview', perm: 'overview', end: true },
+    { to: '/dashboard/pos', label: 'POS & Billing', labelKey: 'nav.pos', iconKey: 'pos', perm: 'pos', feature: 'pos' },
+    { to: '/dashboard/products', label: 'Products', labelKey: 'nav.products', iconKey: 'products', perm: 'products' },
+    { to: '/dashboard/categories', label: 'Categories', labelKey: 'nav.categories', iconKey: 'categories', perm: 'categories' },
+    { to: '/dashboard/orders', label: 'Orders & Invoices', labelKey: 'nav.orders', iconKey: 'orders', perm: 'orders' },
+    { to: '/dashboard/purchases', label: 'Purchases', labelKey: 'nav.purchases', iconKey: 'purchases', perm: 'purchases', feature: 'suppliersPurchases' },
+    { to: '/dashboard/suppliers', label: 'Suppliers', labelKey: 'nav.suppliers', iconKey: 'suppliers', perm: 'suppliers', feature: 'suppliersPurchases' },
+    { to: '/dashboard/customers', label: 'Customers', labelKey: 'nav.customers', iconKey: 'customers', perm: 'customers' },
+    { to: '/dashboard/khata', label: 'Customer Khata', labelKey: 'nav.khata', iconKey: 'khata', perm: 'khata', feature: 'khata' },
+    { to: '/dashboard/inventory', label: 'Inventory', labelKey: 'nav.inventory', iconKey: 'inventory', perm: 'inventory' },
+    { to: '/dashboard/coupons', label: 'Coupons', labelKey: 'nav.coupons', iconKey: 'coupons', perm: 'coupons' },
+    { to: '/dashboard/banners', label: 'Banners', labelKey: 'nav.banners', iconKey: 'banners', perm: 'banners' },
+    { to: '/dashboard/marketing', label: 'Shop QR & Marketing', labelKey: 'nav.marketingQr', iconKey: 'marketing', perm: 'overview' },
+    { to: '/dashboard/appearance', label: 'Appearance & Pages', labelKey: 'nav.appearance', iconKey: 'appearance', perm: 'appearance' },
+    { to: '/dashboard/settings', label: 'Payments & Self-Pickup', labelKey: 'nav.settings', iconKey: 'settings', perm: 'settings' },
+    { to: '/dashboard/staff', label: 'Staff & Roles', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+    { to: '/dashboard/reports', label: 'Reports & Profit', labelKey: 'nav.reports', iconKey: 'reports', perm: 'reports' },
+    { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+    { to: '/dashboard/profile', label: 'Support, Logs & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
   ];
 }
 
@@ -548,7 +940,9 @@ export function getDefaultPermissionsForRole(
     return available;
   }
   if (role === 'manager') {
-    return available.filter((k) => k !== 'subscription');
+    return available.filter(
+      (k) => k !== 'subscription' && k !== 'dealer_private_pricing' && k !== 'wholesale_private_costs'
+    );
   }
   if (role === 'doctor') {
     return ['overview', 'clinic_appointments', 'clinic_patients', 'clinic_notes', 'clinic_doctors', 'payments_record'];
@@ -557,7 +951,13 @@ export function getDefaultPermissionsForRole(
     return ['overview', 'gym_members', 'gym_attendance', 'gym_trainers', 'payments_record'];
   }
   if (role === 'salesperson') {
+    if (getIndustryGroup(businessType) === 'wholesale') {
+      return ['overview', 'wholesale_pricing', 'wholesale_quotations', 'wholesale_orders', 'products', 'customers'];
+    }
     return ['overview', 'dealer_vehicles', 'dealer_leads', 'dealer_deals', 'payments_record'];
+  }
+  if (role === 'technician') {
+    return ['overview', 'service_jobs', 'service_quotations', 'service_catalog', 'payments_record'];
   }
 
   const group = getIndustryGroup(businessType);
@@ -567,5 +967,9 @@ export function getDefaultPermissionsForRole(
   if (group === 'car_dealer') return ['overview', 'dealer_vehicles', 'dealer_leads', 'payments_record'];
   if (group === 'barber') return ['overview', 'barber_appointments', 'barber_services', 'barber_customers', 'payments_record'];
   if (group === 'milk_shop') return ['overview', 'dairy_deliveries', 'dairy_subscriptions', 'dairy_ledger', 'orders', 'products'];
+  if (group === 'wholesale') return ['overview', 'wholesale_pricing', 'wholesale_quotations', 'wholesale_orders', 'orders'];
+  if (group === 'micro_vendor') return ['overview', 'vendor_quick_sale', 'products', 'khata'];
+  if (group === 'home_seller') return ['overview', 'home_catalog', 'products', 'orders'];
+  if (group === 'service_provider') return ['overview', 'service_jobs', 'service_quotations', 'service_catalog', 'payments_record'];
   return ['overview', 'orders', 'products'];
 }

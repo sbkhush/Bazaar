@@ -253,7 +253,7 @@ export async function addClinicMedicalNote(
       action: 'Added Administrative Visit Note',
       entityType: 'clinic_medical_note',
       entityId: id,
-      details: `Recorded visit note / prescription for patient ${note.patientId}`,
+      details: `Recorded visit note / prescription for patient record ${note.patientId}`,
     });
     return payload;
   } catch (err) {
@@ -261,6 +261,31 @@ export async function addClinicMedicalNote(
       err,
       OperationType.CREATE,
       `shops/${shopId}/clinic_medical_notes/${id}`
+    );
+  }
+}
+
+export async function updateClinicMedicalNote(
+  shopId: string,
+  noteId: string,
+  updates: Partial<Pick<ClinicMedicalNote, 'chiefComplaint' | 'clinicalObservations' | 'prescriptions' | 'advice'>>
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'shops', shopId, 'clinic_medical_notes', noteId), {
+      ...stripUndefined(updates),
+      updatedAt: new Date().toISOString(),
+    });
+    await logShopAudit(shopId, {
+      action: 'Updated Administrative Visit Note',
+      entityType: 'clinic_medical_note',
+      entityId: noteId,
+      details: `Edited visit note ${noteId}`,
+    });
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      OperationType.UPDATE,
+      `shops/${shopId}/clinic_medical_notes/${noteId}`
     );
   }
 }

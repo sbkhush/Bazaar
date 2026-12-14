@@ -16,7 +16,12 @@ import {
 export const DEFAULT_SHOP_ID = 'bazaarpk';
 export const SUPER_ADMIN_EMAIL = 'hasanaamir815@gmail.com';
 
-export const BUSINESS_TYPE_OPTIONS: { value: BusinessType; label: string; description: string; group: 'Retail & Commerce' | 'Service & Vertical SaaS' }[] = [
+export const BUSINESS_TYPE_OPTIONS: {
+  value: BusinessType;
+  label: string;
+  description: string;
+  group: 'Retail & Commerce' | 'Wholesale & Distribution' | 'Small & Home Sellers' | 'Service & Vertical SaaS';
+}[] = [
   {
     value: 'general_store',
     label: 'General Store / Kiryana',
@@ -89,6 +94,48 @@ export const BUSINESS_TYPE_OPTIONS: { value: BusinessType; label: string; descri
     description: 'Flexible multi-category Pakistani business storefront & POS billing',
     group: 'Retail & Commerce',
   },
+  {
+    value: 'wholesaler',
+    label: 'Wholesaler / Mandi & Trade',
+    description: 'Bulk tier pricing, MOQ controls, B2B quotations, bulk orders & buyer credit ledger',
+    group: 'Wholesale & Distribution',
+  },
+  {
+    value: 'distributor',
+    label: 'Distributor & Supply Agency',
+    description: 'Multi-tier retailer supply, dispatch orders, trade quotations & warehouse stock',
+    group: 'Wholesale & Distribution',
+  },
+  {
+    value: 'micro_vendor',
+    label: 'Small Vendor / Thelay Walay',
+    description: 'Ultra-simple mobile daily sale entry, cash received, udhaar & expense register',
+    group: 'Small & Home Sellers',
+  },
+  {
+    value: 'home_seller',
+    label: 'Home-Based Seller / Instagram & WhatsApp',
+    description: 'Simple product catalog with direct WhatsApp order links, COD & delivery tracking',
+    group: 'Small & Home Sellers',
+  },
+  {
+    value: 'service_provider',
+    label: 'General Service Provider',
+    description: 'Service catalog, client quotations, job cards, online bookings & invoicing',
+    group: 'Service & Vertical SaaS',
+  },
+  {
+    value: 'repair_service',
+    label: 'Repair & Maintenance Center',
+    description: 'Appliance, AC, electronics repair job cards, estimates, spare parts & technician workflow',
+    group: 'Service & Vertical SaaS',
+  },
+  {
+    value: 'mobile_repair',
+    label: 'Mobile & Laptop Repair Shop',
+    description: 'Device model/IMEI repair tickets, fault notes, spare parts cost & warranty receipts',
+    group: 'Service & Vertical SaaS',
+  },
 ];
 
 export const PRODUCT_UNITS: ProductUnit[] = [
@@ -149,7 +196,26 @@ export function getDefaultCategoriesForBusinessType(
     case 'carwash':
     case 'car_dealer':
     case 'barber_shop':
+    case 'service_provider':
+    case 'repair_service':
+    case 'mobile_repair':
       return [];
+    case 'wholesaler':
+    case 'distributor':
+      return [
+        { name: 'Bulk Cartons & Master Packs', slug: 'bulk-cartons', description: 'Carton-level & master case wholesale items', order: 1 },
+        { name: 'Fast-Moving Trade Lines', slug: 'fast-moving', description: 'High-turnover mandi & retail supply stock', order: 2 },
+        { name: 'Seasonal & Clearance Lots', slug: 'clearance-lots', description: 'High-volume trade lot offers', order: 3 },
+      ];
+    case 'micro_vendor':
+      return [
+        { name: 'Daily Stock', slug: 'daily-stock', description: 'Everyday fast-selling items', order: 1 },
+      ];
+    case 'home_seller':
+      return [
+        { name: 'Homemade & Handcrafted', slug: 'homemade', description: 'Signature home-based items & batches', order: 1 },
+        { name: 'Gift Boxes & Bundles', slug: 'gift-bundles', description: 'Ready-to-order curated packages', order: 2 },
+      ];
     case 'other_retail':
       return [
         { name: 'Featured Essentials', slug: 'featured-essentials', description: 'Popular everyday store products', order: 1 },
@@ -208,6 +274,15 @@ export const ALL_STAFF_PERMISSIONS: { key: StaffPermission; label: string }[] = 
   { key: 'dairy_subscriptions', label: 'Dairy Milk Subscriptions' },
   { key: 'dairy_deliveries', label: 'Dairy Daily Deliveries' },
   { key: 'dairy_ledger', label: 'Dairy Customer Balance Ledger' },
+  { key: 'wholesale_pricing', label: 'Wholesale Price Lists & MOQ' },
+  { key: 'wholesale_quotations', label: 'Wholesale B2B Quotations' },
+  { key: 'wholesale_orders', label: 'Wholesale Bulk Orders & Credit' },
+  { key: 'wholesale_private_costs', label: 'Wholesale Private Supplier Cost' },
+  { key: 'vendor_quick_sale', label: 'Quick Daily Sale, Udhaar & Expense' },
+  { key: 'home_catalog', label: 'Home Seller WhatsApp Catalog' },
+  { key: 'service_catalog', label: 'Service Catalog & Base Rates' },
+  { key: 'service_jobs', label: 'Service & Repair Job Cards' },
+  { key: 'service_quotations', label: 'Service & Repair Quotations' },
 ];
 
 export const FALLBACK_PRODUCT_IMAGE =
@@ -259,6 +334,7 @@ export function isValidShopSlug(slug: string): boolean {
       'barber',
       'dairy',
       'milk',
+      'service',
       'privacy-policy',
       'terms-and-conditions',
       'salesman',
@@ -521,6 +597,10 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       dealerModule: true,
       barberModule: true,
       milkModule: true,
+      wholesaleModule: true,
+      serviceJobsModule: true,
+      microVendorModule: true,
+      homeSellerModule: true,
       qrAttendance: true,
       automatedReminders: true,
     },
@@ -562,6 +642,10 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       dealerModule: true,
       barberModule: true,
       milkModule: true,
+      wholesaleModule: true,
+      serviceJobsModule: true,
+      microVendorModule: true,
+      homeSellerModule: true,
       qrAttendance: false,
       automatedReminders: false,
     },
@@ -603,6 +687,10 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       dealerModule: true,
       barberModule: true,
       milkModule: true,
+      wholesaleModule: true,
+      serviceJobsModule: true,
+      microVendorModule: true,
+      homeSellerModule: true,
       qrAttendance: true,
       automatedReminders: false,
     },
@@ -644,6 +732,10 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       dealerModule: true,
       barberModule: true,
       milkModule: true,
+      wholesaleModule: true,
+      serviceJobsModule: true,
+      microVendorModule: true,
+      homeSellerModule: true,
       qrAttendance: true,
       automatedReminders: true,
     },
@@ -685,6 +777,10 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       dealerModule: true,
       barberModule: true,
       milkModule: true,
+      wholesaleModule: true,
+      serviceJobsModule: true,
+      microVendorModule: true,
+      homeSellerModule: true,
       qrAttendance: true,
       automatedReminders: true,
     },

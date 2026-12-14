@@ -31,6 +31,7 @@ import { getAllShopsAdmin, getAllPlatformPayments } from '../../services/platfor
 import { BUSINESS_TYPE_OPTIONS, formatPKR } from '../../data/seedData';
 import { SimpleBarChart, DistributionMeters } from '../../components/common/SimpleCharts';
 import { CitySelect } from '../../components/common/CitySelect';
+import { PAKISTAN_LOCATIONS } from '../../data/locations';
 import {
   CommissionLedgerEntry,
   PlatformPayment,
@@ -56,6 +57,7 @@ export const SalesOverviewPage: React.FC = () => {
 
   const [filter, setFilter] = useState<SalesAnalyticsFilter>({
     preset: 'last_30_days',
+    province: 'all',
     city: 'all',
     industry: 'all',
   });
@@ -234,6 +236,22 @@ export const SalesOverviewPage: React.FC = () => {
               {managers.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.fullName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Province</label>
+            <select
+              value={filter.province || 'all'}
+              onChange={(e) => setFilter((f) => ({ ...f, province: e.target.value }))}
+              className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white"
+            >
+              <option value="all">All Provinces</option>
+              {Array.from(new Set(PAKISTAN_LOCATIONS.map((l) => l.province))).sort().map((prov) => (
+                <option key={prov} value={prov}>
+                  {prov}
                 </option>
               ))}
             </select>

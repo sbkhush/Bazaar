@@ -54,17 +54,20 @@ import {
   DEFAULT_PLATFORM_SETTINGS,
   DEFAULT_FREE_TRIAL_CONFIG,
   INITIAL_SETTINGS,
+  ALL_STAFF_PERMISSIONS,
   getDefaultCategoriesForBusinessType,
   sanitizeShopSlug,
   isValidShopSlug,
 } from '../data/seedData';
+import { getPakistanLocation } from '../data/locations';
+import { STOREFRONT_THEMES } from '../config/storefrontThemes';
 import {
   BusinessType,
   FreeTrialConfig,
   IndustryCategoryConfig,
   SupportTicket,
 } from '../types';
-import { ALL_INDUSTRY_META, getIndustryGroup } from '../config/industryConfig';
+import { ALL_INDUSTRY_META, getIndustryGroup, getIndustryMeta } from '../config/industryConfig';
 import { handleFirestoreError, OperationType } from '../firebase/errorHandler';
 import { normalizeAndValidateSocialLinks, normalizeOptionalHttpUrl } from '../utils/socialLinks';
 import {
@@ -772,7 +775,11 @@ export async function registerNewShop(input: {
   shopName: string;
   shopSlug: string;
   businessType?: BusinessType;
+  configurableBusinessLabel?: string;
+  enabledModules?: string[];
+  industrySettings?: Record<string, string | number | boolean>;
   city: string;
+  province?: string;
   address: string;
   planId: string;
   billingCycle: BillingCycle;
@@ -805,6 +812,9 @@ export async function registerNewShop(input: {
   const plans = await getSubscriptionPlans();
   const requestedPlan = plans.find((p) => p.id === input.planId) || plans[0] || DEFAULT_SUBSCRIPTION_PLANS[0];
   const businessType: BusinessType = input.businessType || 'general_store';
+  const industryMeta = getIndustryMeta(businessType);
+  const resolvedProvince =
+    input.province?.trim() || getPakistanLocation(input.city.trim())?.province || undefined;
 
   const currentUser = auth.currentUser;
   if (!currentUser || currentUser.uid !== input.ownerId) {
@@ -821,7 +831,11 @@ export async function registerNewShop(input: {
     shopName: input.shopName.trim(),
     shopSlug: slugCheck.cleanSlug,
     businessType,
+    configurableBusinessLabel: input.configurableBusinessLabel?.trim() || undefined,
+    enabledModules: input.enabledModules || industryMeta.enabledModules,
+    industrySettings: input.industrySettings,
     city: input.city.trim(),
+    province: resolvedProvince,
     address: input.address.trim(),
     planId: input.planId,
     billingCycle: input.billingCycle,
@@ -925,7 +939,8 @@ export async function registerNewShop(input: {
         now.getTime() + (useAutoTrial ? trialDays : freePlan.durationDays || 36500) * 24 * 60 * 60 * 1000
       ).toISOString();
       const ownerEmailLower = payload.ownerEmail.toLowerCase();
-      const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop'].includes(businessType);
+      const isServiceIndustry = industryMeta.isServiceIndustry;
+      const themeProfile = STOREFRONT_THEMES[businessType] || STOREFRONT_THEMES.general_store;
 
       const newShop = stripUndefined<Shop>({
         id: shopId,
@@ -933,6 +948,9 @@ export async function registerNewShop(input: {
         slug: cleanSlug,
         name: payload.shopName,
         businessType,
+        configurableBusinessLabel: payload.configurableBusinessLabel,
+        enabledModules: payload.enabledModules,
+        industrySettings: payload.industrySettings,
         ownerId: input.ownerId,
         ownerUid: input.ownerId,
         merchantUid: input.ownerId,
@@ -941,6 +959,7 @@ export async function registerNewShop(input: {
         merchantEmail: ownerEmailLower,
         ownerPhone: payload.ownerPhone,
         city: payload.city,
+        province: resolvedProvince,
         address: payload.address,
         cnicHash,
         cnicMasked,
@@ -988,11 +1007,10 @@ export async function registerNewShop(input: {
           staffCount: 1,
         },
         theme: {
-          primaryColor: '#065f46',
-          accentColor: '#d97706',
+          primaryColor: themeProfile.defaultPrimary,
+          accentColor: themeProfile.defaultAccent,
           heroTitle: `Welcome to ${payload.shopName}`,
-          heroSubtitle:
-            'Authentic curated essentials delivered across Pakistan with Cash on Delivery & Self-Pickup.',
+          heroSubtitle: industryMeta.description,
           showTestimonials: true,
           showBuyingGuide: Boolean(freePlan.features?.buyingGuide),
         },
@@ -1071,48 +1089,7 @@ export async function registerNewShop(input: {
         email: ownerEmailLower,
         name: payload.ownerName,
         role: 'shop_owner',
-        permissions: [
-          'overview',
-          'products',
-          'categories',
-          'orders',
-          'customers',
-          'inventory',
-          'coupons',
-          'banners',
-          'marketing_qr',
-          'appearance',
-          'settings',
-          'staff',
-          'reports',
-          'subscription',
-          'pos',
-          'suppliers',
-          'purchases',
-          'khata',
-          'payments_record',
-          'gym_members',
-          'gym_attendance',
-          'gym_trainers',
-          'clinic_appointments',
-          'clinic_patients',
-          'clinic_notes',
-          'clinic_doctors',
-          'carwash_queue',
-          'carwash_vehicles',
-          'carwash_packages',
-          'dealer_vehicles',
-          'dealer_private_pricing',
-          'dealer_leads',
-          'dealer_deals',
-          'barber_services',
-          'barber_staff',
-          'barber_appointments',
-          'barber_customers',
-          'dairy_subscriptions',
-          'dairy_deliveries',
-          'dairy_ledger',
-        ],
+        permissions: ALL_STAFF_PERMISSIONS.map((p) => p.key),
         status: 'active',
         createdAt: nowIso,
       };
@@ -1127,9 +1104,19 @@ export async function registerNewShop(input: {
 
       const publicSettingsPayload = stripUndefined({
         siteName: payload.shopName,
+        configurableBusinessLabel: payload.configurableBusinessLabel,
+        whatsappOrderOnly: Boolean(payload.industrySettings?.whatsappOrderOnly),
+        minimumOrderValue:
+          payload.industrySettings?.minimumOrderValue !== undefined
+            ? Number(payload.industrySettings.minimumOrderValue)
+            : undefined,
+        deliveryRadiusKm:
+          payload.industrySettings?.deliveryRadiusKm !== undefined
+            ? Number(payload.industrySettings.deliveryRadiusKm)
+            : undefined,
         logoUrl: '',
-        primaryColor: '#065f46',
-        accentColor: '#d97706',
+        primaryColor: themeProfile.defaultPrimary,
+        accentColor: themeProfile.defaultAccent,
         announcement: isServiceIndustry
           ? `Welcome to ${payload.shopName} — Book online or reach us on WhatsApp.`
           : INITIAL_SETTINGS.announcement,
@@ -1142,7 +1129,7 @@ export async function registerNewShop(input: {
         freeShippingThreshold: INITIAL_SETTINGS.freeShippingThreshold,
         currency: INITIAL_SETTINGS.currency,
         currencySymbol: INITIAL_SETTINGS.currencySymbol,
-        codEnabled: true,
+        codEnabled: payload.industrySettings?.codEnabled !== false,
         aboutUs: INITIAL_SETTINGS.aboutUs,
         selfPickupDetails: {
           ...INITIAL_SETTINGS.selfPickupDetails,
@@ -2270,6 +2257,15 @@ export async function getPlatformActivityLogs(maxItems = 50): Promise<ActivityLo
   }
 }
 
+export interface PlatformAnalyticsFilter {
+  dateRange?: '7d' | '30d' | '90d' | 'this_month' | 'all';
+  province?: string;
+  city?: string;
+  businessType?: BusinessType | 'all';
+  planId?: string;
+  status?: 'all' | 'active' | 'inactive' | 'suspended' | 'trial' | 'expired';
+}
+
 export interface PlatformAnalyticsSummary {
   totalShops: number;
   activeShops: number;
@@ -2284,6 +2280,7 @@ export interface PlatformAnalyticsSummary {
   trialConversionRate: number;
   expiredSubscriptions: number;
   pendingPaymentsCount: number;
+  renewalsCount: number;
   totalSubscriptionRevenue: number;
   monthlyRecurringRevenue: number;
   shopsRegisteredThisMonth: number;
@@ -2297,21 +2294,97 @@ export interface PlatformAnalyticsSummary {
   totalCarDealers: number;
   totalBarberShops: number;
   totalDairyShops: number;
+  totalWholesaleShops: number;
+  totalMicroVendors: number;
+  totalHomeSellers: number;
+  totalServiceProviders: number;
   industryBreakdown: { id: BusinessType; label: string; count: number }[];
+  provinceBreakdown: { province: string; count: number }[];
+  cityBreakdown: { city: string; count: number }[];
+  availableProvinces: string[];
+  availableCities: string[];
+  supportTicketsStats: { total: number; open: number; resolved: number };
+  salesTeamSummary: { totalMembers: number; activeMembers: number; managersCount: number };
   monthlyRegistrationsChart: { label: string; count: number }[];
   planBreakdown: { planName: string; count: number }[];
 }
 
-export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> {
-  const [shops, payments, plans] = await Promise.all([
+export async function getPlatformAnalytics(
+  filter: PlatformAnalyticsFilter = {}
+): Promise<PlatformAnalyticsSummary> {
+  const [allShops, payments, plans, ticketsSnap, salesSnap] = await Promise.all([
     getAllShopsAdmin(),
     getAllPlatformPayments(),
     getSubscriptionPlans(),
+    getDocs(collection(db, 'support_tickets')).catch(() => null),
+    getDocs(collection(db, 'sales_members')).catch(() => null),
   ]);
 
   const now = new Date();
   const thisMonthPrefix = now.toISOString().slice(0, 7);
   const planMap = new Map(plans.map((p) => [p.id, p]));
+
+  const resolveShopProvince = (shop: Shop): string =>
+    (shop.province && shop.province.trim()) ||
+    getPakistanLocation(shop.city)?.province ||
+    'Other';
+
+  const provinceSet = new Set<string>();
+  const citySet = new Set<string>();
+  for (const s of allShops) {
+    provinceSet.add(resolveShopProvince(s));
+    if (s.city?.trim()) citySet.add(s.city.trim());
+  }
+
+  let dateCutoffMs = 0;
+  if (filter.dateRange === '7d') {
+    dateCutoffMs = now.getTime() - 7 * 86400000;
+  } else if (filter.dateRange === '30d') {
+    dateCutoffMs = now.getTime() - 30 * 86400000;
+  } else if (filter.dateRange === '90d') {
+    dateCutoffMs = now.getTime() - 90 * 86400000;
+  } else if (filter.dateRange === 'this_month') {
+    dateCutoffMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  }
+
+  const shops = allShops.filter((s) => {
+    if (dateCutoffMs > 0) {
+      const createdMs = s.createdAt ? new Date(s.createdAt).getTime() : 0;
+      if (!createdMs || createdMs < dateCutoffMs) return false;
+    }
+    if (filter.province && filter.province !== 'all') {
+      if (resolveShopProvince(s).toLowerCase() !== filter.province.toLowerCase()) return false;
+    }
+    if (filter.city && filter.city !== 'all') {
+      if ((s.city || '').trim().toLowerCase() !== filter.city.trim().toLowerCase()) return false;
+    }
+    if (filter.businessType && filter.businessType !== 'all') {
+      if ((s.businessType || 'general_store') !== filter.businessType) return false;
+    }
+    if (filter.planId && filter.planId !== 'all') {
+      if ((s.subscription?.planId || '') !== filter.planId) return false;
+    }
+    if (filter.status && filter.status !== 'all') {
+      const subSt = getShopSubscriptionStatus(s);
+      if (filter.status === 'trial') {
+        if (!subSt.isTrial) return false;
+      } else if (filter.status === 'expired') {
+        if (!subSt.isExpired) return false;
+      } else if (s.status !== filter.status) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  const filteredShopIds = new Set(shops.map((s) => s.id));
+  const hasAnyShopFilter =
+    Boolean(filter.dateRange && filter.dateRange !== 'all') ||
+    Boolean(filter.province && filter.province !== 'all') ||
+    Boolean(filter.city && filter.city !== 'all') ||
+    Boolean(filter.businessType && filter.businessType !== 'all') ||
+    Boolean(filter.planId && filter.planId !== 'all') ||
+    Boolean(filter.status && filter.status !== 'all');
 
   let activeShops = 0;
   let inactiveShops = 0;
@@ -2334,15 +2407,26 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
   let totalCarDealers = 0;
   let totalBarberShops = 0;
   let totalDairyShops = 0;
+  let totalWholesaleShops = 0;
+  let totalMicroVendors = 0;
+  let totalHomeSellers = 0;
+  let totalServiceProviders = 0;
   const uniqueOwners = new Set<string>();
   const planCounts = new Map<string, number>();
   const industryCounts = new Map<BusinessType, number>();
+  const provinceCounts = new Map<string, number>();
+  const cityCounts = new Map<string, number>();
 
   for (const s of shops) {
     if (s.ownerId) uniqueOwners.add(s.ownerId);
     if (s.status === 'active') activeShops++;
     else if (s.status === 'suspended') suspendedShops++;
     else inactiveShops++;
+
+    const prov = resolveShopProvince(s);
+    provinceCounts.set(prov, (provinceCounts.get(prov) || 0) + 1);
+    const cityName = (s.city || 'Unspecified').trim() || 'Unspecified';
+    cityCounts.set(cityName, (cityCounts.get(cityName) || 0) + 1);
 
     const bType = (s.businessType || 'general_store') as BusinessType;
     industryCounts.set(bType, (industryCounts.get(bType) || 0) + 1);
@@ -2353,6 +2437,10 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
     else if (group === 'car_dealer') totalCarDealers++;
     else if (group === 'barber') totalBarberShops++;
     else if (group === 'milk_shop') totalDairyShops++;
+    else if (group === 'wholesale') totalWholesaleShops++;
+    else if (group === 'micro_vendor') totalMicroVendors++;
+    else if (group === 'home_seller') totalHomeSellers++;
+    else if (group === 'service_provider') totalServiceProviders++;
     else totalRetailShops++;
 
     const sub = s.subscription;
@@ -2395,9 +2483,52 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
   const trialConversionRate =
     totalTrialCohort > 0 ? Math.round((convertedTrials / totalTrialCohort) * 100) : 0;
 
-  const approvedPayments = payments.filter((p) => p.status === 'approved');
-  const pendingPaymentsCount = payments.filter((p) => p.status === 'pending').length;
+  const scopedPayments = hasAnyShopFilter
+    ? payments.filter((p) => filteredShopIds.has(p.shopId))
+    : payments;
+  const approvedPayments = scopedPayments.filter((p) => p.status === 'approved');
+  const pendingPaymentsCount = scopedPayments.filter((p) => p.status === 'pending').length;
   const totalSubscriptionRevenue = approvedPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+  // Renewals = subsequent approved payments for an existing shop OR shops marked convertedFromTrial
+  const approvedPerShop = new Map<string, number>();
+  approvedPayments.forEach((p) => {
+    approvedPerShop.set(p.shopId, (approvedPerShop.get(p.shopId) || 0) + 1);
+  });
+  let renewalsCount = 0;
+  approvedPerShop.forEach((cnt) => {
+    if (cnt > 1) renewalsCount += cnt - 1;
+  });
+
+  // Support Tickets summary
+  let ticketTotal = 0;
+  let ticketOpen = 0;
+  let ticketResolved = 0;
+  if (ticketsSnap) {
+    ticketsSnap.forEach((d) => {
+      const data = d.data() as SupportTicket;
+      if (hasAnyShopFilter && data.shopId && !filteredShopIds.has(data.shopId)) return;
+      ticketTotal++;
+      if (data.status === 'resolved') ticketResolved++;
+      else ticketOpen++;
+    });
+  }
+
+  // Sales Team summary
+  let salesTotal = 0;
+  let salesActive = 0;
+  let salesManagers = 0;
+  if (salesSnap) {
+    salesSnap.forEach((d) => {
+      const data = d.data() as any;
+      if (filter.city && filter.city !== 'all' && String(data.city || '').toLowerCase() !== filter.city.toLowerCase()) {
+        return;
+      }
+      salesTotal++;
+      if (data.accountStatus === 'active') salesActive++;
+      if (data.role === 'sales_manager') salesManagers++;
+    });
+  }
 
   const monthlyRegistrationsChart: { label: string; count: number }[] = [];
   for (let i = 5; i >= 0; i--) {
@@ -2419,6 +2550,15 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
     count: industryCounts.get(m.id) || 0,
   }));
 
+  const provinceBreakdown = Array.from(provinceCounts.entries())
+    .map(([province, count]) => ({ province, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const cityBreakdown = Array.from(cityCounts.entries())
+    .map(([city, count]) => ({ city, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 12);
+
   return {
     totalShops: shops.length,
     activeShops,
@@ -2433,6 +2573,7 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
     trialConversionRate,
     expiredSubscriptions,
     pendingPaymentsCount,
+    renewalsCount,
     totalSubscriptionRevenue,
     monthlyRecurringRevenue,
     shopsRegisteredThisMonth,
@@ -2446,7 +2587,25 @@ export async function getPlatformAnalytics(): Promise<PlatformAnalyticsSummary> 
     totalCarDealers,
     totalBarberShops,
     totalDairyShops,
+    totalWholesaleShops,
+    totalMicroVendors,
+    totalHomeSellers,
+    totalServiceProviders,
     industryBreakdown,
+    provinceBreakdown,
+    cityBreakdown,
+    availableProvinces: Array.from(provinceSet).sort(),
+    availableCities: Array.from(citySet).sort(),
+    supportTicketsStats: {
+      total: ticketTotal,
+      open: ticketOpen,
+      resolved: ticketResolved,
+    },
+    salesTeamSummary: {
+      totalMembers: salesTotal,
+      activeMembers: salesActive,
+      managersCount: salesManagers,
+    },
     monthlyRegistrationsChart,
     planBreakdown,
   };

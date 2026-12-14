@@ -87,6 +87,18 @@ service firebase.storage {
       allow delete: if isShopMember(shopId);
     }
 
+    match /shops/{shopId}/service/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isShopMember(shopId) && isValidImageUpload();
+      allow delete: if isShopMember(shopId);
+    }
+
+    match /shops/{shopId}/job_cards/{allPaths=**} {
+      allow read: if isShopMember(shopId);
+      allow create, update: if isShopMember(shopId) && isValidImageUpload();
+      allow delete: if isShopAdmin(shopId);
+    }
+
     match /shops/{shopId}/receipts/{allPaths=**} {
       allow read: if isShopMember(shopId);
       allow create, update: if isShopMember(shopId) && isValidImageUpload();

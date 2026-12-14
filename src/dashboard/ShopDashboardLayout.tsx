@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { NavLink, Outlet, Link, Navigate, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { UpgradeRequiredBanner } from '../components/common/UpgradeRequiredBanner';
 import {
   LayoutDashboard,
   Package,
@@ -44,6 +45,10 @@ import {
   Clock,
   MessageCircle,
   RefreshCw,
+  Wrench,
+  FileSpreadsheet,
+  Zap,
+  Layers,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { DashboardProvider, useDashboard } from './DashboardContext';
@@ -59,6 +64,8 @@ import {
   getSidebarNavForIndustry,
   NavIconKey,
 } from '../config/industryConfig';
+import { useLanguage } from '../i18n';
+import { LanguageSwitcher } from '../components/common/LanguageSwitcher';
 
 const NAV_ICONS: Record<NavIconKey, any> = {
   overview: LayoutDashboard,
@@ -94,6 +101,10 @@ const NAV_ICONS: Record<NavIconKey, any> = {
   barber_services: Scissors,
   milk_deliveries: Droplets,
   milk_plans: CalendarRange,
+  wholesale: Layers,
+  quotations: FileSpreadsheet,
+  quick_sale: Zap,
+  service_jobs: Wrench,
 };
 
 const DashboardShell: React.FC = () => {
@@ -118,6 +129,7 @@ const DashboardShell: React.FC = () => {
     shopId,
     shop,
     businessType,
+    dashboardLayout,
     publicStorePath,
     trialInfo,
     platformWhatsapp,
@@ -128,6 +140,7 @@ const DashboardShell: React.FC = () => {
     isExpired,
     hasPermission,
     canUseFeature,
+    checkEntitlement,
     refreshDashboard,
   } = useDashboard();
 
@@ -135,6 +148,8 @@ const DashboardShell: React.FC = () => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const navigate = useNavigate();
+  const location = useLocation();
+  const { t, isRtl } = useLanguage();
 
   useEffect(() => {
     if (!shopId || shop?.id !== shopId) {
@@ -283,6 +298,24 @@ const DashboardShell: React.FC = () => {
   const visibleNav = navItems.filter((item) => hasPermission(item.perm));
   const unreadCount = notifications.filter((n) => !n.isRead).length;
   const querySuffix = isReadOnly && shopId ? `?inspectShopId=${encodeURIComponent(shopId)}` : '';
+  const activeNavItem = visibleNav.find((item) =>
+    item.end
+      ? location.pathname === item.to
+      : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
+  );
+  const activeEntitlement = activeNavItem?.feature ? checkEntitlement(activeNavItem.feature) : null;
+  const isUltraSimple = dashboardLayout === 'ultra_simple';
+  const translatedIndustry = t(`industries.${businessType}`);
+  const businessBadgeLabel =
+    shop?.configurableBusinessLabel?.trim() ||
+    (translatedIndustry !== `industries.${businessType}` ? translatedIndustry : industryMeta.shortLabel);
+  const sidebarTranslateClass = isRtl
+    ? sidebarOpen
+      ? 'translate-x-0'
+      : 'translate-x-full lg:translate-x-0'
+    : sidebarOpen
+    ? 'translate-x-0'
+    : '-translate-x-full lg:translate-x-0';
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex">
@@ -295,9 +328,7 @@ const DashboardShell: React.FC = () => {
 
       {/* Fixed 240px Desktop Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-60 bg-white border-r border-[#E2E8F0] flex flex-col transform transition-transform duration-200 no-print shrink-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
+        className={`fixed lg:static inset-y-0 start-0 z-50 w-60 bg-white border-e border-[#E2E8F0] flex flex-col transform transition-transform duration-200 no-print shrink-0 ${sidebarTranslateClass}`}
       >
         <div className="h-16 px-4 border-b border-[#E2E8F0] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -310,7 +341,7 @@ const DashboardShell: React.FC = () => {
             )}
             <div className="min-w-0">
               <p className="font-display text-xs font-bold text-[#0F172A] truncate">{shop?.name || 'Shop Admin'}</p>
-              <p className="text-[11px] font-mono text-[#475569] truncate">
+              <p className="text-[11px] font-mono text-[#475569] truncate ltr-isolate">
                 {buildIndustryPublicPath(shop?.slug || shopId, businessType)}
               </p>
             </div>
@@ -318,7 +349,7 @@ const DashboardShell: React.FC = () => {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            aria-label="Close navigation menu"
+            aria-label={t('common.close')}
             className="lg:hidden p-1.5 text-[#475569] hover:text-[#0F172A] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -329,6 +360,7 @@ const DashboardShell: React.FC = () => {
           {visibleNav.map((item) => {
             const locked = item.feature ? !canUseFeature(item.feature) : false;
             const IconComp = NAV_ICONS[item.iconKey] || LayoutDashboard;
+            const itemLabel = item.labelKey ? t(item.labelKey, undefined, item.label) : item.label;
             return (
               <NavLink
                 key={item.to}
@@ -336,7 +368,9 @@ const DashboardShell: React.FC = () => {
                 end={item.end}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+                  `flex items-center justify-between gap-2 px-3 ${
+                    isUltraSimple ? 'py-2.5 text-sm' : 'py-2 text-xs'
+                  } rounded-lg font-medium transition-colors ${
                     isActive
                       ? 'bg-[#065F46] text-white font-semibold'
                       : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
@@ -345,7 +379,7 @@ const DashboardShell: React.FC = () => {
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <IconComp className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{itemLabel}</span>
                 </span>
                 {locked && <Lock className="w-3 h-3 shrink-0 opacity-60" />}
               </NavLink>
@@ -360,7 +394,7 @@ const DashboardShell: React.FC = () => {
               target="_blank"
               className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#065F46]/40 font-medium text-[#0F172A] transition-colors"
             >
-              <span>{industryMeta.isServiceIndustry ? 'View Public Page' : 'View Storefront'}</span>
+              <span>{industryMeta.isServiceIndustry ? t('common.viewPublicPage') : t('common.viewStorefront')}</span>
               <ExternalLink className="w-3.5 h-3.5 text-[#475569]" />
             </Link>
           )}
@@ -369,7 +403,7 @@ const DashboardShell: React.FC = () => {
               to="/super-admin"
               className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] font-medium text-[#0F172A] transition-colors"
             >
-              <span>Super Admin Portal</span>
+              <span>{t('nav.superAdminPortal')}</span>
             </Link>
           )}
           <button
@@ -378,7 +412,7 @@ const DashboardShell: React.FC = () => {
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-rose-700 hover:bg-rose-50 font-medium transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
-            <span>Sign Out</span>
+            <span>{t('common.signOut')}</span>
           </button>
         </div>
       </aside>
@@ -420,11 +454,11 @@ const DashboardShell: React.FC = () => {
                   rel="noreferrer"
                   className="px-3 py-1.5 border border-amber-300 bg-white text-amber-900 rounded-lg font-semibold flex items-center gap-1 whitespace-nowrap"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Support
+                  <MessageCircle className="w-3.5 h-3.5" /> {t('common.whatsappSupport')}
                 </a>
               )}
               <Link to="/dashboard/subscription" className="px-3 py-1.5 bg-amber-900 text-white rounded-lg font-semibold whitespace-nowrap">
-                Upgrade Plan
+                {t('common.upgradePlan')}
               </Link>
             </div>
           </div>
@@ -444,24 +478,21 @@ const DashboardShell: React.FC = () => {
               <Clock className="w-4 h-4 text-[#065F46] shrink-0" />
               <span className="tabular-nums">
                 <strong>
-                  Free Trial: {trialInfo.daysRemaining} {trialInfo.daysRemaining === 1 ? 'day' : 'days'} remaining
+                  {t('dashboard.trialRemaining', { days: trialInfo.daysRemaining })}
                 </strong>
-                {trialInfo.trialEndDate ? ` · Ends ${new Date(trialInfo.trialEndDate).toLocaleDateString('en-PK')}` : ''}
-                {trialInfo.reminderStage === 1 && ' · Final day reminder: upgrade today to prevent interruption.'}
-                {trialInfo.reminderStage === 3 && ' · 3-day reminder: select a paid tier anytime.'}
-                {trialInfo.reminderStage === 7 && ' · 7-day reminder: your shop data stays safe after trial.'}
+                {trialInfo.trialEndDate ? ` · ${new Date(trialInfo.trialEndDate).toLocaleDateString('en-PK')}` : ''}
               </span>
             </div>
             <Link
               to="/dashboard/subscription"
               className="px-3 py-1.5 bg-[#065F46] hover:bg-[#047857] text-white rounded-lg font-semibold whitespace-nowrap shrink-0 transition-colors"
             >
-              View Plans &amp; Upgrade
+              {t('common.upgradePlan')}
             </Link>
           </div>
         )}
 
-        {/* Sticky Top Bar (h-16) with Workspace Switcher & Notifications */}
+        {/* Sticky Top Bar (h-16) with Workspace Switcher, Language & Notifications */}
         <header className="h-16 bg-white border-b border-[#E2E8F0] px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 no-print">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -474,10 +505,10 @@ const DashboardShell: React.FC = () => {
             </button>
             <div className="min-w-0">
               <h1 className="font-display text-sm sm:text-base font-bold text-[#0F172A] truncate">
-                {shop?.name || 'Merchant Dashboard'}
+                {shop?.name || t('dashboard.welcomeWorkspace')}
               </h1>
               <p className="text-[11px] text-[#475569] hidden sm:block truncate">
-                {shop?.subscription?.planName || 'Starter'} ·{' '}
+                {businessBadgeLabel} · {shop?.subscription?.planName || 'Starter'} ·{' '}
                 <span className="capitalize font-medium text-[#065F46]">
                   {shop?.subscription?.status || 'active'}
                 </span>
@@ -485,7 +516,9 @@ const DashboardShell: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 relative shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 relative shrink-0">
+            <LanguageSwitcher compact />
+
             {/* Workspace Switcher in Top Bar */}
             {shopMemberships.length > 1 && !isReadOnly && (
               <div className="flex items-center gap-2">
@@ -499,7 +532,7 @@ const DashboardShell: React.FC = () => {
                     setActiveShopId(e.target.value);
                     navigate('/dashboard');
                   }}
-                  className="max-w-[180px] sm:max-w-[220px] px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg text-xs font-medium bg-[#F8FAFC] text-[#0F172A] focus:outline-hidden focus:border-[#065F46]"
+                  className="max-w-[140px] sm:max-w-[220px] px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg text-xs font-medium bg-[#F8FAFC] text-[#0F172A] focus:outline-hidden focus:border-[#065F46]"
                 >
                   {shopMemberships.map((m) => (
                     <option key={m.shopId} value={m.shopId}>
@@ -511,7 +544,7 @@ const DashboardShell: React.FC = () => {
                   to="/select-shop"
                   className="hidden md:inline-block text-xs font-semibold text-[#065F46] hover:text-[#047857] whitespace-nowrap"
                 >
-                  All ({shopMemberships.length})
+                  {t('common.all')} ({shopMemberships.length})
                 </Link>
               </div>
             )}
@@ -520,22 +553,22 @@ const DashboardShell: React.FC = () => {
               type="button"
               onClick={() => setNotifOpen((v) => !v)}
               className="relative p-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] transition-colors cursor-pointer"
-              title="Store Notifications"
-              aria-label="Store Notifications"
+              title={t('common.notifications')}
+              aria-label={t('common.notifications')}
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#065F46] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                <span className="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#065F46] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
                   {unreadCount}
                 </span>
               )}
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 top-12 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white border border-[#E2E8F0] rounded-xl shadow-lg p-3 z-50 space-y-2">
+              <div className="absolute end-0 top-12 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white border border-[#E2E8F0] rounded-xl shadow-lg p-3 z-50 space-y-2">
                 <div className="flex items-center justify-between gap-2 px-1 pb-2 border-b border-[#E2E8F0]">
                   <span className="font-display text-xs font-bold text-[#0F172A]">
-                    Store Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
+                    {t('common.notifications')} {unreadCount > 0 ? `(${unreadCount})` : ''}
                   </span>
                   <div className="flex items-center gap-2.5">
                     {unreadCount > 0 && !isReadOnly && (
@@ -548,7 +581,7 @@ const DashboardShell: React.FC = () => {
                         }}
                         className="text-[11px] font-semibold text-[#065F46] hover:underline cursor-pointer"
                       >
-                        Mark all read
+                        {t('common.markAllRead', undefined, 'Mark all read')}
                       </button>
                     )}
                     <button
@@ -556,12 +589,12 @@ const DashboardShell: React.FC = () => {
                       onClick={() => setNotifOpen(false)}
                       className="text-[11px] font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
                     >
-                      Close
+                      {t('common.close')}
                     </button>
                   </div>
                 </div>
                 {notifications.length === 0 ? (
-                  <p className="text-xs text-[#475569] py-4 text-center">No notifications yet.</p>
+                  <p className="text-xs text-[#475569] py-4 text-center">{t('common.noRecords')}</p>
                 ) : (
                   <div className="max-h-72 overflow-y-auto divide-y divide-[#E2E8F0]">
                     {notifications.slice(0, 15).map((n) => (
@@ -584,7 +617,7 @@ const DashboardShell: React.FC = () => {
                           }
                           setNotifOpen(false);
                         }}
-                        className={`w-full text-left p-2.5 cursor-pointer text-xs hover:bg-[#F8FAFC] transition-colors ${
+                        className={`w-full text-start p-2.5 cursor-pointer text-xs hover:bg-[#F8FAFC] transition-colors ${
                           n.isRead ? 'opacity-70' : 'bg-emerald-50/40'
                         }`}
                       >
@@ -593,7 +626,7 @@ const DashboardShell: React.FC = () => {
                             {!n.isRead && (
                               <span
                                 aria-hidden="true"
-                                className="inline-block w-1.5 h-1.5 rounded-full bg-[#065F46] mr-1.5 align-middle"
+                                className="inline-block w-1.5 h-1.5 rounded-full bg-[#065F46] me-1.5 align-middle"
                               />
                             )}
                             {n.title}
@@ -621,6 +654,7 @@ const DashboardShell: React.FC = () => {
         >
           {visibleNav.map((item) => {
             const IconComp = NAV_ICONS[item.iconKey] || LayoutDashboard;
+            const itemLabel = item.labelKey ? t(item.labelKey, undefined, item.label) : item.label;
             return (
               <NavLink
                 key={item.to}
@@ -635,13 +669,20 @@ const DashboardShell: React.FC = () => {
                 }
               >
                 <IconComp className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                <span>{item.label}</span>
+                <span>{itemLabel}</span>
               </NavLink>
             );
           })}
         </nav>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-5">
+          {activeEntitlement && !activeEntitlement.allowed && (
+            <UpgradeRequiredBanner
+              title={`${activeNavItem?.labelKey ? t(activeNavItem.labelKey) : activeNavItem?.label || 'Module'} — ${t('dashboard.upgradeRequiredTitle')}`}
+              description={activeEntitlement.message}
+              requiredPlan={activeEntitlement.requiredPlanHint}
+            />
+          )}
           <Outlet />
         </main>
       </div>

@@ -200,20 +200,44 @@ export const SuperAdminDashboardPage: React.FC = () => {
       </div>
 
       {/* Multi-Industry Vertical Breakdown */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
         {[
-          { label: 'Retail Stores', count: stats.totalRetailShops },
+          { label: 'Retail & Kiryana', count: stats.totalRetailShops },
+          { label: 'Wholesale / Dist.', count: stats.totalWholesaleShops },
+          { label: 'Micro-Vendors', count: stats.totalMicroVendors },
+          { label: 'Home Sellers', count: stats.totalHomeSellers },
+          { label: 'Service & Repair', count: stats.totalServiceProviders },
           { label: 'Gyms & Fitness', count: stats.totalGyms },
           { label: 'Clinics & Medical', count: stats.totalClinics },
-          { label: 'Car Wash Stations', count: stats.totalCarWashes },
+          { label: 'Car Wash', count: stats.totalCarWashes },
           { label: 'Car Showrooms', count: stats.totalCarDealers },
+          { label: 'Barber & Salons', count: stats.totalBarberShops },
+          { label: 'Dairy & Milk', count: stats.totalDairyShops },
+          { label: 'Renewals / Tickets', count: `${stats.renewalsCount} / ${stats.supportTicketsStats.open}` },
         ].map((item) => (
-          <div key={item.label} className="bg-white border border-slate-200 rounded-xl p-4">
+          <div key={item.label} className="bg-white border border-slate-200 rounded-xl p-3.5">
             <p className="text-[11px] font-semibold text-slate-500">{item.label}</p>
-            <p className="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">{item.count}</p>
+            <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">{item.count}</p>
           </div>
         ))}
       </div>
+
+      {/* Top Provinces & National Reach */}
+      {stats.provinceBreakdown.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-slate-800">National Reach:</span>
+            {stats.provinceBreakdown.slice(0, 6).map((p) => (
+              <span key={p.province} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+                {p.province}: <strong className="text-slate-900">{p.count}</strong>
+              </span>
+            ))}
+          </div>
+          <Link to="/super-admin/analytics" className="text-xs font-bold text-[#065F46] hover:underline flex items-center gap-1">
+            National Analytics <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

@@ -16,8 +16,15 @@ import {
 } from '../types';
 import {
   buildIndustryPublicPath,
+  DashboardLayoutMode,
   getIndustryGroup,
 } from '../config/industryConfig';
+import {
+  checkFeatureEntitlement,
+  EntitlementResult,
+  getDashboardLayoutMode,
+  resolveEffectivePlanFeatures,
+} from '../services/entitlementService';
 import {
   DEFAULT_SUBSCRIPTION_PLANS,
   INITIAL_SETTINGS,
@@ -55,6 +62,7 @@ interface DashboardContextType {
   shop: Shop | null;
   businessType: BusinessType;
   industryGroup: IndustryGroup;
+  dashboardLayout: DashboardLayoutMode;
   publicStorePath: string;
   settings: StoreSettings;
   plan: SubscriptionPlan;
@@ -69,6 +77,7 @@ interface DashboardContextType {
   isExpired: boolean;
   hasPermission: (perm: StaffPermission) => boolean;
   canUseFeature: (feat: keyof PlanFeatures) => boolean;
+  checkEntitlement: (feat: keyof PlanFeatures) => EntitlementResult;
   refreshDashboard: () => Promise<void>;
 }
 
@@ -169,21 +178,13 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           maxRecords: normalizedTrial.maxRecords,
           maxStorageMB: normalizedTrial.maxStorageMB,
           maxStaff: normalizedTrial.maxStaff,
-          features: {
-            ...matchedPlan.features,
-            customBranding: normalizedTrial.allowCustomBranding,
-            pos: normalizedTrial.allowPos,
-            analytics: normalizedTrial.allowBasicReports,
-            gymModule: normalizedTrial.allowCategoryFeatures,
-            clinicModule: normalizedTrial.allowCategoryFeatures,
-            carwashModule: normalizedTrial.allowCategoryFeatures,
-            dealerModule: normalizedTrial.allowCategoryFeatures,
-            barberModule: normalizedTrial.allowCategoryFeatures,
-            milkModule: normalizedTrial.allowCategoryFeatures,
-          },
+          features: resolveEffectivePlanFeatures(matchedPlan, normalizedTrial, true),
         });
       } else {
-        setPlan(matchedPlan);
+        setPlan({
+          ...matchedPlan,
+          features: resolveEffectivePlanFeatures(matchedPlan, normalizedTrial, false),
+        });
       }
 
       if (!isInspecting && syncedTrialShopRef.current !== s.id) {
@@ -244,13 +245,16 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return permissions.includes(perm);
   };
 
+  const checkEntitlement = (feat: keyof PlanFeatures): EntitlementResult =>
+    checkFeatureEntitlement({ shop, plan, isSuspended, isExpired }, feat);
+
   const canUseFeature = (feat: keyof PlanFeatures): boolean => {
-    if (isSuspended || isExpired) return false;
-    return Boolean(plan?.features?.[feat]);
+    return checkEntitlement(feat).allowed;
   };
 
   const businessType: BusinessType = shop?.businessType || 'general_store';
   const industryGroup: IndustryGroup = getIndustryGroup(businessType);
+  const dashboardLayout: DashboardLayoutMode = getDashboardLayoutMode(businessType);
   const publicStorePath = buildIndustryPublicPath(shop?.slug || resolvedShopId || 'store', businessType);
 
   return (
@@ -260,6 +264,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         shop,
         businessType,
         industryGroup,
+        dashboardLayout,
         publicStorePath,
         settings,
         plan,
@@ -274,6 +279,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         isExpired,
         hasPermission,
         canUseFeature,
+        checkEntitlement,
         refreshDashboard: loadWorkspace,
       }}
     >

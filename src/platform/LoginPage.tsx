@@ -14,10 +14,13 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { DEFAULT_SHOP_ID } from '../data/seedData';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { LanguageSwitcher } from '../components/common/LanguageSwitcher';
+import { useLanguage } from '../i18n';
 import { BRAND } from '../config/brand';
 import { trackLogin } from '../utils/analytics';
 
 export const LoginPage: React.FC = () => {
+  const { t } = useLanguage();
   const {
     currentUser,
     isSuperAdmin,
@@ -253,13 +256,16 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#FAF9F6] flex flex-col justify-center py-12 px-4">
       <div className="max-w-md w-full mx-auto space-y-6">
+        <div className="flex justify-end">
+          <LanguageSwitcher />
+        </div>
         <div className="text-center">
           <Link to="/" className="inline-flex items-center justify-center">
             <BrandLogo variant="full" tone="dark" size="lg" />
           </Link>
-          <h1 className="text-2xl font-extrabold text-slate-900 mt-4">Workspace Sign In</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900 mt-4">{t('auth.signInTitle')}</h1>
           <p className="text-xs text-slate-500 mt-1">
-            Access your Shop Admin Dashboard or Platform Control Portal
+            {t('auth.signInSubtitle')}
           </p>
         </div>
 
@@ -281,7 +287,7 @@ export const LoginPage: React.FC = () => {
             onClick={handleGoogle}
             className="w-full py-2.5 px-4 border border-slate-300 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-800 transition flex items-center justify-center gap-2"
           >
-            Sign in with Google
+            {t('auth.continueGoogle')}
           </button>
 
           <div className="relative flex items-center justify-center text-[11px] text-slate-400">
@@ -291,23 +297,23 @@ export const LoginPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">{t('auth.emailAddress')}</label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <Mail className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@store.pk"
-                  className="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#065F46] focus:outline-none"
+                  className="w-full ps-9 pe-3 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#065F46] focus:outline-none ltr-isolate"
                 />
               </div>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold text-slate-700">Password</label>
+                <label className="text-xs font-semibold text-slate-700">{t('auth.password')}</label>
                 <button
                   type="button"
                   onClick={handleReset}
@@ -317,14 +323,14 @@ export const LoginPage: React.FC = () => {
                 </button>
               </div>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <Lock className="w-4 h-4 text-slate-400 absolute start-3 top-3" />
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#065F46] focus:outline-none"
+                  className="w-full ps-9 pe-3 py-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#065F46] focus:outline-none ltr-isolate"
                 />
               </div>
             </div>
@@ -334,7 +340,7 @@ export const LoginPage: React.FC = () => {
               disabled={submitting}
               className="w-full py-3 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2"
             >
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Sign In to Workspace'}
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : t('common.signIn')}
             </button>
           </form>
 

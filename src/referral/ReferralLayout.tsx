@@ -12,11 +12,14 @@ import {
   Share2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../i18n';
+import { LanguageSwitcher } from '../components/common/LanguageSwitcher';
 
 export const ReferralLayout: React.FC = () => {
   const { currentUser, salesMember, isReferralAgent, authorizedHomePath, loading, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
+  const { t, isRtl } = useLanguage();
 
   if (loading) {
     return (
@@ -49,6 +52,14 @@ export const ReferralLayout: React.FC = () => {
     navigate('/referral/login');
   };
 
+  const sidebarTranslate = isRtl
+    ? sidebarOpen
+      ? 'translate-x-0'
+      : 'translate-x-full lg:translate-x-0'
+    : sidebarOpen
+    ? 'translate-x-0'
+    : '-translate-x-full lg:translate-x-0';
+
   return (
     <div className="min-h-screen bg-slate-50 flex">
       {sidebarOpen && (
@@ -59,9 +70,7 @@ export const ReferralLayout: React.FC = () => {
       )}
 
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-slate-950 text-slate-200 flex flex-col transform transition-transform duration-200 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
+        className={`fixed lg:static inset-y-0 start-0 z-50 w-64 bg-slate-950 text-slate-200 flex flex-col transform transition-transform duration-200 ${sidebarTranslate}`}
       >
         <div className="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
           <Link to="/referral" className="flex items-center gap-2.5">
@@ -116,7 +125,7 @@ export const ReferralLayout: React.FC = () => {
             className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-red-400 hover:bg-red-950/50 transition"
           >
             <LogOut className="w-4 h-4" />
-            <span>Sign Out</span>
+            <span>{t('common.signOut')}</span>
           </button>
         </div>
       </aside>
@@ -133,13 +142,15 @@ export const ReferralLayout: React.FC = () => {
             </button>
             <div>
               <h1 className="text-sm sm:text-base font-bold text-slate-900">
-                Referral Partner Workspace
+                {t('sales.referralPortal')}
               </h1>
               <p className="text-[11px] text-slate-500 hidden sm:block">
-                Code: <span className="font-mono font-bold text-[#065F46]">{salesMember.referralCode}</span>
+                Code: <span className="font-mono font-bold text-[#065F46] ltr-isolate">{salesMember.referralCode}</span>
               </p>
             </div>
           </div>
+
+          <LanguageSwitcher compact />
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-6xl w-full mx-auto">

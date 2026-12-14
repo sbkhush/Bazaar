@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Sparkles,
   Stethoscope,
+  Wrench,
 } from 'lucide-react';
 import { useTenant } from '../context/TenantContext';
 import { getIndustryGroup, getIndustryMeta } from '../config/industryConfig';
@@ -38,6 +39,7 @@ import {
 import { submitPublicCarWashBooking } from '../services/carwashService';
 import { submitPublicGymInquiry } from '../services/gymService';
 import { submitPublicBarberAppointment } from '../services/barberService';
+import { submitPublicServiceBooking } from '../services/serviceRepairService';
 import {
   CarWashJobCard,
   DealerInquiry,
@@ -94,6 +96,10 @@ export const IndustryPublicPage: React.FC = () => {
   const [selectedBarberServiceId, setSelectedBarberServiceId] = useState('');
   const [selectedBarberStaffId, setSelectedBarberStaffId] = useState('');
 
+  // Service & Repair fields
+  const [selectedServiceId, setSelectedServiceId] = useState('');
+  const [serviceDeviceName, setServiceDeviceName] = useState('');
+
   // Dealer inquiry type
   const [inquiryType, setInquiryType] =
     useState<DealerInquiry['inquiryType']>('test_drive');
@@ -118,6 +124,7 @@ export const IndustryPublicPage: React.FC = () => {
             setSelectedDoctorOfferingId(active[0].id);
             setSelectedPackageId(active[0].id);
             setSelectedPlanName(active[0].title);
+            setSelectedServiceId(active[0].id);
             const firstSvc = active.find((o) => o.category === 'barber_service') || active[0];
             setSelectedBarberServiceId(firstSvc.id);
           }
@@ -226,12 +233,28 @@ export const IndustryPublicPage: React.FC = () => {
         setSubmittedNotice(
           `Chair appointment (${apptId}) booked for ${appointmentDate} at ${timeSlot}! Salon desk will confirm on ${customerPhone}.`
         );
+      } else if (industryGroup === 'service_provider') {
+        const svcItem = offerings.find((o) => o.id === selectedServiceId);
+        const bookingId = await submitPublicServiceBooking(shopId, {
+          customerName,
+          customerPhone,
+          serviceId: svcItem?.id,
+          serviceName: svcItem?.title || 'Service / Repair Request',
+          itemOrDevice: serviceDeviceName,
+          preferredDate,
+          preferredTime: timeSlot,
+          notes,
+        });
+        setSubmittedNotice(
+          `Service request (${bookingId}) submitted! Our technician desk will contact you on ${customerPhone}.`
+        );
       }
       setCustomerName('');
       setCustomerPhone('');
       setNotes('');
       setPlateNumber('');
       setVehicleModel('');
+      setServiceDeviceName('');
     } catch (err: any) {
       setSubmitError(err?.message || 'Could not submit request. Please try WhatsApp instead.');
     } finally {
@@ -252,7 +275,9 @@ export const IndustryPublicPage: React.FC = () => {
   const isCarWash = industryGroup === 'carwash';
   const isDealer = industryGroup === 'car_dealer';
   const isBarber = industryGroup === 'barber';
+  const isService = industryGroup === 'service_provider';
   const isDarkHero = isGym || isDealer || isCarWash || isBarber;
+  const isLightHero = !isDarkHero;
 
   const barberServiceOfferings = offerings.filter((o) => o.category !== 'barber_staff');
   const barberStaffOfferings = offerings.filter((o) => o.category === 'barber_staff');
@@ -267,6 +292,8 @@ export const IndustryPublicPage: React.FC = () => {
       ? Sparkles
       : isBarber
       ? Scissors
+      : isService
+      ? Wrench
       : Car;
 
   const inputClass =
@@ -303,7 +330,7 @@ export const IndustryPublicPage: React.FC = () => {
           <div
             className="inline-flex items-center gap-2 px-3 py-1 rounded-md font-bold text-[11px] uppercase tracking-wider border"
             style={
-              isClinic
+              isLightHero
                 ? {
                     backgroundColor: `${brandColor}14`,
                     borderColor: `${brandColor}35`,
@@ -321,7 +348,7 @@ export const IndustryPublicPage: React.FC = () => {
 
           <h1
             className={`text-2xl sm:text-4xl leading-tight text-balance ${theme.headingFontClass} ${
-              isClinic ? theme.headingTextClass : 'text-white'
+              isLightHero ? theme.headingTextClass : 'text-white'
             }`}
           >
             {shop?.name || settings.siteName}
@@ -329,7 +356,7 @@ export const IndustryPublicPage: React.FC = () => {
 
           <p
             className={`text-xs sm:text-sm leading-relaxed ${
-              isClinic ? theme.mutedTextClass : 'text-slate-200'
+              isLightHero ? theme.mutedTextClass : 'text-slate-200'
             }`}
           >
             {shop?.seoDescription || settings.seoDescription || meta.description}
@@ -337,14 +364,14 @@ export const IndustryPublicPage: React.FC = () => {
 
           <div
             className={`flex flex-wrap gap-4 pt-1 text-[11px] font-medium ${
-              isClinic ? 'text-slate-600' : 'text-slate-300'
+              isLightHero ? 'text-slate-600' : 'text-slate-300'
             }`}
           >
             {address && (
               <span className="inline-flex items-center gap-1.5">
                 <MapPin
                   className="w-3.5 h-3.5 shrink-0"
-                  style={{ color: isClinic ? brandColor : accentColor }}
+                  style={{ color: isLightHero ? brandColor : accentColor }}
                 />
                 {address}
                 {shop?.city ? `, ${shop.city}` : ''}
@@ -353,7 +380,7 @@ export const IndustryPublicPage: React.FC = () => {
             <span className="inline-flex items-center gap-1.5">
               <Clock
                 className="w-3.5 h-3.5 shrink-0"
-                style={{ color: isClinic ? brandColor : accentColor }}
+                style={{ color: isLightHero ? brandColor : accentColor }}
               />
               {hours}
             </span>
@@ -361,7 +388,7 @@ export const IndustryPublicPage: React.FC = () => {
               <span className="inline-flex items-center gap-1.5">
                 <Phone
                   className="w-3.5 h-3.5 shrink-0"
-                  style={{ color: isClinic ? brandColor : accentColor }}
+                  style={{ color: isLightHero ? brandColor : accentColor }}
                 />
                 {contactPhone}
               </span>
@@ -571,7 +598,8 @@ export const IndustryPublicPage: React.FC = () => {
                       (isGym && selectedPlanName === o.title) ||
                       (isClinic && selectedDoctorOfferingId === o.id) ||
                       (isCarWash && selectedPackageId === o.id) ||
-                      (isBarber && selectedBarberServiceId === o.id);
+                      (isBarber && selectedBarberServiceId === o.id) ||
+                      (isService && selectedServiceId === o.id);
 
                     return (
                       <button
@@ -582,6 +610,7 @@ export const IndustryPublicPage: React.FC = () => {
                           if (isClinic) setSelectedDoctorOfferingId(o.id);
                           if (isCarWash) setSelectedPackageId(o.id);
                           if (isBarber) setSelectedBarberServiceId(o.id);
+                          if (isService) setSelectedServiceId(o.id);
                         }}
                         className={`text-left border rounded-xl p-4 space-y-2 transition ${
                           isGym
@@ -694,6 +723,8 @@ export const IndustryPublicPage: React.FC = () => {
               ? 'Vehicle Inquiry & Test Drive'
               : isBarber
               ? 'Book Salon Chair Appointment'
+              : isService
+              ? 'Book Repair / Service Visit'
               : 'Request Gym Trial / Membership'}
           </h2>
 
@@ -914,6 +945,45 @@ export const IndustryPublicPage: React.FC = () => {
               </>
             )}
 
+            {isService && (
+              <>
+                {offerings.length > 0 && (
+                  <select
+                    value={selectedServiceId}
+                    onChange={(e) => setSelectedServiceId(e.target.value)}
+                    className={inputClass}
+                  >
+                    {offerings.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.title} — {formatPKR(o.price)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <input
+                  value={serviceDeviceName}
+                  onChange={(e) => setServiceDeviceName(e.target.value)}
+                  placeholder="Device / Appliance / Service Item (e.g. iPhone 13 / Inverter AC)"
+                  className={inputClass}
+                />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    required
+                    type="date"
+                    value={preferredDate}
+                    onChange={(e) => setPreferredDate(e.target.value)}
+                    className={inputClass}
+                  />
+                  <input
+                    value={timeSlot}
+                    onChange={(e) => setTimeSlot(e.target.value)}
+                    placeholder="Preferred Time"
+                    className={inputClass}
+                  />
+                </div>
+              </>
+            )}
+
             <textarea
               rows={2}
               value={notes}
@@ -941,6 +1011,8 @@ export const IndustryPublicPage: React.FC = () => {
                 ? 'Send Showroom Inquiry'
                 : isBarber
                 ? 'Book Chair Appointment'
+                : isService
+                ? 'Book Service / Repair'
                 : 'Request Membership Callback'}
             </button>
           </form>

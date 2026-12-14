@@ -1,4 +1,15 @@
-export type IndustryGroup = 'retail' | 'gym' | 'clinic' | 'carwash' | 'car_dealer' | 'barber' | 'milk_shop';
+export type IndustryGroup =
+  | 'retail'
+  | 'wholesale'
+  | 'micro_vendor'
+  | 'home_seller'
+  | 'service_provider'
+  | 'gym'
+  | 'clinic'
+  | 'carwash'
+  | 'car_dealer'
+  | 'barber'
+  | 'milk_shop';
 
 export type ManualPaymentMethod =
   | 'cash'
@@ -12,7 +23,15 @@ export type IndustryPaymentRecordStatus = 'paid' | 'verified' | 'pending' | 'par
 export interface IndustryPaymentRecord {
   id: string;
   shopId: string;
-  module?: 'gym' | 'clinic' | 'carwash' | 'car_dealer' | 'barber' | 'milk_shop';
+  module?:
+    | 'gym'
+    | 'clinic'
+    | 'carwash'
+    | 'car_dealer'
+    | 'barber'
+    | 'milk_shop'
+    | 'wholesale'
+    | 'service_provider';
   businessType?: string;
   industry?: IndustryGroup;
   referenceType:
@@ -26,6 +45,9 @@ export interface IndustryPaymentRecord {
     | 'milk_subscription'
     | 'milk_delivery'
     | 'dairy_balance'
+    | 'wholesale_order'
+    | 'service_job'
+    | 'service_quotation'
     | 'other';
   referenceId: string;
   customerName: string;
@@ -63,12 +85,17 @@ export interface ShopAuditLog {
     | 'clinic_appointment'
     | 'gym_member'
     | 'dealer_vehicle'
+    | 'dealer_private_financial'
     | 'dealer_deal'
     | 'carwash_job'
     | 'barber_appointment'
     | 'barber_service'
     | 'milk_subscription'
     | 'milk_delivery'
+    | 'wholesale_order'
+    | 'wholesale_quotation'
+    | 'service_job'
+    | 'service_quotation'
     | 'payment'
     | 'staff';
   entityId: string;
@@ -82,7 +109,15 @@ export interface PublicOfferingItem {
   id: string;
   shopId: string;
   businessType?: string;
-  category?: 'gym_plan' | 'clinic_doctor' | 'carwash_package' | 'barber_service' | 'barber_staff' | 'milk_plan' | 'service';
+  category?:
+    | 'gym_plan'
+    | 'clinic_doctor'
+    | 'carwash_package'
+    | 'barber_service'
+    | 'barber_staff'
+    | 'milk_plan'
+    | 'service'
+    | 'wholesale_tier';
   title: string;
   subtitle?: string;
   description?: string;
@@ -100,7 +135,7 @@ export interface IndustryCategoryConfig {
   name?: string;
   group: IndustryGroup;
   enabled: boolean;
-  publicPrefix: '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy';
+  publicPrefix: '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy' | '/service';
   description?: string;
   defaultMaxRecords: number;
   maxFreeRecords?: number;
@@ -748,4 +783,251 @@ export interface DairyPaymentEntry {
   recordedBy: string;
   createdAt: string;
 }
+
+// ====================================================
+// 4B. CAR DEALER PRIVATE FINANCIALS (PERMISSION-ISOLATED SUBCOLLECTION)
+// ====================================================
+
+export interface DealerVehiclePrivateFinancials {
+  id: string; // matches vehicleId
+  shopId: string;
+  vehicleId: string;
+  registrationNumber?: string;
+  purchasePrice?: number;
+  expectedProfit?: number;
+  commissionAmount?: number;
+  internalNotes?: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+// ====================================================
+// 7. WHOLESALE & DISTRIBUTION MODULE
+// ====================================================
+
+export interface WholesalePriceTier {
+  minQty: number;
+  unitPrice: number;
+  label?: string;
+}
+
+export interface WholesalePriceList {
+  id: string;
+  shopId: string;
+  productId?: string;
+  productTitle: string;
+  sku?: string;
+  unit: string;
+  moq: number;
+  baseWholesalePrice: number;
+  tiers: WholesalePriceTier[];
+  customerSegment?: 'all' | 'retailer' | 'distributor' | 'vip_buyer';
+  isActive: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface WholesaleLineItem {
+  productId?: string;
+  title: string;
+  sku?: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export type WholesaleQuotationStatus = 'Draft' | 'Sent' | 'Accepted' | 'Converted' | 'Expired' | 'Cancelled';
+
+export interface WholesaleQuotation {
+  id: string;
+  shopId: string;
+  quoteNumber: string;
+  buyerName: string;
+  buyerPhone: string;
+  buyerBusinessName?: string;
+  city?: string;
+  items: WholesaleLineItem[];
+  subtotal: number;
+  discount: number;
+  total: number;
+  validUntil?: string;
+  status: WholesaleQuotationStatus;
+  convertedOrderId?: string;
+  notes?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type WholesaleOrderStatus =
+  | 'Draft'
+  | 'Confirmed'
+  | 'Dispatched'
+  | 'Delivered'
+  | 'Cancelled';
+
+export interface WholesaleBulkOrder {
+  id: string;
+  shopId: string;
+  orderNumber: string;
+  quotationId?: string;
+  buyerName: string;
+  buyerPhone: string;
+  buyerBusinessName?: string;
+  city?: string;
+  deliveryAddress?: string;
+  items: WholesaleLineItem[];
+  subtotal: number;
+  discount: number;
+  totalAmount: number;
+  paidAmount: number;
+  creditBalance: number;
+  paymentStatus: 'paid' | 'partial' | 'credit_due';
+  paymentMethod?: ManualPaymentMethod | 'credit_terms';
+  status: WholesaleOrderStatus;
+  notes?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface WholesaleSupplierCostRecord {
+  id: string;
+  shopId: string;
+  productId: string;
+  productTitle: string;
+  supplierName?: string;
+  landedCostPerUnit: number;
+  marginNotes?: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+// ====================================================
+// 8. SMALL VENDOR / MICRO-VENDOR / THELAY WALAY MODULE
+// ====================================================
+
+export type MicroVendorEntryType =
+  | 'quick_sale'
+  | 'cash_received'
+  | 'udhaar_given'
+  | 'udhaar_recovered'
+  | 'expense';
+
+export interface MicroVendorEntry {
+  id: string;
+  shopId: string;
+  type: MicroVendorEntryType;
+  title: string;
+  customerName?: string;
+  customerPhone?: string;
+  amount: number;
+  costAmount?: number; // Optional — daily profit is only calculated if entered
+  paymentMode?: 'cash' | 'easypaisa' | 'jazzcash' | 'udhaar';
+  date: string; // YYYY-MM-DD
+  notes?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+// ====================================================
+// 9. SERVICE PROVIDERS, REPAIR & MOBILE REPAIR MODULE
+// ====================================================
+
+export interface ServiceCatalogItem {
+  id: string;
+  shopId: string;
+  name: string;
+  category: string;
+  basePrice: number;
+  estimatedDuration: string;
+  warrantyDays?: number;
+  description?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type ServiceJobStatus =
+  | 'Received'
+  | 'Diagnosing'
+  | 'Quoted'
+  | 'In Progress'
+  | 'Ready'
+  | 'Delivered'
+  | 'Cancelled';
+
+export interface ServiceQuotation {
+  id: string;
+  shopId: string;
+  quoteNumber: string;
+  customerName: string;
+  customerPhone: string;
+  itemOrDevice: string;
+  issueSummary: string;
+  laborEstimate: number;
+  partsEstimate: number;
+  totalEstimate: number;
+  warrantyNote?: string;
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Converted';
+  jobCardId?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ServiceJobCard {
+  id: string;
+  shopId: string;
+  jobNumber: string;
+  source: 'walk_in' | 'public_booking' | 'quotation';
+  customerName: string;
+  customerPhone: string;
+  itemName: string; // Appliance / Device / Service item
+  brandModel?: string;
+  serialOrImei?: string;
+  faultDescription: string;
+  accessoriesLeft?: string;
+  estimatedCost: number;
+  sparePartsCost: number;
+  laborCharges: number;
+  discount: number;
+  finalAmount: number;
+  paidAmount: number;
+  paymentStatus: 'unpaid' | 'partial' | 'paid';
+  paymentMethod?: ManualPaymentMethod;
+  assignedTechnician?: string;
+  warrantyDays?: number;
+  warrantyNote?: string;
+  customerNotes?: string;
+  internalTechnicianNotes?: string;
+  status: ServiceJobStatus;
+  dueDate?: string;
+  deliveredAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ServiceBooking {
+  id: string;
+  shopId: string;
+  customerName: string;
+  customerPhone: string;
+  serviceId?: string;
+  serviceName: string;
+  itemOrDevice?: string;
+  preferredDate: string;
+  preferredTime?: string;
+  address?: string;
+  notes?: string;
+  status: 'Pending' | 'Confirmed' | 'Converted' | 'Cancelled';
+  source: 'public_storefront' | 'dashboard';
+  jobCardId?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 

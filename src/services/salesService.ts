@@ -18,6 +18,7 @@ import { createUserWithEmailAndPassword, getAuth, sendPasswordResetEmail } from 
 import app, { auth, db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errorHandler';
 import { getIndustryMeta, isKnownBusinessType } from '../config/industryConfig';
+import { getPakistanLocation } from '../data/locations';
 import {
   BillingCycle,
   BusinessType,
@@ -2129,10 +2130,17 @@ export function computeSalesDashboardAnalytics(
     return !Number.isNaN(ms) && ms >= startMs && ms <= endMs;
   };
 
-  // Filter members by salesman / manager / city / industry
+  const matchesProvince = (city?: string, explicitProvince?: string): boolean => {
+    if (!filter.province || filter.province === 'all') return true;
+    const resolved = (explicitProvince || getPakistanLocation(city)?.province || 'Other').toLowerCase();
+    return resolved === filter.province.toLowerCase();
+  };
+
+  // Filter members by salesman / manager / province / city / industry
   const filteredMembers = params.members.filter((m) => {
     if (filter.salesmanId && m.id !== filter.salesmanId) return false;
     if (filter.managerId && m.assignedManagerId !== filter.managerId && m.id !== filter.managerId) return false;
+    if (!matchesProvince(m.city)) return false;
     if (filter.city && filter.city !== 'all' && m.city.toLowerCase() !== filter.city.toLowerCase()) return false;
     if (filter.industry && filter.industry !== 'all' && m.industryFocus !== 'all' && m.industryFocus !== filter.industry) return false;
     return true;
@@ -2140,6 +2148,7 @@ export function computeSalesDashboardAnalytics(
   const memberIdSet = new Set(filteredMembers.map((m) => m.id));
   const restrictByMember =
     Boolean(filter.salesmanId || filter.managerId) ||
+    (Boolean(filter.province) && filter.province !== 'all') ||
     (Boolean(filter.city) && filter.city !== 'all') ||
     (Boolean(filter.industry) && filter.industry !== 'all');
 
@@ -2147,6 +2156,7 @@ export function computeSalesDashboardAnalytics(
     if (!inDateRange(l.createdAt)) return false;
     if (filter.salesmanId && l.assignedSalesmanId !== filter.salesmanId) return false;
     if (filter.managerId && l.assignedManagerId !== filter.managerId) return false;
+    if (!matchesProvince(l.city)) return false;
     if (filter.city && filter.city !== 'all' && l.city.toLowerCase() !== filter.city.toLowerCase()) return false;
     if (filter.industry && filter.industry !== 'all' && l.industry !== filter.industry) return false;
     return true;
@@ -2156,6 +2166,7 @@ export function computeSalesDashboardAnalytics(
     if (!inDateRange(r.createdAt)) return false;
     if (filter.salesmanId && r.salesmanId !== filter.salesmanId) return false;
     if (restrictByMember && !memberIdSet.has(r.salesmanId) && filter.managerId) return false;
+    if (!matchesProvince(r.city)) return false;
     if (filter.city && filter.city !== 'all' && (r.city || '').toLowerCase() !== filter.city.toLowerCase()) return false;
     if (filter.industry && filter.industry !== 'all' && r.industry !== filter.industry) return false;
     return true;
@@ -2175,6 +2186,7 @@ export function computeSalesDashboardAnalytics(
       return referralShopIdSet.has(p.shopId);
     }
     const shop = shopMap.get(p.shopId);
+    if (!matchesProvince(shop?.city, shop?.province)) return false;
     if (filter.city && filter.city !== 'all' && shop?.city?.toLowerCase() !== filter.city.toLowerCase()) return false;
     if (filter.industry && filter.industry !== 'all' && shop?.businessType !== filter.industry) return false;
     return true;
@@ -2185,6 +2197,7 @@ export function computeSalesDashboardAnalytics(
     if (filter.salesmanId && c.salesmanId !== filter.salesmanId) return false;
     if (filter.managerId && !memberIdSet.has(c.salesmanId)) return false;
     const shop = shopMap.get(c.shopId);
+    if (!matchesProvince(shop?.city, shop?.province)) return false;
     if (filter.city && filter.city !== 'all' && shop?.city?.toLowerCase() !== filter.city.toLowerCase()) return false;
     if (filter.industry && filter.industry !== 'all' && shop?.businessType !== filter.industry) return false;
     return true;

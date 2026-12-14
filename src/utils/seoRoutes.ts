@@ -179,8 +179,8 @@ export function isKnownAppRoute(rawPath: string): boolean {
     return false;
   }
 
-  // Multi-tenant service portals (/gym, /clinic, /carwash, /dealer, /barber)
-  if (['gym', 'clinic', 'carwash', 'dealer', 'barber'].includes(first) && segments.length >= 2) {
+  // Multi-tenant service portals (/gym, /clinic, /carwash, /dealer, /barber, /service)
+  if (['gym', 'clinic', 'carwash', 'dealer', 'barber', 'service'].includes(first) && segments.length >= 2) {
     if (segments.length === 2) return true;
     const sub = segments[2].toLowerCase();
     return segments.length === 3 && SERVICE_PUBLIC_SUBPAGES.has(sub);

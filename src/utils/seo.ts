@@ -155,12 +155,19 @@ export function buildShopSeoTags(params: {
     };
   }
 
-  // 2. Storefront / Category / Search / Policy SEO (Schema.org Store)
+  // 2. Storefront / Industry Portal / Category / Search / Policy SEO
+  const isServiceProvider = shop?.businessType === 'service_provider';
+  const isServiceSchema =
+    isServiceProvider ||
+    ['clinic', 'gym', 'carwash', 'barber'].includes(String(shop?.businessType || ''));
+
   let rawTitle =
     pageTitle ||
     shop?.seoTitle ||
     settings?.seoTitle ||
-    `${storeName} – Online Store in ${city}`;
+    (isServiceProvider
+      ? `${storeName} – Repair & Service Booking in ${city}`
+      : `${storeName} – Online Store in ${city}`);
 
   if (categoryName) {
     rawTitle = `${categoryName} | ${storeName} (${city})`;
@@ -174,7 +181,9 @@ export function buildShopSeoTags(params: {
     settings?.seoDescription ||
     shop?.theme?.heroSubtitle ||
     settings?.aboutUs ||
-    `Shop authentic products online from ${storeName} in ${city}. Nationwide Cash on Delivery, EasyPaisa, JazzCash & convenient store pickup across Pakistan.`;
+    (isServiceProvider
+      ? `Book verified repair, maintenance, and home/workshop services with ${storeName} in ${city}. Request quotations and track job progress online.`
+      : `Shop authentic products online from ${storeName} in ${city}. Nationwide Cash on Delivery, EasyPaisa, JazzCash & convenient store pickup across Pakistan.`);
 
   const publicPhone = shop?.publicContactPhone || settings?.contactPhone;
   const safePhone =
@@ -192,7 +201,7 @@ export function buildShopSeoTags(params: {
       ? {}
       : stripUndefinedDeep({
           '@context': 'https://schema.org',
-          '@type': 'Store',
+          '@type': isServiceSchema ? 'LocalBusiness' : 'Store',
           name: storeName,
           url: canonicalUrl,
           image: storeOgImage || undefined,

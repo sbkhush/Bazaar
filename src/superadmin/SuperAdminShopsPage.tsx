@@ -37,6 +37,7 @@ import { BUSINESS_TYPE_OPTIONS, sanitizeShopSlug } from '../data/seedData';
 import { useAuth } from '../context/AuthContext';
 import { SafeImage } from '../components/common/SafeImage';
 import { CitySelect } from '../components/common/CitySelect';
+import { PAKISTAN_LOCATIONS, getPakistanLocation } from '../data/locations';
 import { buildIndustryPublicPath, getIndustryGroup } from '../config/industryConfig';
 import { formatCnicInput } from '../utils/cnic';
 import { useToast } from '../components/common/Toast';
@@ -50,6 +51,7 @@ export const SuperAdminShopsPage: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'suspended'>('all');
+  const [provinceFilter, setProvinceFilter] = useState<string>('all');
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [businessTypeFilter, setBusinessTypeFilter] = useState<'all' | BusinessType>('all');
   const [planFilter, setPlanFilter] = useState<string>('all');
@@ -135,6 +137,12 @@ export const SuperAdminShopsPage: React.FC = () => {
     if (statusFilter !== 'all') {
       res = res.filter((s) => s.status === statusFilter);
     }
+    if (provinceFilter !== 'all') {
+      res = res.filter((s) => {
+        const prov = (s.province || getPakistanLocation(s.city)?.province || 'Other').toLowerCase();
+        return prov === provinceFilter.toLowerCase();
+      });
+    }
     if (cityFilter !== 'all') {
       res = res.filter((s) => (s.city || '').toLowerCase() === cityFilter.toLowerCase());
     }
@@ -165,7 +173,7 @@ export const SuperAdminShopsPage: React.FC = () => {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
     return res;
-  }, [shops, plans, searchQuery, statusFilter, cityFilter, businessTypeFilter, planFilter, subFilter, sortBy]);
+  }, [shops, plans, searchQuery, statusFilter, provinceFilter, cityFilter, businessTypeFilter, planFilter, subFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -515,9 +523,13 @@ export const SuperAdminShopsPage: React.FC = () => {
       )}
 
       {/* Industry Totals Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
         {[
           { label: 'Retail', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'retail').length },
+          { label: 'Wholesale', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'wholesale').length },
+          { label: 'Vendors', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'micro_vendor').length },
+          { label: 'Home Sellers', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'home_seller').length },
+          { label: 'Services', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'service_provider').length },
           { label: 'Gyms', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'gym').length },
           { label: 'Clinics', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'clinic').length },
           { label: 'Car Wash', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'carwash').length },
@@ -533,7 +545,7 @@ export const SuperAdminShopsPage: React.FC = () => {
       </div>
 
       {/* Search & Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           <input
@@ -544,6 +556,16 @@ export const SuperAdminShopsPage: React.FC = () => {
             className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-[#065F46] focus:outline-none"
           />
         </div>
+        <select
+          value={provinceFilter}
+          onChange={(e) => { setProvinceFilter(e.target.value); setPage(1); }}
+          className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white"
+        >
+          <option value="all">All Provinces</option>
+          {Array.from(new Set(PAKISTAN_LOCATIONS.map((l) => l.province))).sort().map((prov) => (
+            <option key={prov} value={prov}>{prov}</option>
+          ))}
+        </select>
         <CitySelect
           value={cityFilter}
           onChange={(v) => { setCityFilter(v); setPage(1); }}

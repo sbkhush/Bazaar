@@ -1,5 +1,7 @@
 import {
   collection,
+  deleteDoc,
+  deleteField,
   doc,
   getDocs,
   limit,
@@ -17,6 +19,7 @@ import {
   DealerLead,
   DealerPublicVehicle,
   DealerVehicle,
+  DealerVehiclePrivateFinancials,
 } from '../types';
 import { stripUndefined } from './platformService';
 
@@ -130,6 +133,23 @@ export async function getDealerVehicles(shopId: string): Promise<DealerVehicle[]
   }
 }
 
+export async function getDealerVehiclePrivateFinancials(
+  shopId: string
+): Promise<Record<string, DealerVehiclePrivateFinancials>> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'shops', shopId, 'vehicle_private_financials'), limit(300))
+    );
+    const map: Record<string, DealerVehiclePrivateFinancials> = {};
+    snap.forEach((d) => {
+      map[d.id] = { ...(d.data() as DealerVehiclePrivateFinancials), id: d.id, vehicleId: d.id };
+    });
+    return map;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, `shops/${shopId}/vehicle_private_financials`);
+  }
+}
+
 export async function saveDealerVehicle(
   shopId: string,
   vehicle: Partial<DealerVehicle> & {
@@ -137,7 +157,8 @@ export async function saveDealerVehicle(
     model: string;
     year: number;
     askingPrice: number;
-  }
+  },
+  options?: { allowPrivateFinancials?: boolean }
 ): Promise<DealerVehicle> {
   const id = vehicle.id || `veh_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
   const now = new Date().toISOString();
@@ -145,11 +166,9 @@ export async function saveDealerVehicle(
     vehicle.title?.trim() ||
     `${vehicle.make.trim()} ${vehicle.model.trim()} ${vehicle.variant ? `${vehicle.variant.trim()} ` : ''}${vehicle.year}`;
 
-  const purchasePrice = vehicle.purchasePrice !== undefined ? Math.max(0, Number(vehicle.purchasePrice)) : undefined;
   const askingPrice = Math.max(0, Number(vehicle.askingPrice || 0));
-  const expectedProfit =
-    purchasePrice !== undefined ? askingPrice - purchasePrice : vehicle.expectedProfit;
 
+  // Public + showroom-staff safe vehicle document (strictly excludes purchasePrice, expectedProfit, commissionAmount, internalNotes, registrationNumber)
   const payload = stripUndefined<DealerVehicle>({
     id,
     shopId,
@@ -159,7 +178,6 @@ export async function saveDealerVehicle(
     variant: vehicle.variant?.trim(),
     year: Number(vehicle.year),
     registrationCity: vehicle.registrationCity?.trim() || 'Lahore',
-    registrationNumber: vehicle.registrationNumber?.trim().toUpperCase(),
     mileageKm: Math.max(0, Number(vehicle.mileageKm || 0)),
     transmission: vehicle.transmission || 'Automatic',
     fuelType: vehicle.fuelType || 'Petrol',
@@ -170,20 +188,74 @@ export async function saveDealerVehicle(
     interiorDetails: vehicle.interiorDetails?.trim(),
     images: Array.isArray(vehicle.images) ? vehicle.images : [],
     askingPrice,
-    purchasePrice,
-    expectedProfit,
-    commissionAmount:
-      vehicle.commissionAmount !== undefined ? Math.max(0, Number(vehicle.commissionAmount)) : undefined,
-    internalNotes: vehicle.internalNotes?.trim(),
     status: vehicle.status || 'Available',
     featured: Boolean(vehicle.featured),
     createdAt: vehicle.createdAt || now,
     updatedAt: now,
   });
 
+  const allowPrivate = options?.allowPrivateFinancials !== false;
+  const purchasePrice =
+    allowPrivate && vehicle.purchasePrice !== undefined
+      ? Math.max(0, Number(vehicle.purchasePrice))
+      : undefined;
+  const expectedProfit =
+    allowPrivate && purchasePrice !== undefined
+      ? askingPrice - purchasePrice
+      : allowPrivate
+      ? vehicle.expectedProfit
+      : undefined;
+  const commissionAmount =
+    allowPrivate && vehicle.commissionAmount !== undefined
+      ? Math.max(0, Number(vehicle.commissionAmount))
+      : undefined;
+
+  const hasAnyPrivateData =
+    allowPrivate &&
+    (purchasePrice !== undefined ||
+      expectedProfit !== undefined ||
+      commissionAmount !== undefined ||
+      Boolean(vehicle.registrationNumber?.trim()) ||
+      Boolean(vehicle.internalNotes?.trim()));
+
   try {
     const batch = writeBatch(db);
-    batch.set(doc(db, 'shops', shopId, 'vehicles', id), payload, { merge: true });
+    const vehicleRef = doc(db, 'shops', shopId, 'vehicles', id);
+    batch.set(
+      vehicleRef,
+      {
+        ...payload,
+        ...(allowPrivate
+          ? {
+              purchasePrice: deleteField(),
+              expectedProfit: deleteField(),
+              commissionAmount: deleteField(),
+              internalNotes: deleteField(),
+              registrationNumber: deleteField(),
+            }
+          : {}),
+      },
+      { merge: true }
+    );
+
+    if (hasAnyPrivateData) {
+      const privatePayload = stripUndefined<DealerVehiclePrivateFinancials>({
+        id,
+        shopId,
+        vehicleId: id,
+        registrationNumber: vehicle.registrationNumber?.trim().toUpperCase(),
+        purchasePrice,
+        expectedProfit,
+        commissionAmount,
+        internalNotes: vehicle.internalNotes?.trim(),
+        createdAt: vehicle.createdAt || now,
+        updatedAt: now,
+      });
+      batch.set(doc(db, 'shops', shopId, 'vehicle_private_financials', id), privatePayload, {
+        merge: true,
+      });
+    }
+
     const pubRef = doc(db, 'shops', shopId, 'publicVehicles', id);
     if (payload.status === 'Available' || payload.status === 'Reserved') {
       batch.set(pubRef, toDealerPublicVehicle(payload));
@@ -191,7 +263,18 @@ export async function saveDealerVehicle(
       batch.delete(pubRef);
     }
     await batch.commit();
-    return payload;
+    return {
+      ...payload,
+      ...(allowPrivate
+        ? {
+            registrationNumber: vehicle.registrationNumber?.trim().toUpperCase(),
+            purchasePrice,
+            expectedProfit,
+            commissionAmount,
+            internalNotes: vehicle.internalNotes?.trim(),
+          }
+        : {}),
+    };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `shops/${shopId}/vehicles/${id}`);
   }
@@ -203,6 +286,7 @@ export async function deleteDealerVehicle(shopId: string, vehicleId: string): Pr
     batch.delete(doc(db, 'shops', shopId, 'vehicles', vehicleId));
     batch.delete(doc(db, 'shops', shopId, 'publicVehicles', vehicleId));
     await batch.commit();
+    await deleteDoc(doc(db, 'shops', shopId, 'vehicle_private_financials', vehicleId)).catch(() => {});
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `shops/${shopId}/vehicles/${vehicleId}`);
   }
@@ -353,20 +437,24 @@ export async function recordDealerDeal(
     agreedPrice: number;
     bookingAmount: number;
   },
-  vehicleCostBasis = 0
+  vehicleCostBasis = 0,
+  allowPrivateFinancials = true
 ): Promise<DealerDeal> {
   const id = deal.id || `ddeal_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
   const now = new Date().toISOString();
   const agreedPrice = Math.max(0, Number(deal.agreedPrice || 0));
   const bookingAmount = Math.max(0, Number(deal.bookingAmount || 0));
   const remainingPayment = Math.max(0, agreedPrice - bookingAmount);
-  const commissionAmount = Math.max(0, Number(deal.commissionAmount || 0));
-  const netProfit =
-    deal.netProfit !== undefined
+  const commissionAmount = allowPrivateFinancials
+    ? Math.max(0, Number(deal.commissionAmount || 0))
+    : undefined;
+  const netProfit = allowPrivateFinancials
+    ? deal.netProfit !== undefined
       ? Number(deal.netProfit)
       : vehicleCostBasis > 0
-      ? agreedPrice - vehicleCostBasis - commissionAmount
-      : undefined;
+      ? agreedPrice - vehicleCostBasis - (commissionAmount || 0)
+      : undefined
+    : undefined;
 
   const payload = stripUndefined<DealerDeal>({
     id,

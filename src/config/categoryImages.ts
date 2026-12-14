@@ -81,6 +81,14 @@ export const DEFAULT_CATEGORY_IMAGE_BY_SLUG: Record<string, string> = {
   'featured-essentials': solSpecialtyRetail,
   'new-arrivals': solSpecialtyRetail,
   'value-bundles': solGeneralStore,
+  'bulk-cartons': solGeneralStore,
+  'fast-moving': catOilsBeverages,
+  'clearance-lots': solSpecialtyRetail,
+  'daily-stock': solGeneralStore,
+  homemade: catBakerySnacks,
+  'gift-bundles': solSpecialtyRetail,
+  'service-packages': solSpecialtyRetail,
+  'spare-parts': catMobileGadgets,
 };
 
 export const DEFAULT_CATEGORY_IMAGE_BY_BUSINESS_TYPE: Record<BusinessType, string> = {
@@ -96,6 +104,13 @@ export const DEFAULT_CATEGORY_IMAGE_BY_BUSINESS_TYPE: Record<BusinessType, strin
   car_dealer: catCarCare,
   barber_shop: solBarberSalon,
   other_retail: solSpecialtyRetail,
+  wholesaler: solGeneralStore,
+  distributor: solGeneralStore,
+  micro_vendor: solGeneralStore,
+  home_seller: solSpecialtyRetail,
+  service_provider: solSpecialtyRetail,
+  repair_service: solElectronicsStore,
+  mobile_repair: catMobileGadgets,
 };
 
 export const ALL_DEFAULT_CATEGORY_IMAGES = new Set<string>([

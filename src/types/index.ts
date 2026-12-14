@@ -19,7 +19,8 @@ export type StaffRole =
   | 'shop_staff'
   | 'doctor'
   | 'trainer'
-  | 'salesperson';
+  | 'salesperson'
+  | 'technician';
 
 export type BusinessType =
   | 'general_store'
@@ -33,7 +34,14 @@ export type BusinessType =
   | 'car_dealer'
   | 'barber_shop'
   | 'milk_shop'
-  | 'other_retail';
+  | 'other_retail'
+  | 'wholesaler'
+  | 'distributor'
+  | 'micro_vendor'
+  | 'home_seller'
+  | 'service_provider'
+  | 'repair_service'
+  | 'mobile_repair';
 
 export type StaffPermission =
   | 'overview'
@@ -75,7 +83,16 @@ export type StaffPermission =
   | 'barber_customers'
   | 'dairy_subscriptions'
   | 'dairy_deliveries'
-  | 'dairy_ledger';
+  | 'dairy_ledger'
+  | 'wholesale_pricing'
+  | 'wholesale_quotations'
+  | 'wholesale_orders'
+  | 'wholesale_private_costs'
+  | 'vendor_quick_sale'
+  | 'home_catalog'
+  | 'service_catalog'
+  | 'service_jobs'
+  | 'service_quotations';
 
 export interface UserAddress {
   id: string;
@@ -106,6 +123,7 @@ export interface UserProfile {
   photoURL?: string;
   role: UserRole;
   isBlocked?: boolean;
+  preferredLanguage?: 'en' | 'ur' | 'ur-Latn';
   addresses: UserAddress[];
   lastLoginAt?: string;
   createdAt: string;
@@ -139,6 +157,10 @@ export interface PlanFeatures {
   dealerModule?: boolean;
   barberModule?: boolean;
   milkModule?: boolean;
+  wholesaleModule?: boolean;
+  serviceJobsModule?: boolean;
+  microVendorModule?: boolean;
+  homeSellerModule?: boolean;
   qrAttendance?: boolean;
   automatedReminders?: boolean;
 }
@@ -229,6 +251,10 @@ export interface Shop {
   slug: string;
   name: string;
   businessType?: BusinessType;
+  configurableBusinessLabel?: string;
+  enabledModules?: string[];
+  industrySettings?: Record<string, string | number | boolean>;
+  province?: string;
   ownerId: string;
   ownerUid?: string;
   merchantUid?: string;
@@ -308,8 +334,10 @@ export interface ShopPublic {
   slug: string;
   name: string;
   businessType?: BusinessType;
+  configurableBusinessLabel?: string;
   logoUrl?: string;
   city?: string;
+  province?: string;
   publicContactPhone?: string;
   publicSupportEmail?: string;
   storefrontAddress?: string;
@@ -774,6 +802,10 @@ export interface StoreSettings {
   websiteUrl?: string;
   primaryColor?: string;
   accentColor?: string;
+  configurableBusinessLabel?: string;
+  whatsappOrderOnly?: boolean;
+  minimumOrderValue?: number;
+  deliveryRadiusKm?: number;
   announcement: string;
   contactPhone: string;
   whatsappNumber: string;
