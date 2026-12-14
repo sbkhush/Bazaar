@@ -8,6 +8,7 @@ import {
   getPlatformSettings,
 } from '../services/platformService';
 import { DynamicSeoHead } from '../components/common/DynamicSeoHead';
+import { usePublicWebMcpTools } from '../utils/webmcp';
 import { PublicNavbar } from './components/PublicNavbar';
 import { Hero3DShowcase } from './components/Hero3DShowcase';
 import { FeaturesAndSolutionsSection } from './components/FeaturesAndSolutionsSection';
@@ -20,6 +21,8 @@ export const PlatformLandingPage: React.FC = () => {
   );
   const [shops, setShops] = useState<ShopPublic[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
+
+  usePublicWebMcpTools({ plans, enabled: true });
 
   useEffect(() => {
     let active = true;

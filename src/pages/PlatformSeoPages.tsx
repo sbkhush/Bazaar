@@ -31,6 +31,7 @@ import { DynamicSeoHead } from '../components/common/DynamicSeoHead';
 import { PublicNavbar } from '../platform/components/PublicNavbar';
 import { PLATFORM_FAQ_ITEMS, PlatformFooter } from '../platform/components/ShowcaseAndPricingSection';
 import { trackContactSubmission, trackSubscriptionSelection } from '../utils/analytics';
+import { usePublicWebMcpTools } from '../utils/webmcp';
 
 const PLACEHOLDER_PHONES = new Set(['+92 300 0000000', '+923000000000', '03000000000', '0300 0000000']);
 
@@ -44,7 +45,7 @@ const BreadcrumbNav: React.FC<{ currentLabel: string }> = ({ currentLabel }) => 
   </nav>
 );
 
-function usePlatformShellData(loadPlans = false) {
+function usePlatformShellData(loadPlans = false, enableWebMcp = true) {
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings>(DEFAULT_PLATFORM_SETTINGS);
   const [plans, setPlans] = useState<SubscriptionPlan[]>(() =>
     loadPlans ? getCachedActiveSubscriptionPlans() : []
@@ -52,6 +53,8 @@ function usePlatformShellData(loadPlans = false) {
   const [plansLoading, setPlansLoading] = useState<boolean>(() =>
     loadPlans ? getCachedActiveSubscriptionPlans().length === 0 : false
   );
+
+  usePublicWebMcpTools({ plans: loadPlans ? plans : undefined, enabled: enableWebMcp });
 
   useEffect(() => {
     let active = true;
@@ -903,7 +906,7 @@ export const PlatformFaqPage: React.FC = () => {
 /* 404 Not Found Page (with noindex meta)                                     */
 /* ========================================================================== */
 export const PlatformNotFoundPage: React.FC = () => {
-  const { platformSettings } = usePlatformShellData(false);
+  const { platformSettings } = usePlatformShellData(false, false);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">

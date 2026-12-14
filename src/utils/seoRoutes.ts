@@ -70,8 +70,24 @@ const SERVICE_PUBLIC_SUBPAGES = new Set([
   'privacy-policy',
 ]);
 
-const STATIC_OR_SYSTEM_EXTENSIONS =
-  /\.(?:js|mjs|css|map|json|png|jpg|jpeg|webp|gif|svg|ico|woff|woff2|ttf|txt|xml|webmanifest)$/i;
+const KNOWN_ROOT_STATIC_PATHS = new Set<string>([
+  '/robots.txt',
+  '/sitemap.xml',
+  '/llms.txt',
+  '/favicon.ico',
+  '/favicon.svg',
+  '/apple-touch-icon.png',
+  '/pwa-192x192.png',
+  '/pwa-512x512.png',
+  '/maskable-icon-512x512.png',
+  '/manifest.webmanifest',
+  '/sw.js',
+  '/registerSW.js',
+  '/registersw.js',
+]);
+
+const STATIC_BUNDLE_EXTENSIONS =
+  /\.(?:js|mjs|css|map|png|jpg|jpeg|webp|gif|svg|ico|woff|woff2|ttf|webmanifest)$/i;
 
 export function normalizePathname(rawPath: string): string {
   const pathOnly = String(rawPath || '/').split('?')[0].split('#')[0] || '/';
@@ -113,11 +129,11 @@ export function isKnownAppRoute(rawPath: string): boolean {
     lower.startsWith('/api/') ||
     lower === '/api' ||
     lower.startsWith('/assets/') ||
-    lower.startsWith('/.well-known/') ||
     lower.startsWith('/@') ||
     lower.startsWith('/src/') ||
     lower.startsWith('/node_modules/') ||
-    STATIC_OR_SYSTEM_EXTENSIONS.test(lower)
+    KNOWN_ROOT_STATIC_PATHS.has(lower) ||
+    STATIC_BUNDLE_EXTENSIONS.test(lower)
   ) {
     return true;
   }

@@ -13,6 +13,7 @@ import { DynamicSeoHead } from '../components/common/DynamicSeoHead';
 import { PublicNavbar } from '../platform/components/PublicNavbar';
 import { PlatformFooter } from '../platform/components/ShowcaseAndPricingSection';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { usePublicWebMcpTools } from '../utils/webmcp';
 
 interface PlatformLegalPageProps {
   type: 'privacy' | 'terms';
@@ -23,6 +24,8 @@ export const PlatformLegalPage: React.FC<PlatformLegalPageProps> = ({ type }) =>
     DEFAULT_PLATFORM_SETTINGS
   );
   const [loading, setLoading] = useState(true);
+
+  usePublicWebMcpTools({ enabled: true });
 
   useEffect(() => {
     let active = true;

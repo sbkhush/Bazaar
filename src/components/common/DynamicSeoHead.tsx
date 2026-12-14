@@ -63,6 +63,25 @@ function upsertCanonical(href?: string) {
   link.setAttribute('href', href);
 }
 
+function upsertAgentLink(rel: string, href?: string, type?: string) {
+  if (typeof document === 'undefined') return;
+  const selector = type
+    ? `link[rel="${rel}"][type="${type}"]`
+    : `link[rel="${rel}"]`;
+  let link = document.head.querySelector(selector) as HTMLLinkElement | null;
+  if (!href) {
+    if (link) link.remove();
+    return;
+  }
+  if (!link) {
+    link = document.createElement('link');
+    link.setAttribute('rel', rel);
+    if (type) link.setAttribute('type', type);
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', href);
+}
+
 function upsertJsonLd(data?: Record<string, any>, scriptId = 'dynamic-seo-jsonld') {
   if (typeof document === 'undefined') return;
   let script = document.head.querySelector(`script#${scriptId}`) as HTMLScriptElement | null;
@@ -79,7 +98,7 @@ function upsertJsonLd(data?: Record<string, any>, scriptId = 'dynamic-seo-jsonld
   script.textContent = JSON.stringify(data);
 }
 
-export function applySeoTagsToDocument(tags: GeneratedSeoTags): void {
+export function applySeoTagsToDocument(tags: GeneratedSeoTags, isPlatformPublic = false): void {
   if (typeof document === 'undefined') return;
   document.title = tags.title;
 
@@ -90,6 +109,15 @@ export function applySeoTagsToDocument(tags: GeneratedSeoTags): void {
     tags.noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'
   );
   upsertCanonical(tags.noindex ? undefined : tags.canonicalUrl);
+  upsertAgentLink(
+    'describedby',
+    isPlatformPublic && !tags.noindex ? 'https://sbkhush.com/llms.txt' : undefined
+  );
+  upsertAgentLink(
+    'alternate',
+    isPlatformPublic && !tags.noindex ? tags.canonicalUrl : undefined,
+    'text/markdown'
+  );
 
   // OpenGraph Tags
   upsertMeta('property', 'og:type', tags.ogType);
@@ -166,7 +194,7 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
             noindex: effectiveNoindex,
           });
 
-    applySeoTagsToDocument(tags);
+    applySeoTagsToDocument(tags, mode === 'platform');
   }, [
     mode,
     effectiveNoindex,
@@ -192,6 +220,7 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
     platformSettings?.canonicalDomain,
     platformSettings?.supportEmail,
     platformSettings?.supportPhone,
+    platformSettings?.socialLinks,
     product?.id,
     product?.title,
     product?.regularPrice,

@@ -1,6 +1,7 @@
 import { PlatformSettings, Product, ShopPublic, StoreSettings, SubscriptionPlan } from '../types';
 import { DEFAULT_SUBSCRIPTION_PLANS } from '../data/seedData';
 import { BRAND } from '../config/brand';
+import { getConfiguredSocialLinks } from './socialLinks';
 
 export interface BreadcrumbItem {
   name: string;
@@ -262,14 +263,9 @@ export function buildPlatformSeoTags(
   const rawPhone = (platformSettings?.supportPhone || '').trim();
   const safePhone = rawPhone && !PLACEHOLDER_PHONE_VALUES.has(rawPhone) ? rawPhone : undefined;
 
-  const sameAs: string[] = [];
-  if (platformSettings?.socialLinks) {
-    for (const val of Object.values(platformSettings.socialLinks)) {
-      if (typeof val === 'string' && /^https?:\/\//i.test(val.trim())) {
-        sameAs.push(val.trim());
-      }
-    }
-  }
+  const sameAs = getConfiguredSocialLinks(platformSettings?.socialLinks)
+    .filter((entry) => entry.platform !== 'whatsapp')
+    .map((entry) => entry.url);
 
   const activePlans = (options.plans && options.plans.length > 0 ? options.plans : DEFAULT_SUBSCRIPTION_PLANS)
     .filter((p) => p.isActive !== false);

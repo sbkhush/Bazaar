@@ -40,7 +40,7 @@ export const Hero3DShowcase: React.FC<{ announcement?: string }> = ({ announceme
             </p>
 
             <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] text-[#0F172A] text-balance">
-              Ecommerce Management Software for Online Stores &amp; POS Counters.
+              SB Khush – Smart Business &amp; Shop Management Platform
             </h1>
 
             <p className="text-base sm:text-lg text-[#475569] leading-relaxed max-w-xl">

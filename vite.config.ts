@@ -15,7 +15,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'robots.txt', 'sitemap.xml'],
+        includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'robots.txt', 'sitemap.xml', 'llms.txt'],
         manifest: {
           id: normalizedBase,
           name: 'SB Khush — Multi-Tenant Commerce & Business Cloud',
@@ -48,7 +48,14 @@ export default defineConfig(() => {
         },
         workbox: {
           navigateFallback: `${normalizedBase}index.html`,
-          navigateFallbackDenylist: [/^\/api\//, /\/firebase-messaging-sw\.js$/],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /\/firebase-messaging-sw\.js$/,
+            /^\/llms\.txt$/,
+            /^\/robots\.txt$/,
+            /^\/sitemap\.xml$/,
+            /^\/\.well-known\//,
+          ],
           maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           runtimeCaching: [
             {

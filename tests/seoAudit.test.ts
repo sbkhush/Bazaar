@@ -4,6 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { buildPlatformSeoTags, buildShopSeoTags } from '../src/utils/seo';
 import { isKnownAppRoute, isNoIndexPath } from '../src/utils/seoRoutes';
 import {
+  buildAgentLinkHeader,
+  renderPublicPageMarkdown,
+  wantsMarkdownResponse,
+} from '../src/utils/publicMarkdown';
+import {
+  isWebMcpSupported,
+  PUBLIC_WEBMCP_TOOL_NAMES,
+  registerPublicWebMcpTools,
+} from '../src/utils/webmcp';
+import {
   getMeasurementId,
   initAnalytics,
   trackBeginCheckout,
@@ -39,8 +49,9 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(types).toContain('SoftwareApplication');
   });
 
-  it('configures robots.txt with public allows, private disallows, and sitemap reference', () => {
+  it('configures robots.txt with public allows, private disallows, Content-Signal, and sitemap reference', () => {
     const robots = fs.readFileSync(path.join(ROOT, 'public/robots.txt'), 'utf-8');
+    expect(robots).toContain('Content-Signal: search=yes, ai-train=no');
     expect(robots).toContain('Allow: /features');
     expect(robots).toContain('Allow: /pricing');
     expect(robots).toContain('Allow: /about');
@@ -234,5 +245,132 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
 
     const { getCachedActiveSubscriptionPlans } = await import('../src/services/platformService');
     expect(getCachedActiveSubscriptionPlans()).toEqual([]);
+  });
+
+  it('publishes /public/llms.txt in exact Markdown format with main and legal page links', () => {
+    const llms = fs.readFileSync(path.join(ROOT, 'public/llms.txt'), 'utf-8');
+    expect(llms).toContain('# SB Khush');
+    expect(llms).toContain(
+      '> SB Khush is a smart business and shop management platform that helps businesses manage their operations digitally.'
+    );
+    expect(llms).toContain('## Main Pages');
+    expect(llms).toContain('[Homepage](https://sbkhush.com/)');
+    expect(llms).toContain('[Features](https://sbkhush.com/features)');
+    expect(llms).toContain('[Pricing](https://sbkhush.com/pricing)');
+    expect(llms).toContain('[About](https://sbkhush.com/about)');
+    expect(llms).toContain('[Contact](https://sbkhush.com/contact)');
+    expect(llms).toContain('[FAQ](https://sbkhush.com/faq)');
+    expect(llms).toContain('## Legal Pages');
+    expect(llms).toContain('[Privacy Policy](https://sbkhush.com/privacy-policy)');
+    expect(llms).toContain('[Terms and Conditions](https://sbkhush.com/terms-and-conditions)');
+  });
+
+  it('uses exact requested homepage H1 and exposes About, Contact, Privacy, and Terms footer links', () => {
+    const heroSrc = fs.readFileSync(path.join(ROOT, 'src/platform/components/Hero3DShowcase.tsx'), 'utf-8');
+    const showcaseSrc = fs.readFileSync(
+      path.join(ROOT, 'src/platform/components/ShowcaseAndPricingSection.tsx'),
+      'utf-8'
+    );
+
+    expect(heroSrc).toContain('SB Khush – Smart Business &amp; Shop Management Platform');
+    expect((heroSrc.match(/<h1[\s>]/g) || []).length).toBe(1);
+    expect(showcaseSrc).toContain('to="/about"');
+    expect(showcaseSrc).toContain('to="/contact"');
+    expect(showcaseSrc).toContain('to="/privacy-policy"');
+    expect(showcaseSrc).toContain('to="/terms-and-conditions"');
+  });
+
+  it('filters Organization.sameAs strictly to verified social profiles and ignores placeholders', () => {
+    const withPlaceholder = buildPlatformSeoTags({
+      canonicalUrl: 'https://sbkhush.com/',
+      platformSettings: {
+        socialLinks: {
+          facebook: 'https://facebook.com',
+          instagram: 'https://instagram.com/sbkhush.official',
+          youtube: 'https://youtube.com/@sbkhush',
+          whatsapp: 'https://wa.me/923001234567',
+        },
+      },
+    });
+    const org = withPlaceholder.extraJsonLd?.['@graph']?.find(
+      (n: any) => n['@type'] === 'Organization'
+    );
+    expect(org?.sameAs).toEqual([
+      'https://instagram.com/sbkhush.official',
+      'https://youtube.com/@sbkhush',
+    ]);
+
+    const withoutSocial = buildPlatformSeoTags({
+      canonicalUrl: 'https://sbkhush.com/',
+      platformSettings: { socialLinks: {} },
+    });
+    const orgEmpty = withoutSocial.extraJsonLd?.['@graph']?.find(
+      (n: any) => n['@type'] === 'Organization'
+    );
+    expect(orgEmpty?.sameAs).toBeUndefined();
+  });
+
+  it('negotiates Markdown only when requested and advertises RFC 8288 Link headers', () => {
+    expect(wantsMarkdownResponse('text/markdown')).toBe(true);
+    expect(wantsMarkdownResponse('text/markdown, text/html;q=0.9')).toBe(true);
+    expect(wantsMarkdownResponse('text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8')).toBe(false);
+    expect(wantsMarkdownResponse('')).toBe(false);
+
+    const homeMd = renderPublicPageMarkdown('/');
+    expect(homeMd).toContain('# SB Khush – Smart Business & Shop Management Platform');
+    expect(homeMd).toContain('https://sbkhush.com/llms.txt');
+    expect(renderPublicPageMarkdown('/pricing')).toContain('Active Subscription Plans');
+    expect(renderPublicPageMarkdown('/dashboard')).toBeNull();
+
+    const linkHeader = buildAgentLinkHeader('/features');
+    expect(linkHeader).toContain('<https://sbkhush.com/llms.txt>; rel="describedby"; type="text/plain"');
+    expect(linkHeader).toContain('<https://sbkhush.com/features>; rel="alternate"; type="text/markdown"');
+  });
+
+  it('registers read-only WebMCP tools via document.modelContext and falls back cleanly on unsupported browsers', async () => {
+    const webmcpSrc = fs.readFileSync(path.join(ROOT, 'src/utils/webmcp.ts'), 'utf-8');
+    expect(webmcpSrc).toContain('document');
+    expect(webmcpSrc).not.toContain('navigator.modelContext');
+
+    // Unsupported environment (Node / non-WebMCP browser)
+    expect(isWebMcpSupported()).toBe(false);
+    const fallbackResult = await registerPublicWebMcpTools();
+    expect(fallbackResult).toEqual({ supported: false, registeredTools: [] });
+
+    // Mocked modern document.modelContext browser support
+    const registered: any[] = [];
+    const prevDoc = (globalThis as any).document;
+    (globalThis as any).document = {
+      modelContext: {
+        registerTool: async (tool: any) => {
+          registered.push(tool);
+        },
+      },
+    };
+    try {
+      expect(isWebMcpSupported()).toBe(true);
+      const res = await registerPublicWebMcpTools();
+      expect(res.supported).toBe(true);
+      expect(res.registeredTools).toEqual([...PUBLIC_WEBMCP_TOOL_NAMES]);
+      expect(registered.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+      expect(registered.every((t) => t.annotations?.consequentialHint === false)).toBe(true);
+
+      const pricingTool = registered.find((t) => t.name === 'sbkhush_get_pricing_plans');
+      const pricingPayload = await pricingTool.execute({ billingCycle: 'monthly' });
+      expect(pricingPayload.currency).toBe('PKR');
+      expect(pricingPayload.plans.length).toBeGreaterThanOrEqual(1);
+    } finally {
+      if (prevDoc === undefined) {
+        delete (globalThis as any).document;
+      } else {
+        (globalThis as any).document = prevDoc;
+      }
+    }
+  });
+
+  it('does not publish a fake MCP server card and ensures unknown .well-known paths return 404', () => {
+    expect(fs.existsSync(path.join(ROOT, 'public/.well-known/mcp/server-card.json'))).toBe(false);
+    expect(isKnownAppRoute('/.well-known/mcp/server-card.json')).toBe(false);
+    expect(isKnownAppRoute('/nonexistent-agent-probe')).toBe(false);
   });
 });

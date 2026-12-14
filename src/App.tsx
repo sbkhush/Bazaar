@@ -77,6 +77,15 @@ const RouteSeoAndAnalyticsBridge: React.FC = () => {
 
       const jsonLd = document.head.querySelector('script#dynamic-seo-jsonld');
       if (jsonLd) jsonLd.remove();
+
+      const jsonLdGraph = document.head.querySelector('script#dynamic-seo-jsonld-graph');
+      if (jsonLdGraph) jsonLdGraph.remove();
+
+      const describedBy = document.head.querySelector('link[rel="describedby"]');
+      if (describedBy) describedBy.remove();
+
+      const mdAlternate = document.head.querySelector('link[rel="alternate"][type="text/markdown"]');
+      if (mdAlternate) mdAlternate.remove();
     }
 
     if (typeof window !== 'undefined') {

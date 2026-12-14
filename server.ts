@@ -8,7 +8,16 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import firebaseConfig from './firebase-applet-config.json';
-import { isKnownAppRoute, isNoIndexPath } from './src/utils/seoRoutes';
+import { isKnownAppRoute, isNoIndexPath, normalizePathname } from './src/utils/seoRoutes';
+import {
+  buildAgentLinkHeader,
+  getCanonicalPublicPath,
+  PUBLIC_MARKDOWN_ROUTES,
+  renderPublicPageMarkdown,
+  wantsMarkdownResponse,
+} from './src/utils/publicMarkdown';
+import { getConfiguredSocialLinks } from './src/utils/socialLinks';
+import type { PlatformSettings, SubscriptionPlan } from './src/types';
 import { db } from './src/firebase/config';
 import {
   collection,
@@ -323,6 +332,119 @@ async function startServer() {
     if (!filePath) return res.status(404).type('text/plain').send('Not found');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     return res.type('application/xml; charset=utf-8').sendFile(filePath);
+  });
+
+  app.get('/llms.txt', (_req, res) => {
+    const filePath = resolvePublicFile('llms.txt');
+    if (!filePath) return res.status(404).type('text/plain').send('Not found');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    return res.type('text/plain; charset=utf-8').sendFile(filePath);
+  });
+
+  const PLACEHOLDER_PUBLIC_PHONES = new Set([
+    '+92 300 0000000',
+    '+923000000000',
+    '03000000000',
+    '0300 0000000',
+  ]);
+  let cachedPublicPlatformData: {
+    expiresAt: number;
+    platformSettings: PlatformSettings | null;
+    plans: SubscriptionPlan[];
+  } | null = null;
+
+  const getCachedPublicPlatformData = async (): Promise<{
+    platformSettings: PlatformSettings | null;
+    plans: SubscriptionPlan[];
+  }> => {
+    const now = Date.now();
+    if (cachedPublicPlatformData && cachedPublicPlatformData.expiresAt > now) {
+      return {
+        platformSettings: cachedPublicPlatformData.platformSettings,
+        plans: cachedPublicPlatformData.plans,
+      };
+    }
+
+    const timeoutFallback = new Promise<{
+      platformSettings: PlatformSettings | null;
+      plans: SubscriptionPlan[];
+    }>((resolve) =>
+      setTimeout(() => resolve({ platformSettings: null, plans: [] }), 1500)
+    );
+
+    const fetchTask = (async () => {
+      try {
+        const [stg, rawPlans] = await Promise.all([
+          restGetDoc<PlatformSettings>(['platform_settings', 'general']).catch(() => null),
+          restListCollection<SubscriptionPlan>(['platform_plans']).catch(() => []),
+        ]);
+        const plans = (Array.isArray(rawPlans) ? rawPlans : [])
+          .filter((p) => p && p.isActive !== false)
+          .sort((a, b) => (a.monthlyPrice ?? 0) - (b.monthlyPrice ?? 0));
+        cachedPublicPlatformData = {
+          expiresAt: Date.now() + 60_000,
+          platformSettings: stg,
+          plans,
+        };
+        return { platformSettings: stg, plans };
+      } catch {
+        return { platformSettings: null, plans: [] };
+      }
+    })();
+
+    return Promise.race([fetchTask, timeoutFallback]);
+  };
+
+  // AI Agent discovery: RFC 8288 Link headers, Markdown negotiation, and real 404 on unserved /.well-known/*
+  app.use(async (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      return next();
+    }
+    if (
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/assets') ||
+      req.path.startsWith('/@') ||
+      req.path.startsWith('/src/') ||
+      req.path.startsWith('/node_modules/')
+    ) {
+      return next();
+    }
+
+    if (req.path.startsWith('/.well-known/')) {
+      const relWellKnown = req.path.replace(/^\/+/, '');
+      const realStaticFile = !relWellKnown.includes('..') ? resolvePublicFile(relWellKnown) : null;
+      if (!realStaticFile) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        res.setHeader('Cache-Control', 'no-cache');
+        if (req.path.endsWith('.json')) {
+          return res.status(404).json({ error: 'Not Found' });
+        }
+        return res.status(404).type('text/plain; charset=utf-8').send('404 Not Found');
+      }
+      return next();
+    }
+
+    const normalizedPath = normalizePathname(req.path).toLowerCase();
+    if (PUBLIC_MARKDOWN_ROUTES.has(normalizedPath)) {
+      res.setHeader('Vary', 'Accept');
+      res.setHeader('Link', buildAgentLinkHeader(req.path));
+
+      if (wantsMarkdownResponse(req.headers.accept)) {
+        const publicData = await getCachedPublicPlatformData();
+        const markdown = renderPublicPageMarkdown(req.path, {
+          platformSettings: publicData.platformSettings,
+          plans: publicData.plans.length > 0 ? publicData.plans : undefined,
+        });
+        if (markdown) {
+          res.setHeader('Cache-Control', 'public, max-age=300');
+          res.status(200).type('text/markdown; charset=utf-8');
+          if (req.method === 'HEAD') return res.end();
+          return res.send(markdown);
+        }
+      }
+    }
+
+    return next();
   });
 
   // Strict CORS allowlist for GitHub Pages frontend, sbkhush.com domains, and localhost dev
@@ -4441,16 +4563,79 @@ Format cleanly in markdown with:
     }
   });
 
-  const applySeoHtmlMutations = (rawHtml: string, reqPath: string, isMissing: boolean): string => {
+  const applySeoHtmlMutations = (
+    rawHtml: string,
+    reqPath: string,
+    isMissing: boolean,
+    liveMeta?: { platformSettings: PlatformSettings | null; plans: SubscriptionPlan[] }
+  ): string => {
     let html = rawHtml;
+    const normalizedPath = normalizePathname(reqPath).toLowerCase();
     if (isMissing || isNoIndexPath(reqPath)) {
       html = html.replace(
         /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
         '<meta name="robots" content="noindex, nofollow" />'
       );
       html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, '');
+      html = html.replace(/<link\s+rel="describedby"\s+href="[^"]*"\s*\/?>/i, '');
+      html = html.replace(/<link\s+rel="alternate"\s+type="text\/markdown"\s+href="[^"]*"\s*\/?>/i, '');
       html = html.replace(/<script id="dynamic-seo-jsonld" type="application\/ld\+json">[\s\S]*?<\/script>/i, '');
+      html = html.replace(/<script id="dynamic-seo-jsonld-graph" type="application\/ld\+json">[\s\S]*?<\/script>/i, '');
+    } else {
+      if (PUBLIC_MARKDOWN_ROUTES.has(normalizedPath)) {
+        const canonicalPath = getCanonicalPublicPath(reqPath);
+        const routeUrl = `https://sbkhush.com${canonicalPath === '/' ? '/' : canonicalPath}`;
+        html = html.replace(
+          /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+          `<link rel="canonical" href="${routeUrl}" />`
+        );
+        html = html.replace(
+          /<link\s+rel="alternate"\s+type="text\/markdown"\s+href="[^"]*"\s*\/?>/i,
+          `<link rel="alternate" type="text/markdown" href="${routeUrl}" />`
+        );
+      } else {
+        html = html.replace(/<link\s+rel="describedby"\s+href="[^"]*"\s*\/?>/i, '');
+        html = html.replace(/<link\s+rel="alternate"\s+type="text\/markdown"\s+href="[^"]*"\s*\/?>/i, '');
+      }
+
+      const stg = liveMeta?.platformSettings;
+      if (stg) {
+        const verifiedSameAs = getConfiguredSocialLinks(stg.socialLinks)
+          .filter((entry) => entry.platform !== 'whatsapp')
+          .map((entry) => entry.url);
+        const rawPhone = String(stg.supportPhone || '').trim();
+        const validPhone =
+          rawPhone && !PLACEHOLDER_PUBLIC_PHONES.has(rawPhone) ? rawPhone : undefined;
+
+        if (verifiedSameAs.length > 0 || validPhone) {
+          html = html.replace(
+            /(<script id="dynamic-seo-jsonld" type="application\/ld\+json">)([\s\S]*?)(<\/script>)/i,
+            (fullMatch, openTag, jsonText, closeTag) => {
+              try {
+                const parsed = JSON.parse(jsonText);
+                const orgNode = Array.isArray(parsed?.['@graph'])
+                  ? parsed['@graph'].find((n: any) => n?.['@type'] === 'Organization')
+                  : null;
+                if (orgNode) {
+                  if (verifiedSameAs.length > 0) orgNode.sameAs = verifiedSameAs;
+                  if (validPhone) {
+                    orgNode.telephone = validPhone;
+                    if (orgNode.contactPoint && typeof orgNode.contactPoint === 'object') {
+                      orgNode.contactPoint.telephone = validPhone;
+                    }
+                  }
+                  return `${openTag}${JSON.stringify(parsed)}${closeTag}`;
+                }
+              } catch {
+                // Keep static JSON-LD intact if parsing fails
+              }
+              return fullMatch;
+            }
+          );
+        }
+      }
     }
+
     if (isMissing) {
       html = html.replace(
         /<title>[\s\S]*?<\/title>/i,
@@ -4483,7 +4668,7 @@ Format cleanly in markdown with:
       })
     );
 
-    app.get('*', (req, res) => {
+    app.get('*', async (req, res) => {
       if (req.path.startsWith('/api')) {
         return res.status(404).json({ error: 'API route not found' });
       }
@@ -4496,7 +4681,11 @@ Format cleanly in markdown with:
       if (!cachedIndexHtml) {
         return res.status(isMissing ? 404 : 200).sendFile(distIndexPath);
       }
-      const renderedHtml = applySeoHtmlMutations(cachedIndexHtml, req.path, isMissing);
+      const liveMeta =
+        !isMissing && !isNoIndexPath(req.path) && PUBLIC_MARKDOWN_ROUTES.has(normalizePathname(req.path).toLowerCase())
+          ? await getCachedPublicPlatformData()
+          : undefined;
+      const renderedHtml = applySeoHtmlMutations(cachedIndexHtml, req.path, isMissing, liveMeta);
       return res.status(isMissing ? 404 : 200).type('html').send(renderedHtml);
     });
   } else {
