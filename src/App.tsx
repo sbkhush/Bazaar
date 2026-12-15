@@ -87,6 +87,10 @@ const RouteSeoAndAnalyticsBridge: React.FC = () => {
 
       const mdAlternate = document.head.querySelector('link[rel="alternate"][type="text/markdown"]');
       if (mdAlternate) mdAlternate.remove();
+
+      document.head
+        .querySelectorAll('link[data-seo-hreflang="true"], link[rel="alternate"][hreflang]')
+        .forEach((node) => node.remove());
     }
 
     if (typeof window !== 'undefined') {
@@ -114,6 +118,19 @@ const PlatformAboutPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'P
 const PlatformContactPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'PlatformContactPage');
 const PlatformFaqPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'PlatformFaqPage');
 const PlatformNotFoundPage = lazyNamed(() => import('./pages/PlatformSeoPages'), 'PlatformNotFoundPage');
+const SeoSolutionsHubPage = lazyNamed(() => import('./pages/SeoSolutionsPages'), 'SeoSolutionsHubPage');
+const SeoSolutionDetailPage = lazyNamed(() => import('./pages/SeoSolutionsPages'), 'SeoSolutionDetailPage');
+const SeoCitiesHubPage = lazyNamed(() => import('./pages/SeoCitiesPages'), 'SeoCitiesHubPage');
+const SeoCityDetailPage = lazyNamed(() => import('./pages/SeoCitiesPages'), 'SeoCityDetailPage');
+const BusinessSoftwareHubPage = lazyNamed(() => import('./pages/BusinessSoftwarePages'), 'BusinessSoftwareHubPage');
+const BusinessSoftwareProvincePage = lazyNamed(() => import('./pages/BusinessSoftwarePages'), 'BusinessSoftwareProvincePage');
+const BusinessSoftwareLocationPage = lazyNamed(() => import('./pages/BusinessSoftwarePages'), 'BusinessSoftwareLocationPage');
+const BusinessSoftwareCategoryLocationPage = lazyNamed(() => import('./pages/BusinessSoftwarePages'), 'BusinessSoftwareCategoryLocationPage');
+const SeoGuidesHubPage = lazyNamed(() => import('./pages/SeoGuidesPages'), 'SeoGuidesHubPage');
+const SeoGuideDetailPage = lazyNamed(() => import('./pages/SeoGuidesPages'), 'SeoGuideDetailPage');
+const MultilingualSeoPage = lazyNamed<
+  React.ComponentType<{ localeSlug: 'en' | 'ur' | 'roman-urdu'; subPageKey: 'home' | 'features' | 'pricing' | 'about' | 'contact' | 'faq' }>
+>(() => import('./pages/MultilingualSeoPages'), 'MultilingualSeoPage');
 const PlatformLegalPage = lazyNamed<React.ComponentType<{ type: 'privacy' | 'terms' }>>(
   () => import('./pages/PlatformLegalPage'),
   'PlatformLegalPage'
@@ -130,6 +147,7 @@ const SuperAdminAnalyticsPage = lazyNamed(() => import('./superadmin/SuperAdminA
 const SuperAdminSupportPage = lazyNamed(() => import('./superadmin/SuperAdminSupportPage'), 'SuperAdminSupportPage');
 const SuperAdminAuditLogsPage = lazyNamed(() => import('./superadmin/SuperAdminAuditLogsPage'), 'SuperAdminAuditLogsPage');
 const SuperAdminSettingsPage = lazyNamed(() => import('./superadmin/SuperAdminSettingsPage'), 'SuperAdminSettingsPage');
+const SuperAdminSeoLocationsPage = lazyNamed(() => import('./superadmin/SuperAdminSeoLocationsPage'), 'SuperAdminSeoLocationsPage');
 const SalesOverviewPage = lazyNamed(() => import('./superadmin/sales/SalesOverviewPage'), 'SalesOverviewPage');
 const SalesPortalAccessPage = lazyNamed(() => import('./superadmin/sales/SalesPortalAccessPage'), 'SalesPortalAccessPage');
 const SalesMembersPage = lazyNamed<React.ComponentType<{ defaultCreateOpen?: boolean }>>(
@@ -508,6 +526,34 @@ export default function App() {
               <Route path="/about" element={<PlatformAboutPage />} />
               <Route path="/contact" element={<PlatformContactPage />} />
               <Route path="/faq" element={<PlatformFaqPage />} />
+              <Route path="/solutions" element={<SeoSolutionsHubPage />} />
+              <Route path="/solutions/:slug" element={<SeoSolutionDetailPage />} />
+              <Route path="/cities" element={<SeoCitiesHubPage />} />
+              <Route path="/cities/:citySlug" element={<SeoCityDetailPage />} />
+              <Route path="/business-software" element={<BusinessSoftwareHubPage />} />
+              <Route path="/business-software/:provinceSlug" element={<BusinessSoftwareProvincePage />} />
+              <Route path="/business-software/:provinceSlug/:locationSlug" element={<BusinessSoftwareLocationPage />} />
+              <Route path="/business-software/:provinceSlug/:locationSlug/:categorySlug" element={<BusinessSoftwareCategoryLocationPage />} />
+              <Route path="/guides" element={<SeoGuidesHubPage />} />
+              <Route path="/guides/:slug" element={<SeoGuideDetailPage />} />
+              <Route path="/en" element={<MultilingualSeoPage localeSlug="en" subPageKey="home" />} />
+              <Route path="/en/features" element={<MultilingualSeoPage localeSlug="en" subPageKey="features" />} />
+              <Route path="/en/pricing" element={<MultilingualSeoPage localeSlug="en" subPageKey="pricing" />} />
+              <Route path="/en/about" element={<MultilingualSeoPage localeSlug="en" subPageKey="about" />} />
+              <Route path="/en/contact" element={<MultilingualSeoPage localeSlug="en" subPageKey="contact" />} />
+              <Route path="/en/faq" element={<MultilingualSeoPage localeSlug="en" subPageKey="faq" />} />
+              <Route path="/ur" element={<MultilingualSeoPage localeSlug="ur" subPageKey="home" />} />
+              <Route path="/ur/features" element={<MultilingualSeoPage localeSlug="ur" subPageKey="features" />} />
+              <Route path="/ur/pricing" element={<MultilingualSeoPage localeSlug="ur" subPageKey="pricing" />} />
+              <Route path="/ur/about" element={<MultilingualSeoPage localeSlug="ur" subPageKey="about" />} />
+              <Route path="/ur/contact" element={<MultilingualSeoPage localeSlug="ur" subPageKey="contact" />} />
+              <Route path="/ur/faq" element={<MultilingualSeoPage localeSlug="ur" subPageKey="faq" />} />
+              <Route path="/roman-urdu" element={<MultilingualSeoPage localeSlug="roman-urdu" subPageKey="home" />} />
+              <Route path="/roman-urdu/features" element={<MultilingualSeoPage localeSlug="roman-urdu" subPageKey="features" />} />
+              <Route path="/roman-urdu/pricing" element={<MultilingualSeoPage localeSlug="roman-urdu" subPageKey="pricing" />} />
+              <Route path="/roman-urdu/about" element={<MultilingualSeoPage localeSlug="roman-urdu" subPageKey="about" />} />
+              <Route path="/roman-urdu/contact" element={<MultilingualSeoPage localeSlug="roman-urdu" subPageKey="contact" />} />
+              <Route path="/roman-urdu/faq" element={<MultilingualSeoPage localeSlug="roman-urdu" subPageKey="faq" />} />
               <Route path="/register" element={<RegisterShopPage />} />
               <Route path="/merchant/register" element={<RegisterShopPage />} />
               <Route path="/login" element={<LoginPage />} />
@@ -568,6 +614,7 @@ export default function App() {
                   <Route path="analytics" element={<SuperAdminAnalyticsPage />} />
                   <Route path="support" element={<SuperAdminSupportPage />} />
                   <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />
+                  <Route path="seo-locations" element={<SuperAdminSeoLocationsPage />} />
                   <Route path="settings" element={<SuperAdminSettingsPage />} />
                   <Route path="sales" element={<SalesOverviewPage />} />
                   <Route path="sales/portal" element={<SalesPortalAccessPage />} />

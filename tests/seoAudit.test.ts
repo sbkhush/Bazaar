@@ -20,9 +20,29 @@ import {
   trackContactSubmission,
   trackLogin,
   trackPurchase,
+  trackSeoLandingCta,
   trackSignUp,
   trackSubscriptionSelection,
 } from '../src/utils/analytics';
+import { SEO_SOLUTIONS } from '../src/data/seoSolutionsData';
+import {
+  ALL_PAKISTAN_LOCATION_NODES,
+  ALL_PAKISTAN_PROVINCES,
+  buildCategoryLocationPath,
+  buildLocationPath,
+  buildProvincePath,
+  getIndexEligibleLocations,
+  resolveLegacyCityRedirectPath,
+} from '../src/data/pakistanHierarchy';
+import {
+  FEATURED_CATEGORY_LOCATION_COMBOS,
+  SEO_BUSINESS_CATEGORIES,
+  resolveCategoryLocationPageData,
+} from '../src/data/seoCategoryLocationData';
+import { SEO_GUIDES } from '../src/data/seoGuidesData';
+import { getHreflangAlternatesForSubPage, MULTILINGUAL_SEO_PAGES } from '../src/data/seoMultilingualData';
+import { applyStaticSeoHtmlMutations, getAllStaticPrerenderPaths } from '../src/utils/seoStaticHtml';
+import { isKnownBusinessType } from '../src/config/industryConfig';
 
 const ROOT = process.cwd();
 
@@ -66,11 +86,43 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(robots).toContain('Sitemap: https://sbkhush.com/sitemap.xml');
   });
 
-  it('configures sitemap.xml with lastmod dates and excludes noindex routes', () => {
-    const sitemap = fs.readFileSync(path.join(ROOT, 'public/sitemap.xml'), 'utf-8');
-    const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  it('configures modular sitemapindex & sub-sitemaps for all platform, industry, quality-gated Pakistan locations, guides, and multilingual URLs', () => {
+    const sitemapIndex = fs.readFileSync(path.join(ROOT, 'public/sitemap.xml'), 'utf-8');
+    expect(sitemapIndex).toContain('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
 
-    expect(urls).toEqual([
+    const childSitemapNames = [
+      'sitemap-core.xml',
+      'sitemap-industries.xml',
+      'sitemap-locations.xml',
+      'sitemap-guides.xml',
+      'sitemap-multilingual.xml',
+    ];
+    for (const name of childSitemapNames) {
+      expect(sitemapIndex).toContain(`https://sbkhush.com/${name}`);
+      expect(fs.existsSync(path.join(ROOT, 'public', name))).toBe(true);
+    }
+
+    const coreXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-core.xml'), 'utf-8');
+    const industriesXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-industries.xml'), 'utf-8');
+    const locationsXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-locations.xml'), 'utf-8');
+    const guidesXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-guides.xml'), 'utf-8');
+    const multiXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-multilingual.xml'), 'utf-8');
+
+    const extractUrls = (xml: string) => [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+    const allUrls = [
+      ...extractUrls(coreXml),
+      ...extractUrls(industriesXml),
+      ...extractUrls(locationsXml),
+      ...extractUrls(guidesXml),
+      ...extractUrls(multiXml),
+    ];
+
+    expect(coreXml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    expect(multiXml).toContain('xhtml:link rel="alternate" hreflang="ur"');
+    expect(multiXml).toContain('xhtml:link rel="alternate" hreflang="ur-Latn"');
+    expect(allUrls.length).toBe(getAllStaticPrerenderPaths().length);
+
+    const expectedCore = [
       'https://sbkhush.com/',
       'https://sbkhush.com/features',
       'https://sbkhush.com/pricing',
@@ -79,16 +131,45 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
       'https://sbkhush.com/faq',
       'https://sbkhush.com/privacy-policy',
       'https://sbkhush.com/terms-and-conditions',
-    ]);
+      'https://sbkhush.com/solutions',
+      'https://sbkhush.com/business-software',
+      'https://sbkhush.com/guides',
+    ];
+    for (const u of expectedCore) {
+      expect(allUrls).toContain(u);
+    }
+    for (const s of SEO_SOLUTIONS) {
+      expect(allUrls).toContain(`https://sbkhush.com/solutions/${s.slug}`);
+    }
+    for (const p of ALL_PAKISTAN_PROVINCES) {
+      expect(allUrls).toContain(`https://sbkhush.com${buildProvincePath(p.slug)}`);
+    }
+    for (const loc of getIndexEligibleLocations()) {
+      expect(allUrls).toContain(`https://sbkhush.com${buildLocationPath(loc.provinceSlug, loc.slug)}`);
+    }
+    for (const combo of FEATURED_CATEGORY_LOCATION_COMBOS) {
+      expect(allUrls).toContain(
+        `https://sbkhush.com${buildCategoryLocationPath(combo.provinceSlug, combo.locationSlug, combo.categorySlug)}`
+      );
+    }
+    // Thin, non-enriched location nodes must NOT be published in XML sitemaps
+    expect(locationsXml).not.toContain('/business-software/punjab/burewala');
+    expect(locationsXml).not.toContain('/business-software/balochistan/panjgur');
 
-    const lastmods = [...sitemap.matchAll(/<lastmod>(.*?)<\/lastmod>/g)].map((m) => m[1]);
-    expect(lastmods.length).toBe(urls.length);
-    expect(sitemap).not.toContain('/register');
-    expect(sitemap).not.toContain('/login');
-    expect(sitemap).not.toContain('/dashboard');
+    for (const g of SEO_GUIDES) {
+      expect(allUrls).toContain(`https://sbkhush.com/guides/${g.slug}`);
+    }
+    for (const m of MULTILINGUAL_SEO_PAGES) {
+      expect(allUrls).toContain(`https://sbkhush.com${m.path}`);
+    }
+
+    const joined = coreXml + industriesXml + locationsXml + guidesXml + multiXml;
+    expect(joined).not.toContain('/register');
+    expect(joined).not.toContain('/login');
+    expect(joined).not.toContain('/dashboard');
   });
 
-  it('classifies known routes vs real 404 paths accurately', () => {
+  it('classifies known routes vs real 404 paths accurately across All-Pakistan hierarchy', () => {
     expect(isKnownAppRoute('/')).toBe(true);
     expect(isKnownAppRoute('/features')).toBe(true);
     expect(isKnownAppRoute('/pricing')).toBe(true);
@@ -101,7 +182,31 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(isKnownAppRoute('/s/karachi-mart/product/prod-1')).toBe(true);
     expect(isKnownAppRoute('/s/karachi-mart/checkout')).toBe(true);
     expect(isKnownAppRoute('/gym/iron-house')).toBe(true);
+    expect(isKnownAppRoute('/solutions')).toBe(true);
+    expect(isKnownAppRoute('/solutions/online-store-builder-pakistan')).toBe(true);
+    expect(isKnownAppRoute('/business-software')).toBe(true);
+    expect(isKnownAppRoute('/business-software/punjab')).toBe(true);
+    expect(isKnownAppRoute('/business-software/gilgit-baltistan/gilgit')).toBe(true);
+    expect(isKnownAppRoute('/business-software/azad-jammu-kashmir/mirpur-ajk')).toBe(true);
+    expect(isKnownAppRoute('/business-software/punjab/chichawatni')).toBe(true);
+    expect(isKnownAppRoute('/business-software/punjab/burewala')).toBe(true);
+    expect(isKnownAppRoute('/business-software/punjab/rawalpindi/gym-management-software')).toBe(true);
+    expect(isKnownAppRoute('/business-software/punjab/lahore/clinic-management-software')).toBe(true);
+    expect(isKnownAppRoute('/business-software/sindh/karachi/car-wash-management-software')).toBe(true);
+    expect(isKnownAppRoute('/sitemap-locations.xml')).toBe(true);
+    expect(isKnownAppRoute('/cities')).toBe(true);
+    expect(isKnownAppRoute('/cities/karachi')).toBe(true);
+    expect(isKnownAppRoute('/guides')).toBe(true);
+    expect(isKnownAppRoute('/guides/how-to-start-online-store-pakistan-2026')).toBe(true);
+    expect(isKnownAppRoute('/ur')).toBe(true);
+    expect(isKnownAppRoute('/roman-urdu/pricing')).toBe(true);
 
+    expect(isKnownAppRoute('/solutions/nonexistent-solution-slug')).toBe(false);
+    expect(isKnownAppRoute('/business-software/nonexistent-province')).toBe(false);
+    expect(isKnownAppRoute('/business-software/punjab/nonexistent-city')).toBe(false);
+    expect(isKnownAppRoute('/business-software/punjab/lahore/invalid-category')).toBe(false);
+    expect(isKnownAppRoute('/cities/nonexistent-city')).toBe(false);
+    expect(isKnownAppRoute('/guides/missing-guide')).toBe(false);
     expect(isKnownAppRoute('/does-not-exist-404')).toBe(false);
     expect(isKnownAppRoute('/random/nested/missing-url')).toBe(false);
     expect(isKnownAppRoute('/s/karachi-mart/nonexistent-subpage')).toBe(false);
@@ -135,6 +240,11 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(isNoIndexPath('/about')).toBe(false);
     expect(isNoIndexPath('/contact')).toBe(false);
     expect(isNoIndexPath('/faq')).toBe(false);
+    expect(isNoIndexPath('/business-software')).toBe(false);
+    expect(isNoIndexPath('/business-software/punjab/chichawatni')).toBe(false);
+    expect(isNoIndexPath('/business-software/punjab/rawalpindi/gym-management-software')).toBe(false);
+    expect(isNoIndexPath('/business-software/punjab/burewala')).toBe(true);
+    expect(isNoIndexPath('/business-software/punjab/lahore/dairy-milk-shop-software')).toBe(true);
     expect(isNoIndexPath('/s/demo-shop')).toBe(false);
     expect(isNoIndexPath('/s/demo-shop/shop')).toBe(false);
     expect(isNoIndexPath('/s/demo-shop/product/item-1')).toBe(false);
@@ -372,5 +482,86 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(fs.existsSync(path.join(ROOT, 'public/.well-known/mcp/server-card.json'))).toBe(false);
     expect(isKnownAppRoute('/.well-known/mcp/server-card.json')).toBe(false);
     expect(isKnownAppRoute('/nonexistent-agent-probe')).toBe(false);
+  });
+
+  it('covers all 7 Pakistan administrative units, 20 categories, 20 solutions, 15 guides, and 18 multilingual pages without 13-city restrictions', () => {
+    expect(SEO_SOLUTIONS).toHaveLength(20);
+    expect(new Set(SEO_SOLUTIONS.map((s) => s.slug)).size).toBe(20);
+    expect(new Set(SEO_SOLUTIONS.map((s) => s.metaTitle)).size).toBe(20);
+    for (const sol of SEO_SOLUTIONS) {
+      expect(isKnownBusinessType(sol.businessType)).toBe(true);
+      expect(sol.h1.length).toBeGreaterThan(10);
+      expect(sol.metaDescription.length).toBeGreaterThan(50);
+    }
+
+    expect(ALL_PAKISTAN_PROVINCES).toHaveLength(7);
+    expect(ALL_PAKISTAN_LOCATION_NODES.length).toBeGreaterThanOrEqual(80);
+    expect(getIndexEligibleLocations().length).toBeGreaterThanOrEqual(20);
+    expect(SEO_BUSINESS_CATEGORIES.length).toBeGreaterThanOrEqual(19);
+    expect(resolveLegacyCityRedirectPath('karachi')).toBe('/business-software/sindh/karachi');
+    expect(resolveLegacyCityRedirectPath('mirpur')).toBe('/business-software/azad-jammu-kashmir/mirpur-ajk');
+
+    const rwpGym = resolveCategoryLocationPageData('punjab', 'rawalpindi', 'gym-management-software');
+    expect(rwpGym?.indexEligible).toBe(true);
+    expect(rwpGym?.h1).toContain('Gym Management Software in Rawalpindi');
+
+    const llms = fs.readFileSync(path.join(ROOT, 'public/llms.txt'), 'utf-8');
+    expect(llms).not.toContain('13 Pakistani City');
+    expect(llms).toContain('https://sbkhush.com/business-software');
+
+    expect(SEO_GUIDES).toHaveLength(15);
+    expect(new Set(SEO_GUIDES.map((g) => g.slug)).size).toBe(15);
+    expect(new Set(SEO_GUIDES.map((g) => g.metaTitle)).size).toBe(15);
+
+    expect(MULTILINGUAL_SEO_PAGES).toHaveLength(18);
+    expect(MULTILINGUAL_SEO_PAGES.filter((p) => p.dir === 'rtl')).toHaveLength(6);
+    expect(MULTILINGUAL_SEO_PAGES.filter((p) => p.langAttr === 'ur-Latn' && p.dir === 'ltr')).toHaveLength(6);
+    expect(getHreflangAlternatesForSubPage('home')).toHaveLength(4);
+    expect(() =>
+      trackSeoLandingCta({
+        sourceType: 'solution',
+        sourceSlug: 'digital-dukaan-pakistan',
+        ctaLabel: 'Launch Digital Dukaan',
+        targetPath: '/register?type=general_store',
+      })
+    ).not.toThrow();
+  });
+
+  it('mutates static SEO HTML per route with accurate lang/dir, canonical, hreflang, Service/Article schemas, and noindex on thin/private/404 paths', () => {
+    const baseHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf-8');
+    expect(getAllStaticPrerenderPaths().length).toBeGreaterThanOrEqual(105);
+
+    const urHtml = applyStaticSeoHtmlMutations(baseHtml, '/ur', false);
+    expect(urHtml).toContain('<html lang="ur" dir="rtl">');
+    expect(urHtml).toContain('<link rel="canonical" href="https://sbkhush.com/ur" />');
+    expect(urHtml).toContain('hreflang="ur"');
+
+    const guideHtml = applyStaticSeoHtmlMutations(
+      baseHtml,
+      '/guides/how-to-start-online-store-pakistan-2026',
+      false
+    );
+    expect(guideHtml).toContain('"@type":"Article"');
+    expect(guideHtml).toContain('<meta property="og:type" content="article" />');
+
+    const locationHtml = applyStaticSeoHtmlMutations(baseHtml, '/business-software/punjab/lahore', false);
+    expect(locationHtml).toContain('"@type":"Service"');
+    expect(locationHtml).toContain('"Lahore"');
+
+    const comboHtml = applyStaticSeoHtmlMutations(
+      baseHtml,
+      '/business-software/punjab/rawalpindi/gym-management-software',
+      false
+    );
+    expect(comboHtml).toContain('"@type":"Service"');
+    expect(comboHtml).toContain('Gym Management Software in Rawalpindi');
+
+    const thinHtml = applyStaticSeoHtmlMutations(baseHtml, '/business-software/punjab/burewala', false);
+    expect(thinHtml).toContain('content="noindex, nofollow"');
+    expect(thinHtml).not.toContain('<link rel="canonical"');
+
+    const notFoundHtml = applyStaticSeoHtmlMutations(baseHtml, '/missing-page', true);
+    expect(notFoundHtml).toContain('content="noindex, nofollow"');
+    expect(notFoundHtml).not.toContain('<link rel="canonical"');
   });
 });

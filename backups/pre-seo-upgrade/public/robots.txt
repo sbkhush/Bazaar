@@ -1,0 +1,39 @@
+User-agent: *
+Content-Signal: search=yes, ai-train=no
+Allow: /
+Allow: /features
+Allow: /pricing
+Allow: /about
+Allow: /contact
+Allow: /faq
+Allow: /privacy-policy
+Allow: /terms-and-conditions
+Allow: /s/
+Allow: /shop/
+Allow: /dairy/
+Allow: /gym/
+Allow: /clinic/
+Allow: /carwash/
+Allow: /dealer/
+Allow: /barber/
+
+Disallow: /super-admin
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /salesman
+Disallow: /sales-manager
+Disallow: /referral
+Disallow: /login
+Disallow: /merchant/
+Disallow: /register
+Disallow: /select-shop
+Disallow: /activate-shop
+Disallow: /restricted
+Disallow: /cart
+Disallow: /checkout
+Disallow: /account
+Disallow: /tracking
+Disallow: /order-success
+Disallow: /api/
+
+Sitemap: https://sbkhush.com/sitemap.xml

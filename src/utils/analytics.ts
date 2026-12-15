@@ -170,3 +170,19 @@ export function trackContactSubmission(params: {
     lead_scope: params.scope,
   });
 }
+
+export function trackSeoLandingCta(params: {
+  sourceType: 'solution' | 'city' | 'guide' | 'multilingual' | 'platform';
+  sourceSlug: string;
+  ctaLabel: string;
+  targetPath: string;
+  businessType?: string;
+}): void {
+  emitEvent('seo_cta_click', {
+    source_type: params.sourceType,
+    source_slug: params.sourceSlug,
+    cta_label: params.ctaLabel,
+    target_path: params.targetPath,
+    business_type: params.businessType,
+  });
+}

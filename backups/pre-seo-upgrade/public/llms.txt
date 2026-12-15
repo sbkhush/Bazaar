@@ -1,0 +1,15 @@
+# SB Khush
+
+> SB Khush is a smart business and shop management platform that helps businesses manage their operations digitally.
+
+## Main Pages
+- [Homepage](https://sbkhush.com/)
+- [Features](https://sbkhush.com/features)
+- [Pricing](https://sbkhush.com/pricing)
+- [About](https://sbkhush.com/about)
+- [Contact](https://sbkhush.com/contact)
+- [FAQ](https://sbkhush.com/faq)
+
+## Legal Pages
+- [Privacy Policy](https://sbkhush.com/privacy-policy)
+- [Terms and Conditions](https://sbkhush.com/terms-and-conditions)

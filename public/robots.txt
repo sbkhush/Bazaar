@@ -16,6 +16,14 @@ Allow: /clinic/
 Allow: /carwash/
 Allow: /dealer/
 Allow: /barber/
+Allow: /service/
+Allow: /solutions
+Allow: /business-software
+Allow: /cities
+Allow: /guides
+Allow: /en
+Allow: /ur
+Allow: /roman-urdu
 
 Disallow: /super-admin
 Disallow: /admin

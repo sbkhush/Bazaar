@@ -3,6 +3,18 @@
  * sitemap exclusion, and real HTTP 404 status detection across client and Express server.
  */
 
+import { getSeoSolutionBySlug } from '../data/seoSolutionsData';
+import { getSeoCityBySlug } from '../data/seoCitiesData';
+import { getSeoGuideBySlug } from '../data/seoGuidesData';
+import {
+  getLocationNodeBySlugs,
+  getProvinceBySlug,
+} from '../data/pakistanHierarchy';
+import {
+  getSeoBusinessCategoryBySlug,
+  resolveCategoryLocationPageData,
+} from '../data/seoCategoryLocationData';
+
 export const PUBLIC_PLATFORM_PATHS = new Set<string>([
   '/',
   '/features',
@@ -10,6 +22,28 @@ export const PUBLIC_PLATFORM_PATHS = new Set<string>([
   '/about',
   '/contact',
   '/faq',
+  '/solutions',
+  '/business-software',
+  '/cities',
+  '/guides',
+  '/en',
+  '/en/features',
+  '/en/pricing',
+  '/en/about',
+  '/en/contact',
+  '/en/faq',
+  '/ur',
+  '/ur/features',
+  '/ur/pricing',
+  '/ur/about',
+  '/ur/contact',
+  '/ur/faq',
+  '/roman-urdu',
+  '/roman-urdu/features',
+  '/roman-urdu/pricing',
+  '/roman-urdu/about',
+  '/roman-urdu/contact',
+  '/roman-urdu/faq',
   '/privacy-policy',
   '/privacy',
   '/terms-and-conditions',
@@ -73,6 +107,11 @@ const SERVICE_PUBLIC_SUBPAGES = new Set([
 const KNOWN_ROOT_STATIC_PATHS = new Set<string>([
   '/robots.txt',
   '/sitemap.xml',
+  '/sitemap-core.xml',
+  '/sitemap-industries.xml',
+  '/sitemap-locations.xml',
+  '/sitemap-guides.xml',
+  '/sitemap-multilingual.xml',
   '/llms.txt',
   '/favicon.ico',
   '/favicon.svg',
@@ -117,6 +156,18 @@ export function isNoIndexPath(rawPath: string): boolean {
     }
   }
 
+  // Quality-gate check for nationwide locations: low-quality/thin nodes stay browseable with noindex, follow
+  if (segments[0] === 'business-software') {
+    if (segments.length === 3) {
+      const node = getLocationNodeBySlugs(segments[1], segments[2]);
+      if (node && !node.indexEligible) return true;
+    }
+    if (segments.length === 4) {
+      const catLoc = resolveCategoryLocationPageData(segments[1], segments[2], segments[3]);
+      if (catLoc && !catLoc.indexEligible) return true;
+    }
+  }
+
   return false;
 }
 
@@ -144,6 +195,32 @@ export function isKnownAppRoute(rawPath: string): boolean {
 
   const segments = p.split('/').filter(Boolean);
   const first = (segments[0] || '').toLowerCase();
+
+  // Programmatic SEO Solution, Nationwide Location, Legacy City & Guide Routes (strict slug checks prevent soft 404s)
+  if (first === 'solutions' && segments.length === 2) {
+    return Boolean(getSeoSolutionBySlug(segments[1]));
+  }
+  if (first === 'business-software') {
+    if (segments.length === 2) {
+      return Boolean(getProvinceBySlug(segments[1]));
+    }
+    if (segments.length === 3) {
+      return Boolean(getLocationNodeBySlugs(segments[1], segments[2]));
+    }
+    if (segments.length === 4) {
+      return Boolean(
+        getLocationNodeBySlugs(segments[1], segments[2]) &&
+          getSeoBusinessCategoryBySlug(segments[3])
+      );
+    }
+    return false;
+  }
+  if (first === 'cities' && segments.length === 2) {
+    return Boolean(getSeoCityBySlug(segments[1]));
+  }
+  if (first === 'guides' && segments.length === 2) {
+    return Boolean(getSeoGuideBySlug(segments[1]));
+  }
 
   // Auth, portal & legacy utility routes
   if (

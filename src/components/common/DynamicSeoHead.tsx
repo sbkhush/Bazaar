@@ -8,12 +8,15 @@ import {
   SubscriptionPlan,
 } from '../../types';
 import {
+  ArticleSchemaInput,
   BreadcrumbItem,
   buildPlatformSeoTags,
   buildShopSeoTags,
   FaqSchemaItem,
   GeneratedSeoTags,
+  HreflangAlternate,
   resolveCanonicalUrl,
+  ServiceSchemaInput,
 } from '../../utils/seo';
 import { isNoIndexPath } from '../../utils/seoRoutes';
 
@@ -28,9 +31,13 @@ interface DynamicSeoHeadProps {
   searchQuery?: string;
   mode?: 'shop' | 'platform';
   noindex?: boolean;
+  locale?: 'en' | 'ur' | 'ur-Latn';
+  hreflangAlternates?: HreflangAlternate[];
   plans?: SubscriptionPlan[];
   faqs?: FaqSchemaItem[];
   breadcrumbs?: BreadcrumbItem[];
+  article?: ArticleSchemaInput;
+  service?: ServiceSchemaInput;
 }
 
 function upsertMeta(selectorAttr: 'name' | 'property', key: string, content?: string) {
@@ -82,6 +89,21 @@ function upsertAgentLink(rel: string, href?: string, type?: string) {
   link.setAttribute('href', href);
 }
 
+function upsertHreflangLinks(alternates?: HreflangAlternate[]) {
+  if (typeof document === 'undefined') return;
+  document.head.querySelectorAll('link[data-seo-hreflang="true"]').forEach((el) => el.remove());
+  if (!alternates || alternates.length === 0) return;
+
+  for (const item of alternates) {
+    const link = document.createElement('link');
+    link.setAttribute('rel', 'alternate');
+    link.setAttribute('hreflang', item.hrefLang);
+    link.setAttribute('href', item.href);
+    link.setAttribute('data-seo-hreflang', 'true');
+    document.head.appendChild(link);
+  }
+}
+
 function upsertJsonLd(data?: Record<string, any>, scriptId = 'dynamic-seo-jsonld') {
   if (typeof document === 'undefined') return;
   let script = document.head.querySelector(`script#${scriptId}`) as HTMLScriptElement | null;
@@ -102,6 +124,13 @@ export function applySeoTagsToDocument(tags: GeneratedSeoTags, isPlatformPublic 
   if (typeof document === 'undefined') return;
   document.title = tags.title;
 
+  if (tags.lang) {
+    document.documentElement.lang = tags.lang;
+  }
+  if (tags.dir) {
+    document.documentElement.dir = tags.dir;
+  }
+
   upsertMeta('name', 'description', tags.description);
   upsertMeta(
     'name',
@@ -109,6 +138,7 @@ export function applySeoTagsToDocument(tags: GeneratedSeoTags, isPlatformPublic 
     tags.noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'
   );
   upsertCanonical(tags.noindex ? undefined : tags.canonicalUrl);
+  upsertHreflangLinks(tags.noindex ? undefined : tags.hreflangAlternates);
   upsertAgentLink(
     'describedby',
     isPlatformPublic && !tags.noindex ? 'https://sbkhush.com/llms.txt' : undefined
@@ -120,6 +150,7 @@ export function applySeoTagsToDocument(tags: GeneratedSeoTags, isPlatformPublic 
   );
 
   // OpenGraph Tags
+  upsertMeta('property', 'og:locale', tags.ogLocale || 'en_PK');
   upsertMeta('property', 'og:type', tags.ogType);
   upsertMeta('property', 'og:title', tags.title);
   upsertMeta('property', 'og:description', tags.description);
@@ -160,9 +191,13 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
   searchQuery,
   mode = 'shop',
   noindex,
+  locale,
+  hreflangAlternates,
   plans,
   faqs,
   breadcrumbs,
+  article,
+  service,
 }) => {
   const location = useLocation();
   const effectiveNoindex = noindex !== undefined ? noindex : isNoIndexPath(location.pathname);
@@ -178,9 +213,13 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
             pageTitle,
             pageDescription,
             noindex: effectiveNoindex,
+            locale,
+            hreflangAlternates,
             plans,
             faqs,
             breadcrumbs,
+            article,
+            service,
           })
         : buildShopSeoTags({
             shop,
@@ -198,6 +237,8 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
   }, [
     mode,
     effectiveNoindex,
+    locale,
+    hreflangAlternates,
     shop?.id,
     shop?.name,
     shop?.city,
@@ -233,6 +274,8 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
     plans,
     faqs,
     breadcrumbs,
+    article,
+    service,
     location.pathname,
   ]);
 

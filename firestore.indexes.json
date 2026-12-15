@@ -71,6 +71,24 @@
         { "fieldPath": "shopId", "order": "ASCENDING" },
         { "fieldPath": "status", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "seo_locations",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "provinceSlug", "order": "ASCENDING" },
+        { "fieldPath": "level", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "seo_location_pages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "indexEligible", "order": "ASCENDING" },
+        { "fieldPath": "provinceSlug", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

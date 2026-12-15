@@ -11,15 +11,25 @@ import { useLanguage } from '../../i18n';
 
 interface NavLinkItem {
   to: string;
-  labelKey: string;
+  labelKey?: string;
+  fallbackLabel: string;
 }
 
 const PUBLIC_NAV_LINKS: NavLinkItem[] = [
-  { to: '/features', labelKey: 'nav.features' },
-  { to: '/pricing', labelKey: 'nav.pricing' },
-  { to: '/about', labelKey: 'nav.about' },
-  { to: '/faq', labelKey: 'nav.faq' },
-  { to: '/contact', labelKey: 'nav.contact' },
+  { to: '/features', labelKey: 'nav.features', fallbackLabel: 'Features' },
+  { to: '/solutions', fallbackLabel: 'Solutions' },
+  { to: '/business-software', fallbackLabel: 'All Pakistan' },
+  { to: '/guides', fallbackLabel: 'Guides' },
+  { to: '/pricing', labelKey: 'nav.pricing', fallbackLabel: 'Pricing' },
+  { to: '/contact', labelKey: 'nav.contact', fallbackLabel: 'Contact' },
+];
+
+const MOBILE_NAV_LINKS: NavLinkItem[] = [
+  ...PUBLIC_NAV_LINKS,
+  { to: '/about', labelKey: 'nav.about', fallbackLabel: 'About' },
+  { to: '/faq', labelKey: 'nav.faq', fallbackLabel: 'FAQ' },
+  { to: '/ur', fallbackLabel: 'اردو' },
+  { to: '/roman-urdu', fallbackLabel: 'Roman Urdu' },
 ];
 
 export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSettings> | null }> = ({
@@ -99,9 +109,12 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
           </Link>
 
           {/* Center Zone: Crawlable Single-Line SEO Navigation Links */}
-          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-7">
+          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6">
             {PUBLIC_NAV_LINKS.map((item) => {
-              const isActive = location.pathname === item.to;
+              const isActive =
+                location.pathname === item.to ||
+                (item.to !== '/' && location.pathname.startsWith(`${item.to}/`));
+              const label = item.labelKey ? t(item.labelKey, undefined, item.fallbackLabel) : item.fallbackLabel;
               return (
                 <Link
                   key={item.to}
@@ -110,7 +123,7 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                     isActive ? 'text-[#065F46] font-semibold' : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
-                  {t(item.labelKey)}
+                  {label}
                 </Link>
               );
             })}
@@ -189,16 +202,19 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                   >
                     {t('common.home')}
                   </Link>
-                  {PUBLIC_NAV_LINKS.map((item) => (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      onClick={() => setMobileOpen(false)}
-                      className="w-full text-start px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
-                    >
-                      {t(item.labelKey)}
-                    </Link>
-                  ))}
+                  {MOBILE_NAV_LINKS.map((item) => {
+                    const label = item.labelKey ? t(item.labelKey, undefined, item.fallbackLabel) : item.fallbackLabel;
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => setMobileOpen(false)}
+                        className="w-full text-start px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
+                      >
+                        {label}
+                      </Link>
+                    );
+                  })}
                 </div>
               </div>
 

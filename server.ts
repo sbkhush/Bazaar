@@ -9,14 +9,15 @@ import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import firebaseConfig from './firebase-applet-config.json';
 import { isKnownAppRoute, isNoIndexPath, normalizePathname } from './src/utils/seoRoutes';
+import { getSeoCityBySlug } from './src/data/seoCitiesData';
+import { findLocationNodeBySlug, resolveLegacyCityRedirectPath } from './src/data/pakistanHierarchy';
 import {
   buildAgentLinkHeader,
-  getCanonicalPublicPath,
-  PUBLIC_MARKDOWN_ROUTES,
+  isPublicMarkdownSupportedPath,
   renderPublicPageMarkdown,
   wantsMarkdownResponse,
 } from './src/utils/publicMarkdown';
-import { getConfiguredSocialLinks } from './src/utils/socialLinks';
+import { applyStaticSeoHtmlMutations } from './src/utils/seoStaticHtml';
 import type { PlatformSettings, SubscriptionPlan } from './src/types';
 import { db } from './src/firebase/config';
 import {
@@ -327,8 +328,9 @@ async function startServer() {
     return res.type('text/plain; charset=utf-8').sendFile(filePath);
   });
 
-  app.get('/sitemap.xml', (_req, res) => {
-    const filePath = resolvePublicFile('sitemap.xml');
+  app.get(/^\/sitemap(?:-(?:core|industries|locations|guides|multilingual))?\.xml$/i, (req, res) => {
+    const filename = req.path.replace(/^\/+/, '').toLowerCase();
+    const filePath = resolvePublicFile(filename);
     if (!filePath) return res.status(404).type('text/plain').send('Not found');
     res.setHeader('Cache-Control', 'public, max-age=3600');
     return res.type('application/xml; charset=utf-8').sendFile(filePath);
@@ -341,12 +343,20 @@ async function startServer() {
     return res.type('text/plain; charset=utf-8').sendFile(filePath);
   });
 
-  const PLACEHOLDER_PUBLIC_PHONES = new Set([
-    '+92 300 0000000',
-    '+923000000000',
-    '03000000000',
-    '0300 0000000',
-  ]);
+  // 301 Permanent Redirects from legacy /cities routes to All-Pakistan hierarchy
+  app.get('/cities', (_req, res) => {
+    return res.redirect(301, '/business-software');
+  });
+
+  app.get('/cities/:citySlug', (req, res, next) => {
+    const citySlug = String(req.params.citySlug || '').trim().toLowerCase();
+    if (!getSeoCityBySlug(citySlug) && !findLocationNodeBySlug(citySlug)) {
+      return next();
+    }
+    return res.redirect(301, resolveLegacyCityRedirectPath(citySlug));
+  });
+
+  // Shared SEO public metadata cache (used for both Markdown negotiation and SSR HTML)
   let cachedPublicPlatformData: {
     expiresAt: number;
     platformSettings: PlatformSettings | null;
@@ -425,7 +435,7 @@ async function startServer() {
     }
 
     const normalizedPath = normalizePathname(req.path).toLowerCase();
-    if (PUBLIC_MARKDOWN_ROUTES.has(normalizedPath)) {
+    if (isPublicMarkdownSupportedPath(normalizedPath)) {
       res.setHeader('Vary', 'Accept');
       res.setHeader('Link', buildAgentLinkHeader(req.path));
 
@@ -4607,82 +4617,7 @@ Format cleanly in markdown with:
     reqPath: string,
     isMissing: boolean,
     liveMeta?: { platformSettings: PlatformSettings | null; plans: SubscriptionPlan[] }
-  ): string => {
-    let html = rawHtml;
-    const normalizedPath = normalizePathname(reqPath).toLowerCase();
-    if (isMissing || isNoIndexPath(reqPath)) {
-      html = html.replace(
-        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
-        '<meta name="robots" content="noindex, nofollow" />'
-      );
-      html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, '');
-      html = html.replace(/<link\s+rel="describedby"\s+href="[^"]*"\s*\/?>/i, '');
-      html = html.replace(/<link\s+rel="alternate"\s+type="text\/markdown"\s+href="[^"]*"\s*\/?>/i, '');
-      html = html.replace(/<script id="dynamic-seo-jsonld" type="application\/ld\+json">[\s\S]*?<\/script>/i, '');
-      html = html.replace(/<script id="dynamic-seo-jsonld-graph" type="application\/ld\+json">[\s\S]*?<\/script>/i, '');
-    } else {
-      if (PUBLIC_MARKDOWN_ROUTES.has(normalizedPath)) {
-        const canonicalPath = getCanonicalPublicPath(reqPath);
-        const routeUrl = `https://sbkhush.com${canonicalPath === '/' ? '/' : canonicalPath}`;
-        html = html.replace(
-          /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
-          `<link rel="canonical" href="${routeUrl}" />`
-        );
-        html = html.replace(
-          /<link\s+rel="alternate"\s+type="text\/markdown"\s+href="[^"]*"\s*\/?>/i,
-          `<link rel="alternate" type="text/markdown" href="${routeUrl}" />`
-        );
-      } else {
-        html = html.replace(/<link\s+rel="describedby"\s+href="[^"]*"\s*\/?>/i, '');
-        html = html.replace(/<link\s+rel="alternate"\s+type="text\/markdown"\s+href="[^"]*"\s*\/?>/i, '');
-      }
-
-      const stg = liveMeta?.platformSettings;
-      if (stg) {
-        const verifiedSameAs = getConfiguredSocialLinks(stg.socialLinks)
-          .filter((entry) => entry.platform !== 'whatsapp')
-          .map((entry) => entry.url);
-        const rawPhone = String(stg.supportPhone || '').trim();
-        const validPhone =
-          rawPhone && !PLACEHOLDER_PUBLIC_PHONES.has(rawPhone) ? rawPhone : undefined;
-
-        if (verifiedSameAs.length > 0 || validPhone) {
-          html = html.replace(
-            /(<script id="dynamic-seo-jsonld" type="application\/ld\+json">)([\s\S]*?)(<\/script>)/i,
-            (fullMatch, openTag, jsonText, closeTag) => {
-              try {
-                const parsed = JSON.parse(jsonText);
-                const orgNode = Array.isArray(parsed?.['@graph'])
-                  ? parsed['@graph'].find((n: any) => n?.['@type'] === 'Organization')
-                  : null;
-                if (orgNode) {
-                  if (verifiedSameAs.length > 0) orgNode.sameAs = verifiedSameAs;
-                  if (validPhone) {
-                    orgNode.telephone = validPhone;
-                    if (orgNode.contactPoint && typeof orgNode.contactPoint === 'object') {
-                      orgNode.contactPoint.telephone = validPhone;
-                    }
-                  }
-                  return `${openTag}${JSON.stringify(parsed)}${closeTag}`;
-                }
-              } catch {
-                // Keep static JSON-LD intact if parsing fails
-              }
-              return fullMatch;
-            }
-          );
-        }
-      }
-    }
-
-    if (isMissing) {
-      html = html.replace(
-        /<title>[\s\S]*?<\/title>/i,
-        '<title>404 Page Not Found | SB Khush</title>'
-      );
-    }
-    return html;
-  };
+  ): string => applyStaticSeoHtmlMutations(rawHtml, reqPath, isMissing, liveMeta);
 
   const httpServer = http.createServer(app);
 
@@ -4721,7 +4656,7 @@ Format cleanly in markdown with:
         return res.status(isMissing ? 404 : 200).sendFile(distIndexPath);
       }
       const liveMeta =
-        !isMissing && !isNoIndexPath(req.path) && PUBLIC_MARKDOWN_ROUTES.has(normalizePathname(req.path).toLowerCase())
+        !isMissing && !isNoIndexPath(req.path) && isPublicMarkdownSupportedPath(req.path)
           ? await getCachedPublicPlatformData()
           : undefined;
       const renderedHtml = applySeoHtmlMutations(cachedIndexHtml, req.path, isMissing, liveMeta);

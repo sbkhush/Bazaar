@@ -161,7 +161,7 @@ export const CitySelect: React.FC<CitySelectProps> = ({
                 }`}
               >
                 <span>{allLabel}</span>
-                <span className="text-[10px] text-slate-400">{PAKISTAN_LOCATIONS.length} cities</span>
+                <span className="text-[10px] text-slate-400">{PAKISTAN_LOCATIONS.length} locations</span>
               </button>
             )}
 

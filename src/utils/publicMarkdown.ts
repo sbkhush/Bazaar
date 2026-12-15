@@ -5,6 +5,23 @@ import { PlatformSettings, SubscriptionPlan } from '../types';
 import { getConfiguredSocialLinks } from './socialLinks';
 import { normalizePathname } from './seoRoutes';
 
+import { getSeoSolutionBySlug, SEO_SOLUTIONS } from '../data/seoSolutionsData';
+import { getSeoCityBySlug, SEO_CITIES } from '../data/seoCitiesData';
+import { getSeoGuideBySlug, SEO_GUIDES } from '../data/seoGuidesData';
+import { getMultilingualSeoPage, SeoLocaleSlug, SeoSubPageKey } from '../data/seoMultilingualData';
+import {
+  ALL_PAKISTAN_PROVINCES,
+  buildLocationPath,
+  buildProvincePath,
+  getLocationNodeBySlugs,
+  getLocationsByProvince,
+  getProvinceBySlug,
+} from '../data/pakistanHierarchy';
+import {
+  getSeoBusinessCategoryBySlug,
+  resolveCategoryLocationPageData,
+} from '../data/seoCategoryLocationData';
+
 export const PUBLIC_MARKDOWN_ROUTES = new Set<string>([
   '/',
   '/features',
@@ -12,11 +29,55 @@ export const PUBLIC_MARKDOWN_ROUTES = new Set<string>([
   '/about',
   '/contact',
   '/faq',
+  '/solutions',
+  '/business-software',
+  '/cities',
+  '/guides',
+  '/en',
+  '/en/features',
+  '/en/pricing',
+  '/en/about',
+  '/en/contact',
+  '/en/faq',
+  '/ur',
+  '/ur/features',
+  '/ur/pricing',
+  '/ur/about',
+  '/ur/contact',
+  '/ur/faq',
+  '/roman-urdu',
+  '/roman-urdu/features',
+  '/roman-urdu/pricing',
+  '/roman-urdu/about',
+  '/roman-urdu/contact',
+  '/roman-urdu/faq',
   '/privacy-policy',
   '/privacy',
   '/terms-and-conditions',
   '/terms',
 ]);
+
+export function isPublicMarkdownSupportedPath(rawPath: string): boolean {
+  const canonicalPath = getCanonicalPublicPath(rawPath);
+  if (PUBLIC_MARKDOWN_ROUTES.has(canonicalPath)) return true;
+  const segments = canonicalPath.split('/').filter(Boolean);
+  if (segments.length === 2) {
+    if (segments[0] === 'solutions') return Boolean(getSeoSolutionBySlug(segments[1]));
+    if (segments[0] === 'business-software') return Boolean(getProvinceBySlug(segments[1]));
+    if (segments[0] === 'cities') return Boolean(getSeoCityBySlug(segments[1]));
+    if (segments[0] === 'guides') return Boolean(getSeoGuideBySlug(segments[1]));
+  }
+  if (segments[0] === 'business-software' && segments.length === 3) {
+    return Boolean(getLocationNodeBySlugs(segments[1], segments[2]));
+  }
+  if (segments[0] === 'business-software' && segments.length === 4) {
+    return Boolean(
+      getLocationNodeBySlugs(segments[1], segments[2]) &&
+        getSeoBusinessCategoryBySlug(segments[3])
+    );
+  }
+  return false;
+}
 
 const PLACEHOLDER_PHONE_VALUES = new Set(['+92 300 0000000', '+923000000000', '03000000000', '0300 0000000']);
 
@@ -80,7 +141,7 @@ export function renderPublicPageMarkdown(
   }
 ): string | null {
   const canonicalPath = getCanonicalPublicPath(rawPath);
-  if (!PUBLIC_MARKDOWN_ROUTES.has(canonicalPath)) {
+  if (!isPublicMarkdownSupportedPath(canonicalPath)) {
     return null;
   }
 
@@ -283,7 +344,215 @@ export function renderPublicPageMarkdown(
       ].join('\n');
     }
 
-    default:
+    case '/solutions': {
+      return [
+        `# ${brandName} Solutions – 20 Industry & Commerce Workflows Across Pakistan`,
+        '',
+        'Choose your retail or service business category for tailored storefront, POS, Khata, and inventory workflows.',
+        '',
+        '## All 20 Solution Pages',
+        ...SEO_SOLUTIONS.map((s) => `- [${s.h1}](https://sbkhush.com/solutions/${s.slug}) — ${s.heroSummary}`),
+        '',
+        footerMarkdown,
+      ].join('\n');
+    }
+
+    case '/business-software': {
+      return [
+        `# ${brandName} Across All Pakistan – Provinces, Divisions, Districts & Tehsils`,
+        '',
+        'Cloud ecommerce storefronts, POS counters, Khata ledgers, and multi-industry workflows covering every province, division, district, tehsil, and town in Pakistan.',
+        '',
+        '## All 7 Administrative Regions',
+        ...ALL_PAKISTAN_PROVINCES.map(
+          (p) =>
+            `- [${p.nameEn} (${p.nameUr})](https://sbkhush.com${buildProvincePath(p.slug)}) — ${p.heroSummary}`
+        ),
+        '',
+        footerMarkdown,
+      ].join('\n');
+    }
+
+    case '/cities': {
+      return [
+        `# ${brandName} Across All Pakistan – Commercial Directory`,
+        '',
+        'Explore SB Khush business software across all provinces, divisions, districts, tehsils, and cities of Pakistan at https://sbkhush.com/business-software.',
+        '',
+        '## Featured Commercial Hubs',
+        ...SEO_CITIES.map((c) => `- [${c.cityName} (${c.province})](https://sbkhush.com/cities/${c.slug}) — ${c.heroSummary}`),
+        '',
+        footerMarkdown,
+      ].join('\n');
+    }
+
+    case '/guides': {
+      return [
+        `# ${brandName} Merchant Guides & Digital Playbooks`,
+        '',
+        'Practical guides on launching online stores in Pakistan, digital Khata, POS + web stock sync, and local wallet setup.',
+        '',
+        '## Published Playbooks',
+        ...SEO_GUIDES.map((g) => `- [${g.h1}](https://sbkhush.com/guides/${g.slug}) — ${g.summary}`),
+        '',
+        footerMarkdown,
+      ].join('\n');
+    }
+
+    default: {
+      const segments = canonicalPath.split('/').filter(Boolean);
+      if (segments.length === 2 && segments[0] === 'solutions') {
+        const sol = getSeoSolutionBySlug(segments[1]);
+        if (!sol) return null;
+        return [
+          `# ${sol.h1}`,
+          '',
+          sol.heroSummary,
+          '',
+          '## Who Uses This Solution',
+          ...sol.idealFor.map((w) => `- ${w}`),
+          '',
+          '## Key Challenges Solved',
+          ...sol.painPoints.map((p) => `- **${p.problem}**: ${p.resolution}`),
+          '',
+          '## Operational Workflow',
+          ...sol.workflowSteps.map((s) => `- **${s.title}**: ${s.detail}`),
+          '',
+          '## Included Capabilities',
+          ...sol.includedCapabilities.map((cap) => `- ${cap}`),
+          '',
+          '## Frequently Asked Questions',
+          ...sol.faqs.map((f) => `- **${f.q}** ${f.a}`),
+          '',
+          footerMarkdown,
+        ].join('\n');
+      }
+
+      if (segments[0] === 'business-software') {
+        if (segments.length === 2) {
+          const prov = getProvinceBySlug(segments[1]);
+          if (!prov) return null;
+          const locs = getLocationsByProvince(prov.slug);
+          return [
+            `# ${prov.h1}`,
+            '',
+            prov.heroSummary,
+            '',
+            '## Commercial Profile',
+            prov.commercialProfile,
+            '',
+            `## Divisions Covered (${prov.divisions.join(', ')})`,
+            ...locs.slice(0, 25).map(
+              (l) => `- [${l.nameEn} (${l.districtName})](https://sbkhush.com${buildLocationPath(prov.slug, l.slug)})`
+            ),
+            '',
+            footerMarkdown,
+          ].join('\n');
+        }
+        if (segments.length === 3) {
+          const node = getLocationNodeBySlugs(segments[1], segments[2]);
+          if (!node) return null;
+          return [
+            `# Ecommerce, POS & Business Management Software in ${node.nameEn}, ${node.provinceName}`,
+            '',
+            node.heroSummary,
+            ...(node.commercialProfile ? ['', '## Commercial Context', node.commercialProfile] : []),
+            ...(node.localWorkflows && node.localWorkflows.length > 0
+              ? ['', '## Recommended Workflows', ...node.localWorkflows.map((w) => `- ${w}`)]
+              : []),
+            '',
+            footerMarkdown,
+          ].join('\n');
+        }
+        if (segments.length === 4) {
+          const catLoc = resolveCategoryLocationPageData(segments[1], segments[2], segments[3]);
+          if (!catLoc) return null;
+          return [
+            `# ${catLoc.h1}`,
+            '',
+            catLoc.heroSummary,
+            '',
+            '## Regional Operations Context',
+            catLoc.regionalContext,
+            '',
+            '## Included Workflows',
+            ...catLoc.workflows.map((w) => `- ${w}`),
+            '',
+            footerMarkdown,
+          ].join('\n');
+        }
+      }
+
+      if (segments.length === 2 && segments[0] === 'cities') {
+        const city = getSeoCityBySlug(segments[1]);
+        if (!city) return null;
+        return [
+          `# ${city.h1}`,
+          '',
+          city.heroSummary,
+          '',
+          '## Commercial Context',
+          city.commercialProfile,
+          '',
+          `## Key Trade Hubs in ${city.cityName}`,
+          ...city.tradeHubs.map((hub) => `- ${hub}`),
+          '',
+          '## Top Business Categories Supported',
+          ...city.topIndustries.map((ind) => `- **${ind.label}**: ${ind.useCase}`),
+          '',
+          '## Local Operational Workflows',
+          ...city.localWorkflows.map((w) => `- ${w}`),
+          '',
+          '## Frequently Asked Questions',
+          ...city.faqs.map((f) => `- **${f.q}** ${f.a}`),
+          '',
+          footerMarkdown,
+        ].join('\n');
+      }
+
+      if (segments.length === 2 && segments[0] === 'guides') {
+        const guide = getSeoGuideBySlug(segments[1]);
+        if (!guide) return null;
+        return [
+          `# ${guide.h1}`,
+          '',
+          `_${guide.category} · ${guide.readTimeMinutes} min read · Updated ${guide.dateModified}_`,
+          '',
+          guide.summary,
+          '',
+          ...guide.sections.flatMap((sec) => [
+            `## ${sec.heading}`,
+            ...sec.paragraphs,
+            ...(sec.checklist ? ['', ...sec.checklist.map((item) => `- ${item}`)] : []),
+            '',
+          ]),
+          '## Frequently Asked Questions',
+          ...guide.faqs.map((f) => `- **${f.q}** ${f.a}`),
+          '',
+          footerMarkdown,
+        ].join('\n');
+      }
+
+      if (['en', 'ur', 'roman-urdu'].includes(segments[0])) {
+        const locale = segments[0] as SeoLocaleSlug;
+        const subKey = (segments[1] || 'home') as SeoSubPageKey;
+        const page = getMultilingualSeoPage(locale, subKey);
+        if (!page) return null;
+        return [
+          `# ${page.h1}`,
+          '',
+          page.heroSummary,
+          '',
+          `## ${page.highlightsTitle}`,
+          ...page.highlights.map((h) => `- **${h.title}**: ${h.desc}`),
+          '',
+          ...page.faqs.map((f) => `- **${f.q}** ${f.a}`),
+          '',
+          footerMarkdown,
+        ].join('\n');
+      }
+
       return null;
+    }
   }
 }

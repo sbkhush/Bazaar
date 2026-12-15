@@ -308,6 +308,8 @@
         },
         "logoUrl": { "type": "string" },
         "city": { "type": "string" },
+        "district": { "type": "string" },
+        "province": { "type": "string" },
         "publicContactPhone": { "type": "string" },
         "publicSupportEmail": { "type": "string" },
         "storefrontAddress": { "type": "string" },
@@ -583,6 +585,85 @@
         "createdAt": { "type": "string" }
       },
       "required": ["id", "title", "message", "type", "isRead", "createdAt"]
+    },
+    "SeoLocation": {
+      "title": "Nationwide Pakistan SEO Location Node",
+      "description": "Dynamic administrative location node (province, division, district, tehsil, city, town) across Pakistan",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "slug": { "type": "string" },
+        "level": { "type": "string", "enum": ["province", "division", "district", "tehsil", "city", "town"] },
+        "nameEn": { "type": "string" },
+        "nameUr": { "type": "string" },
+        "nameRomanUrdu": { "type": "string" },
+        "provinceSlug": {
+          "type": "string",
+          "enum": [
+            "punjab",
+            "sindh",
+            "khyber-pakhtunkhwa",
+            "balochistan",
+            "islamabad-capital-territory",
+            "gilgit-baltistan",
+            "azad-jammu-kashmir"
+          ]
+        },
+        "provinceName": { "type": "string" },
+        "divisionName": { "type": "string" },
+        "districtName": { "type": "string" },
+        "tehsilName": { "type": "string" },
+        "parentId": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "indexEligible": { "type": "boolean" },
+        "qualityScore": { "type": "number" },
+        "heroSummary": { "type": "string" },
+        "commercialProfile": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "slug", "level", "nameEn", "provinceSlug", "provinceName", "status", "indexEligible", "qualityScore", "heroSummary", "createdAt", "updatedAt"]
+    },
+    "SeoLocationPage": {
+      "title": "Curated Category + Location SEO Landing Page",
+      "description": "Quality-gated Business Category + Location landing page published without code changes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "provinceSlug": { "type": "string" },
+        "locationSlug": { "type": "string" },
+        "categorySlug": { "type": "string" },
+        "locale": { "type": "string", "enum": ["en", "ur", "ur-Latn"] },
+        "h1": { "type": "string" },
+        "metaTitle": { "type": "string" },
+        "metaDescription": { "type": "string" },
+        "heroSummary": { "type": "string" },
+        "regionalContext": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "published", "archived"] },
+        "qualityScore": { "type": "number" },
+        "indexEligible": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "provinceSlug", "locationSlug", "categorySlug", "locale", "h1", "metaTitle", "metaDescription", "heroSummary", "regionalContext", "status", "qualityScore", "indexEligible", "createdAt", "updatedAt"]
+    },
+    "SeoOffpageCampaign": {
+      "title": "Nationwide Off-Page Outreach Opportunity",
+      "description": "Super Admin internal tracker for verified directories, chambers of commerce, associations, and partner outreach across Pakistan",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "channelType": { "type": "string", "enum": ["directory", "chamber", "association", "media", "university_incubator", "partner"] },
+        "provinceScope": { "type": "string" },
+        "cityOrRegion": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["planned", "submitted", "verified", "paused"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "channelType", "provinceScope", "targetUrl", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -909,6 +990,18 @@
     "/salesMaterials/{materialId}": {
       "schema": { "$ref": "#/entities/SalesMaterial" },
       "description": "Approved sales collateral managed by Super Admin"
+    },
+    "/seo_locations/{locationId}": {
+      "schema": { "$ref": "#/entities/SeoLocation" },
+      "description": "Dynamic Pakistan nationwide location registry (published items publicly readable; Super Admin write only)"
+    },
+    "/seo_location_pages/{pageId}": {
+      "schema": { "$ref": "#/entities/SeoLocationPage" },
+      "description": "Dynamic quality-gated Business Category + Location SEO pages (published items publicly readable; Super Admin write only)"
+    },
+    "/seo_offpage_campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/SeoOffpageCampaign" },
+      "description": "Internal Super Admin nationwide off-page outreach & directory tracker"
     }
   }
 }

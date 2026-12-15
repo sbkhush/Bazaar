@@ -246,7 +246,7 @@ service cloud.firestore {
       function isValidShopPublicDoc(data, id) {
         return data.keys().hasAll(['id', 'slug', 'name', 'status']) &&
           data.keys().hasOnly([
-            'id', 'slug', 'name', 'businessType', 'logoUrl', 'city',
+            'id', 'slug', 'name', 'businessType', 'logoUrl', 'city', 'district', 'province',
             'publicContactPhone', 'publicSupportEmail', 'storefrontAddress',
             'businessHours', 'seoTitle', 'seoDescription',
             'ogImageUrl', 'websiteUrl', 'socialLinks',
@@ -1591,6 +1591,133 @@ service cloud.firestore {
     }
     match /contact_messages/{messageId} {
       allow read, write: if isSuperAdmin();
+    }
+
+    // ====================================================
+    // NATIONWIDE ALL-PAKISTAN LOCATION SEO CMS (SUPER ADMIN WRITE, PUBLISHED READ)
+    // ====================================================
+
+    match /seo_locations/{locationId} {
+      function isValidSeoLocation(data, id) {
+        return data.keys().hasAll([
+            'id', 'slug', 'level', 'nameEn', 'provinceSlug', 'provinceName',
+            'status', 'indexEligible', 'qualityScore', 'heroSummary', 'createdAt', 'updatedAt'
+          ]) &&
+          data.keys().hasOnly([
+            'id', 'slug', 'level', 'nameEn', 'nameUr', 'nameRomanUrdu',
+            'provinceSlug', 'provinceName', 'divisionName', 'districtName', 'tehsilName',
+            'parentId', 'status', 'indexEligible', 'qualityScore',
+            'heroSummary', 'commercialProfile', 'tradeHubs', 'localWorkflows', 'faqs',
+            'createdAt', 'updatedAt'
+          ]) &&
+          data.id == id &&
+          data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9\\-]+$') &&
+          data.level in ['province', 'division', 'district', 'tehsil', 'city', 'town'] &&
+          data.nameEn is string && data.nameEn.size() >= 2 && data.nameEn.size() <= 120 &&
+          data.provinceSlug in [
+            'punjab',
+            'sindh',
+            'khyber-pakhtunkhwa',
+            'balochistan',
+            'islamabad-capital-territory',
+            'gilgit-baltistan',
+            'azad-jammu-kashmir'
+          ] &&
+          data.provinceName is string && data.provinceName.size() >= 2 && data.provinceName.size() <= 80 &&
+          data.status in ['draft', 'published', 'archived'] &&
+          data.indexEligible is bool &&
+          data.qualityScore is number && data.qualityScore >= 0 && data.qualityScore <= 100 &&
+          data.heroSummary is string && data.heroSummary.size() >= 10 && data.heroSummary.size() <= 600 &&
+          (!('commercialProfile' in data) || (data.commercialProfile is string && data.commercialProfile.size() <= 2000)) &&
+          (!('tradeHubs' in data) || (data.tradeHubs is list && data.tradeHubs.size() <= 15 && (data.tradeHubs.size() == 0 || data.tradeHubs[0] is string))) &&
+          (!('localWorkflows' in data) || (data.localWorkflows is list && data.localWorkflows.size() <= 15 && (data.localWorkflows.size() == 0 || data.localWorkflows[0] is string))) &&
+          (!('faqs' in data) || (data.faqs is list && data.faqs.size() <= 10)) &&
+          data.createdAt is string && data.createdAt.size() <= 50 &&
+          data.updatedAt is string && data.updatedAt.size() <= 50;
+      }
+
+      allow get: if isValidId(locationId) && (
+        isSuperAdmin() ||
+        ('status' in resource.data && resource.data.status == 'published')
+      );
+      allow list: if isSuperAdmin() || ('status' in resource.data && resource.data.status == 'published');
+      allow create, update: if isValidId(locationId) && isSuperAdmin() && isValidSeoLocation(incoming(), locationId);
+      allow delete: if isValidId(locationId) && isSuperAdmin();
+    }
+
+    match /seo_location_pages/{pageId} {
+      function isValidSeoLocationPage(data, id) {
+        return data.keys().hasAll([
+            'id', 'provinceSlug', 'locationSlug', 'categorySlug', 'locale',
+            'h1', 'metaTitle', 'metaDescription', 'heroSummary', 'regionalContext',
+            'status', 'qualityScore', 'indexEligible', 'createdAt', 'updatedAt'
+          ]) &&
+          data.keys().hasOnly([
+            'id', 'provinceSlug', 'locationSlug', 'categorySlug', 'locale',
+            'h1', 'metaTitle', 'metaDescription', 'heroSummary', 'regionalContext',
+            'workflows', 'faqs', 'status', 'qualityScore', 'indexEligible',
+            'createdAt', 'updatedAt'
+          ]) &&
+          data.id == id &&
+          data.provinceSlug in [
+            'punjab',
+            'sindh',
+            'khyber-pakhtunkhwa',
+            'balochistan',
+            'islamabad-capital-territory',
+            'gilgit-baltistan',
+            'azad-jammu-kashmir'
+          ] &&
+          data.locationSlug is string && data.locationSlug.size() >= 2 && data.locationSlug.size() <= 80 && data.locationSlug.matches('^[a-z0-9\\-]+$') &&
+          data.categorySlug is string && data.categorySlug.size() >= 2 && data.categorySlug.size() <= 80 && data.categorySlug.matches('^[a-z0-9\\-]+$') &&
+          data.locale in ['en', 'ur', 'ur-Latn'] &&
+          data.h1 is string && data.h1.size() >= 8 && data.h1.size() <= 160 &&
+          data.metaTitle is string && data.metaTitle.size() >= 8 && data.metaTitle.size() <= 120 &&
+          data.metaDescription is string && data.metaDescription.size() >= 20 && data.metaDescription.size() <= 260 &&
+          data.heroSummary is string && data.heroSummary.size() >= 20 && data.heroSummary.size() <= 600 &&
+          data.regionalContext is string && data.regionalContext.size() >= 20 && data.regionalContext.size() <= 2000 &&
+          (!('workflows' in data) || (data.workflows is list && data.workflows.size() <= 15 && (data.workflows.size() == 0 || data.workflows[0] is string))) &&
+          (!('faqs' in data) || (data.faqs is list && data.faqs.size() <= 10)) &&
+          data.status in ['draft', 'published', 'archived'] &&
+          data.indexEligible is bool &&
+          data.qualityScore is number && data.qualityScore >= 0 && data.qualityScore <= 100 &&
+          data.createdAt is string && data.createdAt.size() <= 50 &&
+          data.updatedAt is string && data.updatedAt.size() <= 50;
+      }
+
+      allow get: if isValidId(pageId) && (
+        isSuperAdmin() ||
+        ('status' in resource.data && resource.data.status == 'published')
+      );
+      allow list: if isSuperAdmin() || ('status' in resource.data && resource.data.status == 'published');
+      allow create, update: if isValidId(pageId) && isSuperAdmin() && isValidSeoLocationPage(incoming(), pageId);
+      allow delete: if isValidId(pageId) && isSuperAdmin();
+    }
+
+    match /seo_offpage_campaigns/{campaignId} {
+      function isValidSeoOffpageCampaign(data, id) {
+        return data.keys().hasAll([
+            'id', 'title', 'channelType', 'provinceScope', 'targetUrl', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          data.keys().hasOnly([
+            'id', 'title', 'channelType', 'provinceScope', 'cityOrRegion',
+            'targetUrl', 'status', 'notes', 'createdAt', 'updatedAt'
+          ]) &&
+          data.id == id &&
+          data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
+          data.channelType in ['directory', 'chamber', 'association', 'media', 'university_incubator', 'partner'] &&
+          data.provinceScope is string && data.provinceScope.size() >= 2 && data.provinceScope.size() <= 100 &&
+          data.targetUrl is string && data.targetUrl.size() >= 4 && data.targetUrl.size() <= 300 &&
+          data.status in ['planned', 'submitted', 'verified', 'paused'] &&
+          (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+          data.createdAt is string && data.createdAt.size() <= 50 &&
+          data.updatedAt is string && data.updatedAt.size() <= 50;
+      }
+
+      allow get: if isValidId(campaignId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(campaignId) && isSuperAdmin() && isValidSeoOffpageCampaign(incoming(), campaignId);
+      allow delete: if isValidId(campaignId) && isSuperAdmin();
     }
   }
 }

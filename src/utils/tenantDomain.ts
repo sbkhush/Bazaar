@@ -3,8 +3,20 @@ import { buildIndustryPublicPath } from '../config/industryConfig';
 import { BusinessType } from '../types';
 
 export const KNOWN_APP_ROOTS = [
+  'features',
+  'pricing',
+  'solutions',
+  'business-software',
+  'cities',
+  'guides',
+  'en',
+  'ur',
+  'roman-urdu',
   'register',
   'login',
+  'select-shop',
+  'activate-shop',
+  'restricted',
   'merchant',
   'super-admin',
   'dashboard',

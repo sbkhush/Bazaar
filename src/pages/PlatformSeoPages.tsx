@@ -28,6 +28,7 @@ import {
 } from '../services/platformService';
 import { PlatformSettings, SubscriptionPlan } from '../types';
 import { DynamicSeoHead } from '../components/common/DynamicSeoHead';
+import { getHreflangAlternatesForSubPage } from '../data/seoMultilingualData';
 import { PublicNavbar } from '../platform/components/PublicNavbar';
 import { PLATFORM_FAQ_ITEMS, PlatformFooter } from '../platform/components/ShowcaseAndPricingSection';
 import { trackContactSubmission, trackSubscriptionSelection } from '../utils/analytics';
@@ -162,6 +163,7 @@ export const PlatformFeaturesPage: React.FC = () => {
       <DynamicSeoHead
         mode="platform"
         platformSettings={platformSettings}
+        hreflangAlternates={getHreflangAlternatesForSubPage('features')}
         pageTitle={`Features – Ecommerce Admin Dashboard, POS & Inventory Software | ${brandName}`}
         pageDescription="Explore SB Khush ecommerce management software features: POS software Pakistan, inventory management, customer Khata, EasyPaisa/JazzCash/COD checkout, and 12 industry storefronts."
         breadcrumbs={[
@@ -269,6 +271,7 @@ export const PlatformPricingPage: React.FC = () => {
         mode="platform"
         platformSettings={platformSettings}
         plans={plans}
+        hreflangAlternates={getHreflangAlternatesForSubPage('pricing')}
         pageTitle={`Pricing – PKR Ecommerce & POS Subscription Plans | ${brandName}`}
         pageDescription="Compare SB Khush ecommerce management software plans in PKR. Start with a 14-day free trial or Free Plan and upgrade to Starter, Business, or Professional."
         breadcrumbs={[
@@ -501,6 +504,7 @@ export const PlatformAboutPage: React.FC = () => {
       <DynamicSeoHead
         mode="platform"
         platformSettings={platformSettings}
+        hreflangAlternates={getHreflangAlternatesForSubPage('about')}
         pageTitle={`About ${brandName} – Business Management & Ecommerce Platform`}
         pageDescription="Learn how SB Khush helps retail stores, pharmacies, clinics, gyms, and service centers run isolated storefronts, POS billing, and inventory management software."
         breadcrumbs={[
@@ -632,6 +636,7 @@ export const PlatformContactPage: React.FC = () => {
       <DynamicSeoHead
         mode="platform"
         platformSettings={platformSettings}
+        hreflangAlternates={getHreflangAlternatesForSubPage('contact')}
         pageTitle={`Contact ${brandName} – Onboarding, Sales & Merchant Support`}
         pageDescription="Contact SB Khush onboarding and support team for assistance launching your online store, counter POS setup, or PKR subscription upgrades."
         breadcrumbs={[
@@ -826,6 +831,7 @@ export const PlatformFaqPage: React.FC = () => {
         mode="platform"
         platformSettings={platformSettings}
         faqs={EXTENDED_FAQ_ITEMS}
+        hreflangAlternates={getHreflangAlternatesForSubPage('faq')}
         pageTitle={`FAQ – Ecommerce Software, POS & Billing Questions | ${brandName}`}
         pageDescription="Answers to common questions about SB Khush 14-day free trial, POS billing, EasyPaisa/JazzCash/COD payments, staff permissions, and multi-tenant data isolation."
         breadcrumbs={[

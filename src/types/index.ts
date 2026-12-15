@@ -337,6 +337,7 @@ export interface ShopPublic {
   configurableBusinessLabel?: string;
   logoUrl?: string;
   city?: string;
+  district?: string;
   province?: string;
   publicContactPhone?: string;
   publicSupportEmail?: string;
@@ -1075,4 +1076,62 @@ export interface SupportTicket {
   adminReply?: string;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface SeoLocationDoc {
+  id: string;
+  slug: string;
+  level: 'province' | 'division' | 'district' | 'tehsil' | 'city' | 'town';
+  nameEn: string;
+  nameUr?: string;
+  nameRomanUrdu?: string;
+  provinceSlug: string;
+  provinceName: string;
+  divisionName?: string;
+  districtName?: string;
+  tehsilName?: string;
+  parentId?: string;
+  status: 'draft' | 'published' | 'archived';
+  indexEligible: boolean;
+  qualityScore: number;
+  heroSummary: string;
+  commercialProfile?: string;
+  tradeHubs?: string[];
+  localWorkflows?: string[];
+  faqs?: Array<{ q: string; a: string }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SeoLocationPageDoc {
+  id: string;
+  provinceSlug: string;
+  locationSlug: string;
+  categorySlug: string;
+  locale: 'en' | 'ur' | 'ur-Latn';
+  h1: string;
+  metaTitle: string;
+  metaDescription: string;
+  heroSummary: string;
+  regionalContext: string;
+  workflows?: string[];
+  faqs?: Array<{ q: string; a: string }>;
+  status: 'draft' | 'published' | 'archived';
+  qualityScore: number;
+  indexEligible: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SeoOffpageCampaignDoc {
+  id: string;
+  title: string;
+  channelType: 'directory' | 'chamber' | 'association' | 'media' | 'university_incubator' | 'partner';
+  provinceScope: string;
+  cityOrRegion?: string;
+  targetUrl: string;
+  status: 'planned' | 'submitted' | 'verified' | 'paused';
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
 }

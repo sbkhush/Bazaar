@@ -13,12 +13,38 @@ export interface FaqSchemaItem {
   a: string;
 }
 
+export interface HreflangAlternate {
+  hrefLang: 'en' | 'ur' | 'ur-Latn' | 'x-default';
+  href: string;
+}
+
+export interface ArticleSchemaInput {
+  headline: string;
+  description: string;
+  datePublished: string;
+  dateModified?: string;
+  section?: string;
+  keywords?: string[];
+  authorName?: string;
+}
+
+export interface ServiceSchemaInput {
+  name: string;
+  serviceType: string;
+  description: string;
+  areaServed?: string[];
+}
+
 export interface GeneratedSeoTags {
   title: string;
   description: string;
   canonicalUrl: string;
   siteName: string;
-  ogType: 'website' | 'product';
+  ogType: 'website' | 'product' | 'article';
+  ogLocale?: string;
+  lang?: 'en' | 'ur' | 'ur-Latn';
+  dir?: 'ltr' | 'rtl';
+  hreflangAlternates?: HreflangAlternate[];
   imageUrl?: string;
   noindex?: boolean;
   priceAmount?: number;
@@ -61,7 +87,8 @@ function stripUndefinedDeep<T>(input: T): T {
 export function resolveCanonicalUrl(explicitPath?: string): string {
   if (typeof window === 'undefined') {
     const clean = explicitPath ? (explicitPath.startsWith('/') ? explicitPath : `/${explicitPath}`) : '/';
-    return `https://sbkhush.com${clean === '/' ? '/' : clean}`;
+    const normalized = clean.length > 1 && clean.endsWith('/') ? clean.slice(0, -1) : clean;
+    return `https://sbkhush.com${normalized === '/' ? '/' : normalized}`;
   }
   const hostname = window.location.hostname.toLowerCase();
   const base =
@@ -121,6 +148,7 @@ export function buildShopSeoTags(params: {
       canonicalUrl,
       siteName: storeName,
       ogType: 'product',
+      ogLocale: 'en_PK',
       imageUrl: productImage,
       noindex,
       priceAmount: activePrice,
@@ -156,10 +184,10 @@ export function buildShopSeoTags(params: {
   }
 
   // 2. Storefront / Industry Portal / Category / Search / Policy SEO
-  const isServiceProvider = shop?.businessType === 'service_provider';
+  const isServiceProvider = shop?.businessType === 'service_provider' || shop?.businessType === 'repair_service' || shop?.businessType === 'mobile_repair';
   const isServiceSchema =
     isServiceProvider ||
-    ['clinic', 'gym', 'carwash', 'barber'].includes(String(shop?.businessType || ''));
+    ['clinic', 'gym', 'carwash', 'barber', 'barber_shop'].includes(String(shop?.businessType || ''));
 
   let rawTitle =
     pageTitle ||
@@ -195,6 +223,7 @@ export function buildShopSeoTags(params: {
     canonicalUrl,
     siteName: storeName,
     ogType: 'website',
+    ogLocale: 'en_PK',
     imageUrl: storeOgImage || undefined,
     noindex,
     jsonLd: noindex
@@ -224,9 +253,13 @@ export interface PlatformSeoOptions {
   pageTitle?: string;
   pageDescription?: string;
   noindex?: boolean;
+  locale?: 'en' | 'ur' | 'ur-Latn';
+  hreflangAlternates?: HreflangAlternate[];
   plans?: SubscriptionPlan[];
   faqs?: FaqSchemaItem[];
   breadcrumbs?: BreadcrumbItem[];
+  article?: ArticleSchemaInput;
+  service?: ServiceSchemaInput;
 }
 
 export function buildPlatformSeoTags(
@@ -249,6 +282,11 @@ export function buildPlatformSeoTags(
     platformSettings?.canonicalDomain && rawCanonical === `${baseUrl}/`
       ? platformSettings.canonicalDomain
       : rawCanonical;
+
+  const locale = options.locale || 'en';
+  const dir: 'ltr' | 'rtl' = locale === 'ur' ? 'rtl' : 'ltr';
+  const ogLocale = locale === 'ur' ? 'ur_PK' : 'en_PK';
+  const inLanguage = locale === 'ur' ? 'ur' : locale === 'ur-Latn' ? 'ur-Latn' : 'en';
 
   const isLegacyDefaultTitle =
     (platformSettings?.seoTitle || '').trim() === 'SB Khush — Smart Business & Online Store SaaS';
@@ -315,7 +353,7 @@ export function buildPlatformSeoTags(
       name: siteName,
       url: `${baseUrl}/`,
       publisher: { '@id': `${baseUrl}/#organization` },
-      inLanguage: 'en',
+      inLanguage,
     },
     {
       '@type': 'SoftwareApplication',
@@ -334,6 +372,7 @@ export function buildPlatformSeoTags(
         'Customer Khata Credit Ledger',
         'EasyPaisa, JazzCash, Bank Transfer & COD Checkout',
         'Timed Self-Pickup Slots & OTP Verification',
+        '19+ Industry Blueprints Across Pakistan',
       ],
       offers: softwareOffers.length > 0 ? softwareOffers : undefined,
     },
@@ -345,9 +384,47 @@ export function buildPlatformSeoTags(
       description: clampText(description, 165),
       isPartOf: { '@id': `${baseUrl}/#website` },
       about: { '@id': `${baseUrl}/#software` },
-      inLanguage: 'en',
+      inLanguage,
     },
   ];
+
+  if (options.service) {
+    graphNodes.push({
+      '@type': 'Service',
+      '@id': `${resolvedCanonical}#service`,
+      name: options.service.name,
+      serviceType: options.service.serviceType,
+      description: clampText(options.service.description, 220),
+      provider: { '@id': `${baseUrl}/#organization` },
+      areaServed: (options.service.areaServed || ['Pakistan']).map((place) =>
+        place === 'Pakistan'
+          ? { '@type': 'Country', name: 'Pakistan' }
+          : { '@type': 'City', name: place }
+      ),
+    });
+  }
+
+  if (options.article) {
+    graphNodes.push({
+      '@type': 'Article',
+      '@id': `${resolvedCanonical}#article`,
+      headline: clampText(options.article.headline, 110),
+      description: clampText(options.article.description, 200),
+      datePublished: options.article.datePublished,
+      dateModified: options.article.dateModified || options.article.datePublished,
+      articleSection: options.article.section || 'Business Operations Guide',
+      keywords: options.article.keywords?.join(', '),
+      inLanguage,
+      mainEntityOfPage: { '@id': `${resolvedCanonical}#webpage` },
+      author: {
+        '@type': 'Organization',
+        name: options.article.authorName || `${siteName} Editorial Team`,
+        url: `${baseUrl}/`,
+      },
+      publisher: { '@id': `${baseUrl}/#organization` },
+      image: imageUrl,
+    });
+  }
 
   if (options.faqs && options.faqs.length > 0) {
     graphNodes.push({
@@ -382,7 +459,11 @@ export function buildPlatformSeoTags(
     description: clampText(description, 165),
     canonicalUrl: resolvedCanonical,
     siteName,
-    ogType: 'website',
+    ogType: options.article ? 'article' : 'website',
+    ogLocale,
+    lang: locale,
+    dir,
+    hreflangAlternates: options.hreflangAlternates,
     imageUrl,
     noindex: Boolean(options.noindex),
     jsonLd: options.noindex
@@ -396,6 +477,7 @@ export function buildPlatformSeoTags(
           url: resolvedCanonical,
           image: imageUrl,
           description: clampText(description, 220),
+          inLanguage,
           publisher: {
             '@type': 'Organization',
             name: siteName,

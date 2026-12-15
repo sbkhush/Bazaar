@@ -111,8 +111,8 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
   return (
     <footer className="bg-[#F8FAFC] text-[#475569] py-12 sm:py-16 border-t border-[#E2E8F0]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[#E2E8F0]">
-          <div className="md:col-span-5 space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-[#E2E8F0]">
+          <div className="md:col-span-4 space-y-3">
             <Link to="/" className="inline-flex items-center gap-2.5">
               {platformSettings?.logoUrl ? (
                 <SafeImage
@@ -142,6 +142,19 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
                 {platformSettings?.supportEmail || BRAND.supportEmail}
               </a>
             </p>
+            <div className="flex flex-wrap gap-3 text-xs pt-1">
+              <Link to="/en" className="text-[#065F46] font-semibold hover:underline">
+                English
+              </Link>
+              <span aria-hidden="true">·</span>
+              <Link to="/ur" dir="rtl" lang="ur" className="text-[#065F46] font-semibold hover:underline">
+                اردو
+              </Link>
+              <span aria-hidden="true">·</span>
+              <Link to="/roman-urdu" className="text-[#065F46] font-semibold hover:underline">
+                Roman Urdu
+              </Link>
+            </div>
           </div>
 
           <div className="md:col-span-2 space-y-3">
@@ -179,7 +192,73 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
 
           <div className="md:col-span-2 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
-              Merchant Portals
+              Solutions
+            </p>
+            <ul className="space-y-2 text-xs sm:text-sm">
+              <li>
+                <Link to="/solutions" className="hover:text-[#0F172A] transition-colors font-semibold text-[#065F46]">
+                  All 20 Solutions
+                </Link>
+              </li>
+              <li>
+                <Link to="/solutions/online-store-builder-pakistan" className="hover:text-[#0F172A] transition-colors">
+                  Online Store Builder
+                </Link>
+              </li>
+              <li>
+                <Link to="/solutions/digital-dukaan-pakistan" className="hover:text-[#0F172A] transition-colors">
+                  Digital Dukaan Pakistan
+                </Link>
+              </li>
+              <li>
+                <Link to="/solutions/pos-and-sales-management" className="hover:text-[#0F172A] transition-colors">
+                  POS &amp; Inventory
+                </Link>
+              </li>
+              <li>
+                <Link to="/guides" className="hover:text-[#0F172A] transition-colors">
+                  Merchant Guides
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-2 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+              All Pakistan
+            </p>
+            <ul className="space-y-2 text-xs sm:text-sm">
+              <li>
+                <Link to="/business-software" className="hover:text-[#0F172A] transition-colors font-semibold text-[#065F46]">
+                  All Pakistan Directory
+                </Link>
+              </li>
+              <li>
+                <Link to="/business-software/punjab" className="hover:text-[#0F172A] transition-colors">
+                  Punjab
+                </Link>
+              </li>
+              <li>
+                <Link to="/business-software/sindh" className="hover:text-[#0F172A] transition-colors">
+                  Sindh
+                </Link>
+              </li>
+              <li>
+                <Link to="/business-software/khyber-pakhtunkhwa" className="hover:text-[#0F172A] transition-colors">
+                  Khyber Pakhtunkhwa
+                </Link>
+              </li>
+              <li>
+                <Link to="/business-software/balochistan" className="hover:text-[#0F172A] transition-colors">
+                  Balochistan &amp; North
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-2 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+              Portals &amp; Legal
             </p>
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
@@ -189,22 +268,14 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
               </li>
               <li>
                 <Link to="/#catalog" className="hover:text-[#0F172A] transition-colors">
-                  12 Storefront Blueprints
+                  Storefront Blueprints
                 </Link>
               </li>
               <li>
                 <Link to="/#stores" className="hover:text-[#0F172A] transition-colors">
-                  Published Stores Directory
+                  Stores Directory
                 </Link>
               </li>
-            </ul>
-          </div>
-
-          <div className="md:col-span-3 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
-              Legal &amp; Governance
-            </p>
-            <ul className="space-y-2 text-xs sm:text-sm">
               <li>
                 <Link to="/privacy-policy" className="hover:text-[#0F172A] transition-colors">
                   Privacy Policy
@@ -221,7 +292,7 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
 
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#475569]">
           <p>
-            © {new Date().getFullYear()} {platformName}. Ecommerce Management Software &amp; POS Platform.
+            © {new Date().getFullYear()} {platformName}. Har Karobar Ka Digital Saathi — Ecommerce &amp; POS Platform.
           </p>
           <p>COD · EasyPaisa · JazzCash · Self-Pickup</p>
         </div>

@@ -31,6 +31,7 @@ import {
   Sliders,
   ChevronDown,
   ChevronRight,
+  Globe2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/common/BrandLogo';
@@ -71,6 +72,7 @@ export const SuperAdminLayout: React.FC = () => {
     { to: '/super-admin/analytics', label: t('superAdmin.analytics'), icon: BarChart3 },
     { to: '/super-admin/support', label: t('superAdmin.supportTickets'), icon: LifeBuoy },
     { to: '/super-admin/audit-logs', label: 'Audit Logs', icon: History },
+    { to: '/super-admin/seo-locations', label: 'All-Pakistan SEO', icon: Globe2 },
     { to: '/super-admin/settings', label: t('superAdmin.settings'), icon: Settings },
   ];
 

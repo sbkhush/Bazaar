@@ -8,6 +8,7 @@ import {
   getPlatformSettings,
 } from '../services/platformService';
 import { DynamicSeoHead } from '../components/common/DynamicSeoHead';
+import { getHreflangAlternatesForSubPage } from '../data/seoMultilingualData';
 import { usePublicWebMcpTools } from '../utils/webmcp';
 import { PublicNavbar } from './components/PublicNavbar';
 import { Hero3DShowcase } from './components/Hero3DShowcase';
@@ -62,6 +63,7 @@ export const PlatformLandingPage: React.FC = () => {
         platformSettings={platformSettings}
         plans={plans}
         faqs={PLATFORM_FAQ_ITEMS}
+        hreflangAlternates={getHreflangAlternatesForSubPage('home')}
       />
       <PublicNavbar platformSettings={platformSettings} />
       <main className="flex-1">

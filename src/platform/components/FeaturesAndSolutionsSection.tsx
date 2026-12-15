@@ -19,6 +19,7 @@ import barberSalonImg from '../../assets/images/solution_barber_salon_1797092963
 import specialtyRetailImg from '../../assets/images/solution_specialty_retail_1797093000000.webp';
 import { SafeImage } from '../../components/common/SafeImage';
 import { ALL_INDUSTRY_META } from '../../config/industryConfig';
+import { getPrimarySolutionSlugForBusinessType } from '../../data/seoSolutionsData';
 
 type CatalogFilter = 'all' | 'retail' | 'health_beauty' | 'services';
 
@@ -516,7 +517,15 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
               </h2>
               <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
                 Select your category during registration to provision a dedicated storefront layout
-                and matching management dashboard.
+                and matching management dashboard, or explore our{' '}
+                <Link to="/solutions" className="text-[#065F46] font-semibold hover:underline">
+                  20 business solutions
+                </Link>{' '}
+                and{' '}
+                <Link to="/business-software" className="text-[#065F46] font-semibold hover:underline">
+                  nationwide location playbooks across Pakistan
+                </Link>
+                .
               </p>
             </div>
 
@@ -583,7 +592,7 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-6 pb-6 pt-1">
+                <div className="px-6 pb-6 pt-1 flex items-center justify-between gap-3 flex-wrap">
                   <Link
                     to={`/register?type=${item.id}`}
                     className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#065F46] hover:text-[#047857] transition-colors"
@@ -591,6 +600,14 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
                     Launch Storefront
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                   </Link>
+                  {getPrimarySolutionSlugForBusinessType(item.id) && (
+                    <Link
+                      to={`/solutions/${getPrimarySolutionSlugForBusinessType(item.id)}`}
+                      className="text-xs font-semibold text-[#475569] hover:text-[#065F46] hover:underline transition-colors"
+                    >
+                      Workflow Details
+                    </Link>
+                  )}
                 </div>
               </article>
             ))}
