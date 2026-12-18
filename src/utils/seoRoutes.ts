@@ -50,6 +50,7 @@ export const PUBLIC_PLATFORM_PATHS = new Set<string>([
   '/terms',
   '/return-policy',
   '/shop',
+  '/services',
 ]);
 
 export const PRIVATE_OR_AUTH_PREFIXES = [
@@ -168,6 +169,10 @@ export function isNoIndexPath(rawPath: string): boolean {
     }
   }
 
+  if (p === '/services/register' || (segments[0] === 'service-provider' && segments[2] === 'track')) {
+    return true;
+  }
+
   return false;
 }
 
@@ -278,6 +283,18 @@ export function isKnownAppRoute(rawPath: string): boolean {
     if (segments.length === 2) return true;
     const sub = segments[2].toLowerCase();
     return segments.length === 3 && SERVICE_PUBLIC_SUBPAGES.has(sub);
+  }
+
+  // Home & Professional Services Marketplace (/services, /services/register, /services/:categorySlug, /service-provider/:slug/*)
+  if (first === 'services') {
+    return segments.length <= 2;
+  }
+  if (first === 'service-provider' && segments.length >= 2) {
+    if (segments.length === 2) return true;
+    const sub = (segments[2] || '').toLowerCase();
+    if (segments.length === 3 && ['book', 'track'].includes(sub)) return true;
+    if (segments.length === 4 && sub === 'service' && Boolean(segments[3])) return true;
+    return false;
   }
 
   return false;

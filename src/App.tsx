@@ -149,6 +149,7 @@ const SuperAdminAuditLogsPage = lazyNamed(() => import('./superadmin/SuperAdminA
 const SuperAdminSettingsPage = lazyNamed(() => import('./superadmin/SuperAdminSettingsPage'), 'SuperAdminSettingsPage');
 const SuperAdminSeoLocationsPage = lazyNamed(() => import('./superadmin/SuperAdminSeoLocationsPage'), 'SuperAdminSeoLocationsPage');
 const SuperAdminRestaurantsPage = lazyNamed(() => import('./superadmin/SuperAdminRestaurantsPage'), 'SuperAdminRestaurantsPage');
+const SuperAdminHomeServicesPage = lazyNamed(() => import('./superadmin/SuperAdminHomeServicesPage'), 'SuperAdminHomeServicesPage');
 const SalesOverviewPage = lazyNamed(() => import('./superadmin/sales/SalesOverviewPage'), 'SalesOverviewPage');
 const SalesPortalAccessPage = lazyNamed(() => import('./superadmin/sales/SalesPortalAccessPage'), 'SalesPortalAccessPage');
 const SalesMembersPage = lazyNamed<React.ComponentType<{ defaultCreateOpen?: boolean }>>(
@@ -247,6 +248,25 @@ const HomeSellerCatalogPage = lazyNamed(() => import('./dashboard/industries/Hom
 const ServiceJobsPage = lazyNamed(() => import('./dashboard/industries/ServiceRepairPages'), 'ServiceJobsPage');
 const ServiceQuotationsPage = lazyNamed(() => import('./dashboard/industries/ServiceRepairPages'), 'ServiceQuotationsPage');
 const ServiceCatalogPage = lazyNamed(() => import('./dashboard/industries/ServiceRepairPages'), 'ServiceCatalogPage');
+
+// Layer 3D: Home & Professional Services Marketplace (Public & Provider Dashboard)
+const HomeServicesMarketplacePage = lazyNamed(() => import('./pages/HomeServicesMarketplacePage'), 'HomeServicesMarketplacePage');
+const ServiceProviderStorefrontPage = lazyNamed<
+  React.ComponentType<{ mode?: 'profile' | 'book' | 'service' | 'track' }>
+>(() => import('./pages/ServiceProviderStorefrontPage'), 'ServiceProviderStorefrontPage');
+const ServiceProviderRegisterPage = lazyNamed(() => import('./pages/ServiceProviderRegisterPage'), 'ServiceProviderRegisterPage');
+const HomeServicesCatalogPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesCatalogPage'), 'HomeServicesCatalogPage');
+const HomeServicesBookingsPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesBookingsAndCalendarPages'), 'HomeServicesBookingsPage');
+const HomeServicesCalendarPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesBookingsAndCalendarPages'), 'HomeServicesCalendarPage');
+const HomeServicesQuotationsPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesQuotationsAndCustomersPages'), 'HomeServicesQuotationsPage');
+const HomeServicesCustomersPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesQuotationsAndCustomersPages'), 'HomeServicesCustomersPage');
+const HomeServicesTechniciansPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesTechniciansAreasReviewsPages'), 'HomeServicesTechniciansPage');
+const HomeServicesAreasPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesTechniciansAreasReviewsPages'), 'HomeServicesAreasPage');
+const HomeServicesReviewsPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesTechniciansAreasReviewsPages'), 'HomeServicesReviewsPage');
+const HomeServicesPaymentsPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesPaymentsReportsProfileSettingsPages'), 'HomeServicesPaymentsPage');
+const HomeServicesReportsPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesPaymentsReportsProfileSettingsPages'), 'HomeServicesReportsPage');
+const HomeServicesProfilePage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesPaymentsReportsProfileSettingsPages'), 'HomeServicesProfilePage');
+const HomeServicesSettingsPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesPaymentsReportsProfileSettingsPages'), 'HomeServicesSettingsPage');
 
 // Layer 4 (Secondary): Storefront Interior Pages & Service Industry Public Page
 const IndustryPublicPage = lazyNamed(() => import('./pages/IndustryPublicPage'), 'IndustryPublicPage');
@@ -584,6 +604,14 @@ export default function App() {
               <Route path="/r/:restaurantSlug/menu" element={<RestaurantPublicStorefrontPage />} />
               <Route path="/r/:restaurantSlug/t/:tableSlug" element={<RestaurantPublicStorefrontPage />} />
               <Route path="/r/:restaurantSlug/t/:tableSlug/order/:orderId" element={<RestaurantPublicStorefrontPage />} />
+              {/* Home & Professional Services Marketplace (Public) */}
+              <Route path="/services" element={<HomeServicesMarketplacePage />} />
+              <Route path="/services/register" element={<ServiceProviderRegisterPage />} />
+              <Route path="/services/:categorySlug" element={<HomeServicesMarketplacePage />} />
+              <Route path="/service-provider/:providerSlug" element={<ServiceProviderStorefrontPage mode="profile" />} />
+              <Route path="/service-provider/:providerSlug/book" element={<ServiceProviderStorefrontPage mode="book" />} />
+              <Route path="/service-provider/:providerSlug/service/:serviceId" element={<ServiceProviderStorefrontPage mode="service" />} />
+              <Route path="/service-provider/:providerSlug/track" element={<ServiceProviderStorefrontPage mode="track" />} />
 
               {/* Layer 2B: Individual Salesman Portal (Strict Role Guard) */}
               <Route path="/salesman/login" element={<SalesmanLoginPage />} />
@@ -636,6 +664,7 @@ export default function App() {
                   <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />
                   <Route path="seo-locations" element={<SuperAdminSeoLocationsPage />} />
                   <Route path="restaurants" element={<SuperAdminRestaurantsPage />} />
+                  <Route path="home-services" element={<SuperAdminHomeServicesPage />} />
                   <Route path="settings" element={<SuperAdminSettingsPage />} />
                   <Route path="sales" element={<SalesOverviewPage />} />
                   <Route path="sales/portal" element={<SalesPortalAccessPage />} />
@@ -719,6 +748,18 @@ export default function App() {
                 <Route path="restaurant/whatsapp" element={<RestaurantWhatsappPage />} />
                 <Route path="restaurant/reports" element={<RestaurantReportsPage />} />
                 <Route path="restaurant/settings" element={<RestaurantSettingsPage />} />
+                <Route path="home-services/services" element={<HomeServicesCatalogPage />} />
+                <Route path="home-services/bookings" element={<HomeServicesBookingsPage />} />
+                <Route path="home-services/calendar" element={<HomeServicesCalendarPage />} />
+                <Route path="home-services/customers" element={<HomeServicesCustomersPage />} />
+                <Route path="home-services/quotations" element={<HomeServicesQuotationsPage />} />
+                <Route path="home-services/technicians" element={<HomeServicesTechniciansPage />} />
+                <Route path="home-services/areas" element={<HomeServicesAreasPage />} />
+                <Route path="home-services/reviews" element={<HomeServicesReviewsPage />} />
+                <Route path="home-services/payments" element={<HomeServicesPaymentsPage />} />
+                <Route path="home-services/reports" element={<HomeServicesReportsPage />} />
+                <Route path="home-services/profile" element={<HomeServicesProfilePage />} />
+                <Route path="home-services/settings" element={<HomeServicesSettingsPage />} />
               </Route>
 
               {/* Layer 4: Multi-Tenant Public Storefronts (/s/:shopSlug, /shop/:shopSlug, /dairy/:shopSlug) */}

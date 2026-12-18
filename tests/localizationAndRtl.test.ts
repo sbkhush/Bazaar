@@ -48,8 +48,8 @@ describe('Phase 3: 3-Language Localization & RTL Layout', () => {
     }
   });
 
-  it('all 20 business types exist in industries translations across en, ur, and ur-Latn', () => {
-    expect(ALL_INDUSTRY_META.length).toBe(20);
+  it('all 21 business types exist in industries translations across en, ur, and ur-Latn', () => {
+    expect(ALL_INDUSTRY_META.length).toBe(21);
     for (const meta of ALL_INDUSTRY_META) {
       expect(en.industries[meta.id]).toBeTruthy();
       expect(ur.industries[meta.id]).toBeTruthy();

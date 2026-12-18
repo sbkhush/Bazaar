@@ -15,7 +15,8 @@ export type IndustryPublicPrefix =
   | '/barber'
   | '/dairy'
   | '/service'
-  | '/r';
+  | '/r'
+  | '/service-provider';
 
 export type DashboardLayoutMode =
   | 'standard'
@@ -38,7 +39,8 @@ export type OnboardingFieldKey =
   | 'dealer_margin_privacy'
   | 'barber_chair_slots'
   | 'dairy_delivery_shifts'
-  | 'restaurant_tables_setup';
+  | 'restaurant_tables_setup'
+  | 'home_services_setup';
 
 export interface IndustryMetadata {
   id: BusinessType;
@@ -433,6 +435,37 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     relevantReports: ['restaurant_sales', 'best_sellers', 'table_sales', 'payments'],
     onboardingFields: ['restaurant_tables_setup'],
   },
+  {
+    id: 'home_services',
+    label: 'Home & Professional Services',
+    shortLabel: 'Services Marketplace',
+    group: 'home_services',
+    publicPrefix: '/service-provider',
+    description: 'On-demand plumbers, electricians, AC/HVAC, cleaning, solar, CCTV, movers, tutors, contractors & custom service providers with national marketplace listing.',
+    recordNoun: 'Service / Booking',
+    recordPluralNoun: 'Services & Bookings',
+    isServiceIndustry: true,
+    dashboardLayout: 'vertical',
+    enabledModules: [
+      'hs_services',
+      'hs_bookings',
+      'hs_calendar',
+      'hs_customers',
+      'hs_quotations',
+      'hs_technicians',
+      'hs_areas',
+      'hs_reviews',
+      'hs_payments',
+      'hs_reports',
+      'hs_profile',
+      'hs_settings',
+    ],
+    defaultQuickActions: ['hs_bookings', 'hs_services', 'hs_quotations', 'hs_calendar'],
+    dashboardMetrics: ['total_bookings', 'new_requests', 'today_appointments', 'verified_earnings'],
+    publicStorefrontType: 'service_booking',
+    relevantReports: ['bookings', 'services', 'technicians', 'earnings'],
+    onboardingFields: ['home_services_setup'],
+  },
 ];
 
 const INDUSTRY_MAP: Record<BusinessType, IndustryMetadata> = ALL_INDUSTRY_META.reduce(
@@ -500,6 +533,8 @@ export function getRequiredPlanFeatureForIndustry(
       return 'serviceJobsModule';
     case 'restaurant':
       return 'restaurantModule';
+    case 'home_services':
+      return 'homeServicesModule';
     default:
       return null;
   }
@@ -561,6 +596,12 @@ export function getRoleOptionsForIndustry(
         description: 'Manages live orders, confirms cash payments, views payment logs & receipts',
       }
     );
+  } else if (group === 'home_services') {
+    base.splice(2, 0, {
+      value: 'technician',
+      label: 'Service Technician',
+      description: 'Views assigned service bookings, updates job progress & checks schedule calendar',
+    });
   }
   return base;
 }
@@ -727,6 +768,25 @@ export function getPermissionsForIndustry(
     ];
   }
 
+  if (group === 'home_services') {
+    return [
+      { key: 'overview', label: 'Provider Overview' },
+      { key: 'hs_services', label: 'Service Catalog & Pricing' },
+      { key: 'hs_bookings', label: 'Bookings & Job Workflow' },
+      { key: 'hs_calendar', label: 'Booking Calendar' },
+      { key: 'hs_customers', label: 'Customer CRM' },
+      { key: 'hs_quotations', label: 'Quotations & Estimates' },
+      { key: 'hs_technicians', label: 'Technicians & Staff' },
+      { key: 'hs_areas', label: 'Service Areas & Coverage' },
+      { key: 'hs_reviews', label: 'Customer Reviews' },
+      { key: 'hs_payments', label: 'Payments & Manual Proof Verification' },
+      { key: 'hs_reports', label: 'Service Reports & Exports' },
+      { key: 'hs_profile', label: 'Business Profile & Storefront' },
+      { key: 'hs_settings', label: 'Service Settings & Hours' },
+      ...sharedTail,
+    ];
+  }
+
   return [
     { key: 'overview', label: 'Dashboard Overview' },
     { key: 'pos', label: 'POS & Counter Billing' },
@@ -792,7 +852,10 @@ export type NavIconKey =
   | 'restaurant_menu'
   | 'restaurant_modifiers'
   | 'restaurant_kitchen'
-  | 'restaurant_whatsapp';
+  | 'restaurant_whatsapp'
+  | 'hs_calendar'
+  | 'hs_areas'
+  | 'hs_reviews';
 
 export interface IndustryNavItem {
   to: string;
@@ -1006,6 +1069,26 @@ export function getSidebarNavForIndustry(
     ];
   }
 
+  if (group === 'home_services') {
+    return [
+      { to: '/dashboard', label: 'Overview', iconKey: 'overview', perm: 'overview', end: true, feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/services', label: 'Services', iconKey: 'packages', perm: 'hs_services', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/bookings', label: 'Bookings', iconKey: 'appointments', perm: 'hs_bookings', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/calendar', label: 'Calendar', iconKey: 'hs_calendar', perm: 'hs_calendar', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/customers', label: 'Customers', iconKey: 'customers', perm: 'hs_customers', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/quotations', label: 'Quotations', iconKey: 'quotations', perm: 'hs_quotations', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/technicians', label: 'Technicians / Staff', iconKey: 'trainers', perm: 'hs_technicians', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/areas', label: 'Service Areas', iconKey: 'hs_areas', perm: 'hs_areas', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/reviews', label: 'Reviews', iconKey: 'hs_reviews', perm: 'hs_reviews', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/payments', label: 'Payments', iconKey: 'payments', perm: 'hs_payments', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/reports', label: 'Reports', iconKey: 'reports', perm: 'hs_reports', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/profile', label: 'Business Profile', iconKey: 'profile', perm: 'hs_profile', feature: 'homeServicesModule' },
+      { to: '/dashboard/home-services/settings', label: 'Settings', iconKey: 'settings', perm: 'hs_settings', feature: 'homeServicesModule' },
+      { to: '/dashboard/staff', label: 'Login & Role Access', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+    ];
+  }
+
   return [
     { to: '/dashboard', label: 'Overview', labelKey: 'nav.overview', iconKey: 'overview', perm: 'overview', end: true },
     { to: '/dashboard/pos', label: 'POS & Billing', labelKey: 'nav.pos', iconKey: 'pos', perm: 'pos', feature: 'pos' },
@@ -1055,6 +1138,9 @@ export function getDefaultPermissionsForRole(
     return ['overview', 'dealer_vehicles', 'dealer_leads', 'dealer_deals', 'payments_record'];
   }
   if (role === 'technician') {
+    if (getIndustryGroup(businessType) === 'home_services') {
+      return ['overview', 'hs_bookings', 'hs_calendar', 'hs_services'];
+    }
     return ['overview', 'service_jobs', 'service_quotations', 'service_catalog', 'payments_record'];
   }
   if (role === 'chef') {
@@ -1079,5 +1165,6 @@ export function getDefaultPermissionsForRole(
   if (group === 'home_seller') return ['overview', 'home_catalog', 'products', 'orders'];
   if (group === 'service_provider') return ['overview', 'service_jobs', 'service_quotations', 'service_catalog', 'payments_record'];
   if (group === 'restaurant') return ['overview', 'restaurant_orders', 'restaurant_tables', 'restaurant_kitchen'];
+  if (group === 'home_services') return ['overview', 'hs_bookings', 'hs_calendar', 'hs_services'];
   return ['overview', 'orders', 'products'];
 }

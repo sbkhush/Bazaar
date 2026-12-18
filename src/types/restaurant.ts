@@ -7,11 +7,29 @@ export type RestaurantOrderStatus =
   | 'served'
   | 'cancelled';
 
-export type RestaurantPaymentMethod = 'cash' | 'online';
+export type RestaurantPaymentMethod = 'cash' | 'online' | 'manual';
 
-export type RestaurantPaymentProvider = 'cash' | 'safepay' | 'jazzcash' | 'easypaisa';
+export type RestaurantManualPaymentProvider =
+  | 'jazzcash_manual'
+  | 'easypaisa_manual'
+  | 'bank_transfer';
 
-export type RestaurantPaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
+export type RestaurantPaymentProvider =
+  | 'cash'
+  | 'safepay'
+  | 'jazzcash'
+  | 'easypaisa'
+  | RestaurantManualPaymentProvider;
+
+export type RestaurantPaymentStatus =
+  | 'unpaid'
+  | 'pending'
+  | 'pending_verification'
+  | 'paid'
+  | 'rejected'
+  | 'failed'
+  | 'refund_pending'
+  | 'refunded';
 
 export type RestaurantDiscountType = 'none' | 'percentage' | 'fixed';
 
@@ -57,7 +75,8 @@ export interface RestaurantSettings {
   discountLabel?: string;
   isAcceptingOrders: boolean;
   cashEnabled: boolean;
-  enabledOnlineProviders: Exclude<RestaurantPaymentProvider, 'cash'>[];
+  enabledOnlineProviders: Exclude<RestaurantPaymentProvider, 'cash' | RestaurantManualPaymentProvider>[];
+  manualPaymentAccounts?: Partial<Record<RestaurantManualPaymentProvider, RestaurantManualPaymentAccount>>;
   whatsappOrderNumber?: string;
   whatsappFallbackEnabled: boolean;
   requireCustomerPhone?: boolean;
@@ -69,6 +88,41 @@ export interface RestaurantSettings {
   themeLayout?: RestaurantThemeLayout;
   themeTagline?: string;
   updatedAt: string;
+}
+
+export interface RestaurantManualPaymentAccount {
+  id: RestaurantManualPaymentProvider;
+  provider: RestaurantManualPaymentProvider;
+  label: string;
+  enabled: boolean;
+  accountTitle: string;
+  accountNumber: string;
+  iban?: string;
+  bankName?: string;
+  walletProvider?: string;
+  instructions?: string;
+  updatedAt?: string;
+}
+
+export interface RestaurantPaymentAuditEntry {
+  id: string;
+  action:
+    | 'proof_submitted'
+    | 'proof_resubmitted'
+    | 'approved'
+    | 'rejected'
+    | 'new_screenshot_requested'
+    | 'cash_confirmed'
+    | 'refund_requested'
+    | 'refunded';
+  previousStatus: RestaurantPaymentStatus;
+  nextStatus: RestaurantPaymentStatus;
+  actorUid: string;
+  actorEmail?: string;
+  actorRole?: 'customer' | 'staff';
+  note?: string;
+  rejectionReason?: string;
+  at: string;
 }
 
 export interface RestaurantPrivateIntegrations {
@@ -247,6 +301,14 @@ export interface RestaurantOrder {
   paymentProvider: RestaurantPaymentProvider;
   paymentStatus: RestaurantPaymentStatus;
   paymentReference?: string;
+  latestPaymentId?: string;
+  manualProofSubmittedAt?: string;
+  manualPaymentAttemptCount?: number;
+  paymentRejectionReason?: string;
+  screenshotRequested?: boolean;
+  paymentVerifiedByUid?: string;
+  paymentVerifiedByEmail?: string;
+  paymentVerifiedAt?: string;
   cancellationReason?: string;
   statusHistory: RestaurantOrderStatusHistoryEntry[];
   acceptedAt?: string;
@@ -271,6 +333,12 @@ export interface RestaurantOrderTrackingPublic {
   paymentMethod: RestaurantPaymentMethod;
   paymentProvider: RestaurantPaymentProvider;
   paymentStatus: RestaurantPaymentStatus;
+  paymentReference?: string;
+  paymentRejectionReason?: string;
+  screenshotRequested?: boolean;
+  manualProofSubmittedAt?: string;
+  paymentVerifiedAt?: string;
+  manualPaymentAttemptCount?: number;
   items: Array<{
     name: string;
     quantity: number;
@@ -297,15 +365,34 @@ export interface RestaurantPayment {
   orderId: string;
   orderNumber: string;
   tableName?: string;
+  customerName?: string;
   method: RestaurantPaymentMethod;
   provider: RestaurantPaymentProvider;
   amount: number;
+  orderExpectedAmount?: number;
   currency: 'PKR';
   status: RestaurantPaymentStatus;
   transactionRef: string;
   gatewaySessionId?: string;
   gatewayTransactionId?: string;
   gatewayRawStatus?: string;
+  proofStoragePath?: string;
+  proofStorageBackend?: 'firebase_storage' | 'private_firestore';
+  proofDocId?: string;
+  proofFileName?: string;
+  proofMimeType?: 'image/jpeg' | 'image/png' | 'application/pdf';
+  proofSizeBytes?: number;
+  proofUploadedAt?: string;
+  attemptNumber?: number;
+  replacesPaymentId?: string;
+  trackingTokenHash?: string;
+  verifiedByUid?: string;
+  verifiedByEmail?: string;
+  verifiedAt?: string;
+  rejectionReason?: string;
+  screenshotRequested?: boolean;
+  isPrivateReceipt?: boolean;
+  auditHistory?: RestaurantPaymentAuditEntry[];
   recordedByUid?: string;
   recordedByEmail?: string;
   refundedAmount?: number;
@@ -333,7 +420,7 @@ export interface RestaurantNotificationLog {
 }
 
 export interface RestaurantGatewayStatus {
-  provider: Exclude<RestaurantPaymentProvider, 'cash'>;
+  provider: Exclude<RestaurantPaymentProvider, 'cash' | RestaurantManualPaymentProvider>;
   label: string;
   configured: boolean;
   environment: 'sandbox' | 'production' | 'unconfigured';
@@ -364,8 +451,9 @@ export interface RestaurantPublicResolvePayload {
   modifierGroups: RestaurantModifierGroup[];
   paymentOptions: {
     cash: boolean;
+    manualMethods?: RestaurantManualPaymentAccount[];
     onlineProviders: Array<{
-      provider: Exclude<RestaurantPaymentProvider, 'cash'>;
+      provider: Exclude<RestaurantPaymentProvider, 'cash' | RestaurantManualPaymentProvider>;
       label: string;
       enabled: boolean;
     }>;

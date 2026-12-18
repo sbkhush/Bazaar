@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
-import type { RestaurantGatewayStatus, RestaurantPaymentProvider } from '../types/restaurant';
+import type { RestaurantGatewayStatus } from '../types/restaurant';
 
-export type OnlinePaymentProvider = Exclude<RestaurantPaymentProvider, 'cash'>;
+export type OnlinePaymentProvider = 'safepay' | 'jazzcash' | 'easypaisa';
 
 const SAFEPAY_SANDBOX_BASE = 'https://sandbox.api.getsafepay.com';
 const SAFEPAY_PROD_BASE = 'https://api.getsafepay.com';

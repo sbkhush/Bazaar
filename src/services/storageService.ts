@@ -2,6 +2,7 @@ import {
   ref,
   uploadBytesResumable,
   getDownloadURL,
+  getBlob,
   deleteObject,
   getMetadata,
   listAll,
@@ -9,6 +10,11 @@ import {
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { storage, db, auth } from '../firebase/config';
 import { apiFetch } from '../utils/apiClient';
+import {
+  detectReceiptMimeFromBytes,
+  validateManualReceiptFileMeta,
+  type VerifiedReceiptMime,
+} from '../utils/restaurantDomain';
 
 export type StorageFolder =
   | 'logo'
@@ -19,7 +25,8 @@ export type StorageFolder =
   | 'payments'
   | 'subscription'
   | 'vehicles'
-  | 'receipts';
+  | 'receipts'
+  | 'service_provider';
 
 export interface UploadProgressOptions {
   shopId: string;
@@ -1165,4 +1172,451 @@ export async function checkStorageHealth(forceProbe = true): Promise<StorageHeal
       checkedAt,
     };
   }
+}
+
+export interface UploadedRestaurantReceiptResult {
+  storagePath: string;
+  storageBackend: 'firebase_storage' | 'private_firestore';
+  proofDocId?: string;
+  fileName: string;
+  mimeType: VerifiedReceiptMime;
+  bytes: number;
+  originalBytes: number;
+  isPrivateReceipt: true;
+}
+
+/**
+ * Private upload for Restaurant Manual Payment receipts (JPG, JPEG, PNG, PDF).
+ * - Validates extension, MIME type, blocked executable/double extensions, size (<= 5 MB), and file magic bytes.
+ * - Uploads to private Firebase Storage (`shops/{shopId}/restaurant_payments/{orderId}/{fileName}`) with NO public download URL (`getDownloadURL` is NEVER called).
+ * - Falls back strictly to private merchant-only `restaurantPaymentProofs` only when the Storage bucket itself is unprovisioned.
+ */
+export async function uploadRestaurantPaymentReceipt(params: {
+  shopId: string;
+  orderId: string;
+  trackingTokenHash: string;
+  file: File;
+  onProgress?: (percent: number) => void;
+}): Promise<UploadedRestaurantReceiptResult> {
+  const { shopId, orderId, trackingTokenHash, file, onProgress } = params;
+  if (!shopId || !orderId || !/^[a-f0-9]{64}$/.test(trackingTokenHash)) {
+    throw new Error('Missing valid order verification token for receipt upload.');
+  }
+
+  const metaCheck = validateManualReceiptFileMeta({
+    name: file.name,
+    type: file.type,
+    size: file.size,
+  });
+  if (!metaCheck.ok) {
+    throw new Error(metaCheck.error);
+  }
+
+  const headerBuf = await file.slice(0, 12).arrayBuffer();
+  const magicMime = detectReceiptMimeFromBytes(new Uint8Array(headerBuf));
+  if (!magicMime) {
+    throw new Error(
+      'File signature does not match a valid JPG, JPEG, PNG, or PDF receipt. Executable or spoofed files are blocked.'
+    );
+  }
+  if (metaCheck.ext === 'pdf' && magicMime !== 'application/pdf') {
+    throw new Error('File contents do not match a valid PDF document.');
+  }
+  if ((metaCheck.ext === 'jpg' || metaCheck.ext === 'jpeg' || metaCheck.ext === 'png') && magicMime === 'application/pdf') {
+    throw new Error('File contents are PDF, not an image. Please rename or upload the correct file.');
+  }
+
+  onProgress?.(10);
+
+  const originalBytes = file.size;
+  let uploadBlob: Blob = file;
+  let uploadMime: VerifiedReceiptMime = magicMime;
+  let uploadExt: 'jpg' | 'png' | 'pdf' =
+    magicMime === 'application/pdf' ? 'pdf' : magicMime === 'image/png' ? 'png' : 'jpg';
+
+  // Compress oversized images gently while keeping receipt text legible; leave PDFs unmodified
+  if (magicMime !== 'application/pdf' && file.size > 450 * 1024) {
+    try {
+      const compressed = await compressImageToBlob(file, 1400, 0.82);
+      if (compressed.blob.size > 0 && compressed.blob.size < file.size) {
+        const compHeader = new Uint8Array(await compressed.blob.slice(0, 12).arrayBuffer());
+        const compMime = detectReceiptMimeFromBytes(compHeader);
+        if (compMime === 'image/jpeg' || compMime === 'image/png') {
+          uploadBlob = compressed.blob;
+          uploadMime = compMime;
+          uploadExt = compMime === 'image/png' ? 'png' : 'jpg';
+        }
+      }
+    } catch {
+      // Fall through with original verified image
+    }
+  }
+
+  const safeOrderSegment = String(orderId).replace(/[^a-zA-Z0-9_-]/g, '');
+  const randomTag = Math.random().toString(36).slice(2, 8);
+  const safeFileName = `rcpt_${Date.now()}_${randomTag}.${uploadExt}`.toLowerCase();
+  const storagePath = `shops/${shopId}/restaurant_payments/${safeOrderSegment}/${safeFileName}`;
+
+  let uploadedToStorage = false;
+  const storageReady = await isStorageLikelyReachable();
+  if (storageReady) {
+    try {
+      const storageRef = ref(storage, storagePath);
+      const task = uploadBytesResumable(storageRef, uploadBlob, {
+        contentType: uploadMime,
+        customMetadata: {
+          shopId,
+          orderId: safeOrderSegment,
+          purpose: 'restaurant_manual_payment_proof',
+          trackingTokenHash,
+          uploaderUid: auth.currentUser?.uid || 'guest',
+          originalName: sanitizeFileName(file.name).slice(0, 80),
+        },
+      });
+      await new Promise<void>((resolve, reject) => {
+        task.on(
+          'state_changed',
+          (snapshot) => {
+            if (onProgress && snapshot.totalBytes > 0) {
+              const pct = Math.min(95, Math.max(12, Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 90)));
+              onProgress(pct);
+            }
+          },
+          (err) => reject(err),
+          () => resolve()
+        );
+      });
+      uploadedToStorage = true;
+    } catch (storageErr: any) {
+      if (!isStorageFallbackTrigger(storageErr)) {
+        throw new Error(mapFirebaseStorageError(storageErr));
+      }
+      storageBucketReachable = false;
+    }
+  }
+
+  if (uploadedToStorage) {
+    onProgress?.(100);
+    return {
+      storagePath,
+      storageBackend: 'firebase_storage',
+      fileName: sanitizeFileName(file.name).slice(0, 100) || safeFileName,
+      mimeType: uploadMime,
+      bytes: uploadBlob.size,
+      originalBytes,
+      isPrivateReceipt: true,
+    };
+  }
+
+  // Strictly private Firestore fallback (merchant-only read via rules; never public URL) when Storage bucket is unprovisioned
+  let fallbackBlob = uploadBlob;
+  let fallbackMime = uploadMime;
+  if (fallbackMime !== 'application/pdf' && fallbackBlob.size > 380 * 1024) {
+    const tightened = await compressImageToBlob(file, 1000, 0.62);
+    const tightenedHeader = new Uint8Array(await tightened.blob.slice(0, 12).arrayBuffer());
+    const tightenedMime = detectReceiptMimeFromBytes(tightenedHeader);
+    if (tightenedMime === 'image/jpeg' || tightenedMime === 'image/png') {
+      fallbackBlob = tightened.blob;
+      fallbackMime = tightenedMime;
+    }
+  }
+  if (fallbackBlob.size > 420 * 1024) {
+    throw new Error(
+      'Payment receipt is too large while Firebase Storage bucket is unavailable. Please upload a smaller screenshot or PDF under 400 KB.'
+    );
+  }
+  onProgress?.(65);
+  const base64Data = await blobToBase64(fallbackBlob);
+  const proofDocId = `rproof_${Date.now()}_${randomTag}`;
+  const privatePath = `shops/${shopId}/restaurantPaymentProofs/${proofDocId}`;
+  await setDoc(doc(db, 'shops', shopId, 'restaurantPaymentProofs', proofDocId), {
+    id: proofDocId,
+    shopId,
+    orderId: safeOrderSegment,
+    trackingTokenHash,
+    contentType: fallbackMime,
+    fileName: sanitizeFileName(file.name).slice(0, 100) || safeFileName,
+    base64Data,
+    bytes: fallbackBlob.size,
+    uploaderUid: auth.currentUser?.uid || 'guest',
+    createdAt: new Date().toISOString(),
+  });
+  onProgress?.(100);
+  return {
+    storagePath: privatePath,
+    storageBackend: 'private_firestore',
+    proofDocId,
+    fileName: sanitizeFileName(file.name).slice(0, 100) || safeFileName,
+    mimeType: fallbackMime,
+    bytes: fallbackBlob.size,
+    originalBytes,
+    isPrivateReceipt: true,
+  };
+}
+
+/**
+ * Retrieves a private restaurant payment receipt using the authenticated merchant's Firebase session.
+ * Never requests or exposes a public download URL. Caller must revoke the created Object URL on unmount/close.
+ */
+export async function loadPrivateRestaurantReceiptBlob(params: {
+  shopId: string;
+  storagePath?: string;
+  storageBackend?: 'firebase_storage' | 'private_firestore';
+  proofDocId?: string;
+  fallbackMimeType?: string;
+}): Promise<{ blob: Blob; mimeType: string }> {
+  const { shopId, storagePath, storageBackend, proofDocId, fallbackMimeType } = params;
+  if (!auth.currentUser) {
+    throw new Error('You must be signed in as authorized restaurant staff to view payment receipts.');
+  }
+
+  if (storageBackend === 'private_firestore' && proofDocId) {
+    const snap = await getDoc(doc(db, 'shops', shopId, 'restaurantPaymentProofs', proofDocId));
+    if (!snap.exists()) {
+      throw new Error('Payment receipt record could not be found.');
+    }
+    const data = snap.data() || {};
+    const mimeType = String(data.contentType || fallbackMimeType || 'image/jpeg');
+    const b64 = String(data.base64Data || '');
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return { blob: new Blob([bytes], { type: mimeType }), mimeType };
+  }
+
+  if (!storagePath || !storagePath.startsWith(`shops/${shopId}/restaurant_payments/`)) {
+    throw new Error('Invalid or unauthorized payment receipt storage path.');
+  }
+
+  const blob = await getBlob(ref(storage, storagePath));
+  const mimeType = blob.type || fallbackMimeType || 'image/jpeg';
+  return { blob, mimeType };
+}
+
+export interface UploadedHomeServiceProofResult {
+  storagePath: string;
+  storageBackend: 'firebase_storage' | 'private_firestore';
+  proofDocId?: string;
+  fileName: string;
+  mimeType: VerifiedReceiptMime;
+  bytes: number;
+  originalBytes: number;
+  isPrivateProof: true;
+}
+
+/**
+ * Private upload for Home & Professional Services manual payment proofs and customer problem photos.
+ * - Validates extension, MIME type, blocked executable/double extensions, size (<= 5 MB), and file magic bytes.
+ * - Uploads to private Firebase Storage (`shops/{shopId}/service_proofs/{bookingId}/{fileName}`).
+ * - Never generates a public download URL.
+ * - Falls back strictly to private merchant-only `servicePaymentProofs` only when the Storage bucket is unprovisioned.
+ */
+export async function uploadHomeServiceProof(params: {
+  shopId: string;
+  bookingId: string;
+  trackingTokenHash: string;
+  purpose: 'home_service_payment_proof' | 'home_service_problem_photo';
+  file: File;
+  onProgress?: (percent: number) => void;
+}): Promise<UploadedHomeServiceProofResult> {
+  const { shopId, bookingId, trackingTokenHash, purpose, file, onProgress } = params;
+  if (!shopId || !bookingId || !/^[a-f0-9]{64}$/.test(trackingTokenHash)) {
+    throw new Error('Missing valid booking verification token for private file upload.');
+  }
+
+  const metaCheck = validateManualReceiptFileMeta({
+    name: file.name,
+    type: file.type,
+    size: file.size,
+  });
+  if (!metaCheck.ok) {
+    throw new Error(metaCheck.error);
+  }
+
+  const headerBuf = await file.slice(0, 12).arrayBuffer();
+  const magicMime = detectReceiptMimeFromBytes(new Uint8Array(headerBuf));
+  if (!magicMime) {
+    throw new Error(
+      'File signature does not match a valid JPG, JPEG, PNG, or PDF. Executable or spoofed files are blocked.'
+    );
+  }
+  if (purpose === 'home_service_problem_photo' && magicMime === 'application/pdf') {
+    throw new Error('Problem photos must be JPG, JPEG, or PNG images.');
+  }
+  if (metaCheck.ext === 'pdf' && magicMime !== 'application/pdf') {
+    throw new Error('File contents do not match a valid PDF document.');
+  }
+  if ((metaCheck.ext === 'jpg' || metaCheck.ext === 'jpeg' || metaCheck.ext === 'png') && magicMime === 'application/pdf') {
+    throw new Error('File contents are PDF, not an image.');
+  }
+
+  onProgress?.(10);
+
+  const originalBytes = file.size;
+  let uploadBlob: Blob = file;
+  let uploadMime: VerifiedReceiptMime = magicMime;
+  let uploadExt: 'jpg' | 'png' | 'pdf' =
+    magicMime === 'application/pdf' ? 'pdf' : magicMime === 'image/png' ? 'png' : 'jpg';
+
+  if (magicMime !== 'application/pdf' && file.size > 450 * 1024) {
+    try {
+      const compressed = await compressImageToBlob(file, 1400, 0.82);
+      if (compressed.blob.size > 0 && compressed.blob.size < file.size) {
+        const compHeader = new Uint8Array(await compressed.blob.slice(0, 12).arrayBuffer());
+        const compMime = detectReceiptMimeFromBytes(compHeader);
+        if (compMime === 'image/jpeg' || compMime === 'image/png') {
+          uploadBlob = compressed.blob;
+          uploadMime = compMime;
+          uploadExt = compMime === 'image/png' ? 'png' : 'jpg';
+        }
+      }
+    } catch {
+      // Keep verified original
+    }
+  }
+
+  const safeBookingSegment = String(bookingId).replace(/[^a-zA-Z0-9_-]/g, '');
+  const randomTag = Math.random().toString(36).slice(2, 8);
+  const prefix = purpose === 'home_service_problem_photo' ? 'prob' : 'hspay';
+  const safeFileName = `${prefix}_${Date.now()}_${randomTag}.${uploadExt}`.toLowerCase();
+  const storagePath = `shops/${shopId}/service_proofs/${safeBookingSegment}/${safeFileName}`;
+
+  let uploadedToStorage = false;
+  const storageReady = await isStorageLikelyReachable();
+  if (storageReady) {
+    try {
+      const storageRef = ref(storage, storagePath);
+      const task = uploadBytesResumable(storageRef, uploadBlob, {
+        contentType: uploadMime,
+        customMetadata: {
+          shopId,
+          bookingId: safeBookingSegment,
+          purpose,
+          trackingTokenHash,
+          uploaderUid: auth.currentUser?.uid || 'guest',
+          originalName: sanitizeFileName(file.name).slice(0, 80),
+        },
+      });
+      await new Promise<void>((resolve, reject) => {
+        task.on(
+          'state_changed',
+          (snapshot) => {
+            if (onProgress && snapshot.totalBytes > 0) {
+              const pct = Math.min(95, Math.max(12, Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 90)));
+              onProgress(pct);
+            }
+          },
+          (err) => reject(err),
+          () => resolve()
+        );
+      });
+      uploadedToStorage = true;
+    } catch (storageErr: any) {
+      if (!isStorageFallbackTrigger(storageErr)) {
+        throw new Error(mapFirebaseStorageError(storageErr));
+      }
+      storageBucketReachable = false;
+    }
+  }
+
+  if (uploadedToStorage) {
+    onProgress?.(100);
+    return {
+      storagePath,
+      storageBackend: 'firebase_storage',
+      fileName: sanitizeFileName(file.name).slice(0, 100) || safeFileName,
+      mimeType: uploadMime,
+      bytes: uploadBlob.size,
+      originalBytes,
+      isPrivateProof: true,
+    };
+  }
+
+  let fallbackBlob = uploadBlob;
+  let fallbackMime = uploadMime;
+  if (fallbackMime !== 'application/pdf' && fallbackBlob.size > 380 * 1024) {
+    const tightened = await compressImageToBlob(file, 1000, 0.62);
+    const tightenedHeader = new Uint8Array(await tightened.blob.slice(0, 12).arrayBuffer());
+    const tightenedMime = detectReceiptMimeFromBytes(tightenedHeader);
+    if (tightenedMime === 'image/jpeg' || tightenedMime === 'image/png') {
+      fallbackBlob = tightened.blob;
+      fallbackMime = tightenedMime;
+    }
+  }
+  if (fallbackBlob.size > 440 * 1024) {
+    throw new Error(
+      'File is too large while Firebase Storage bucket is unavailable. Please upload a smaller image or PDF under 420 KB.'
+    );
+  }
+  onProgress?.(65);
+  const base64Data = await blobToBase64(fallbackBlob);
+  const proofDocId = `hsproof_${Date.now()}_${randomTag}`;
+  const privatePath = `shops/${shopId}/servicePaymentProofs/${proofDocId}`;
+  await setDoc(doc(db, 'shops', shopId, 'servicePaymentProofs', proofDocId), {
+    id: proofDocId,
+    shopId,
+    bookingId: safeBookingSegment,
+    purpose,
+    trackingTokenHash,
+    contentType: fallbackMime,
+    fileName: sanitizeFileName(file.name).slice(0, 100) || safeFileName,
+    base64Data,
+    bytes: fallbackBlob.size,
+    uploaderUid: auth.currentUser?.uid || 'guest',
+    createdAt: new Date().toISOString(),
+  });
+  onProgress?.(100);
+  return {
+    storagePath: privatePath,
+    storageBackend: 'private_firestore',
+    proofDocId,
+    fileName: sanitizeFileName(file.name).slice(0, 100) || safeFileName,
+    mimeType: fallbackMime,
+    bytes: fallbackBlob.size,
+    originalBytes,
+    isPrivateProof: true,
+  };
+}
+
+/**
+ * Retrieves a private Home Services proof or problem photo using authenticated staff session.
+ * Never generates a public download URL. Caller MUST call URL.revokeObjectURL on unmount/close.
+ */
+export async function loadPrivateHomeServiceProofBlob(params: {
+  shopId: string;
+  storagePath?: string;
+  storageBackend?: 'firebase_storage' | 'private_firestore';
+  proofDocId?: string;
+  fallbackMimeType?: string;
+}): Promise<{ blob: Blob; mimeType: string }> {
+  const { shopId, storagePath, storageBackend, proofDocId, fallbackMimeType } = params;
+  if (!auth.currentUser) {
+    throw new Error('You must be signed in as authorized provider staff to view private proofs.');
+  }
+
+  if (storageBackend === 'private_firestore' && proofDocId) {
+    const snap = await getDoc(doc(db, 'shops', shopId, 'servicePaymentProofs', proofDocId));
+    if (!snap.exists()) {
+      throw new Error('Private proof record could not be found.');
+    }
+    const data = snap.data() || {};
+    const mimeType = String(data.contentType || fallbackMimeType || 'image/jpeg');
+    const b64 = String(data.base64Data || '');
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return { blob: new Blob([bytes], { type: mimeType }), mimeType };
+  }
+
+  if (!storagePath || !storagePath.startsWith(`shops/${shopId}/service_proofs/`)) {
+    throw new Error('Invalid or unauthorized proof storage path.');
+  }
+
+  const blob = await getBlob(ref(storage, storagePath));
+  const mimeType = blob.type || fallbackMimeType || 'image/jpeg';
+  return { blob, mimeType };
 }

@@ -33,6 +33,7 @@ import {
   ChevronRight,
   Globe2,
   UtensilsCrossed,
+  Wrench,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/common/BrandLogo';
@@ -69,6 +70,7 @@ export const SuperAdminLayout: React.FC = () => {
     { to: '/super-admin', label: t('superAdmin.nationalOverview'), icon: LayoutDashboard, end: true },
     { to: '/super-admin/shops', label: t('superAdmin.allShops'), icon: Store },
     { to: '/super-admin/restaurants', label: 'Restaurants', icon: UtensilsCrossed },
+    { to: '/super-admin/home-services', label: 'Home Services', icon: Wrench },
     { to: '/super-admin/plans', label: t('superAdmin.plans'), icon: CreditCard },
     { to: '/super-admin/payments', label: t('superAdmin.payments'), icon: Receipt },
     { to: '/super-admin/analytics', label: t('superAdmin.analytics'), icon: BarChart3 },

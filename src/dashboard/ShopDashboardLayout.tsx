@@ -53,6 +53,9 @@ import {
   ChefHat,
   SlidersHorizontal,
   LayoutGrid,
+  Calendar,
+  MapPin,
+  Star,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { DashboardProvider, useDashboard } from './DashboardContext';
@@ -115,6 +118,9 @@ const NAV_ICONS: Record<NavIconKey, any> = {
   restaurant_modifiers: SlidersHorizontal,
   restaurant_kitchen: ChefHat,
   restaurant_whatsapp: MessageCircle,
+  hs_calendar: Calendar,
+  hs_areas: MapPin,
+  hs_reviews: Star,
 };
 
 const DashboardShell: React.FC = () => {

@@ -167,7 +167,8 @@ service cloud.firestore {
             'cart', 'checkout', 'account', 'tracking',
             'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
             'privacy-policy', 'terms-and-conditions', 'contact',
-            'salesman', 'sales-manager', 'referral', 'r'
+            'salesman', 'sales-manager', 'referral', 'r',
+            'services', 'service-provider'
           ]);
       }
 
@@ -520,7 +521,8 @@ service cloud.firestore {
           'cart', 'checkout', 'account', 'tracking',
           'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
           'privacy-policy', 'terms-and-conditions', 'contact',
-          'salesman', 'sales-manager', 'referral', 'r'
+          'salesman', 'sales-manager', 'referral', 'r',
+          'services', 'service-provider'
         ]) && (
         isSuperAdmin() || (
           incoming().ownerId == request.auth.uid &&
@@ -533,6 +535,7 @@ service cloud.firestore {
           incoming().subscription.status in ['active', 'trial', 'free'] &&
           incoming().subscription.pricePaid == 0 &&
           !('restaurantConfig' in incoming()) &&
+          !('homeServicesConfig' in incoming()) &&
           incoming().cnicHash is string &&
           incoming().cnicHash.matches('^[a-f0-9]{64}$') &&
           incoming().cnicVerified == true &&
@@ -550,7 +553,7 @@ service cloud.firestore {
         isSuperAdmin() || (
           isShopMember(shopId) &&
           !incoming().diff(existing()).affectedKeys().hasAny([
-            'ownerId', 'slug', 'status', 'subscription', 'restaurantConfig',
+            'ownerId', 'slug', 'status', 'subscription', 'restaurantConfig', 'homeServicesConfig',
             'ownerUid', 'merchantUid', 'merchantEmail',
             'shopStatus', 'subscriptionStatus', 'assignmentStatus',
             'cnicHash', 'cnicLast4', 'cnicMasked', 'cnicVerified', 'cnicStatus', 'cnicUpdatedAt'
@@ -1360,23 +1363,64 @@ service cloud.firestore {
           incoming().subtotal is number && incoming().subtotal >= 0 &&
           incoming().total is number && incoming().total >= 0 &&
           incoming().status == 'new' &&
-          incoming().paymentMethod in ['cash', 'online'] &&
-          incoming().paymentStatus in ['unpaid', 'pending'] &&
+          incoming().paymentMethod in ['cash', 'online', 'manual'] &&
+          incoming().paymentStatus in ['unpaid', 'pending', 'pending_verification'] &&
+          (
+            incoming().paymentMethod != 'manual' || (
+              incoming().paymentStatus == 'pending_verification' &&
+              incoming().paymentProvider in ['jazzcash_manual', 'easypaisa_manual', 'bank_transfer'] &&
+              'paymentReference' in incoming() &&
+              incoming().paymentReference is string &&
+              incoming().paymentReference.size() >= 4 &&
+              incoming().paymentReference.size() <= 80
+            )
+          ) &&
           incoming().trackingId is string && incoming().trackingId.matches('^rtr_[a-f0-9]{64}$') &&
           incoming().trackingTokenHash is string && incoming().trackingTokenHash.size() == 64 &&
           incoming().createdAt is string && incoming().createdAt.size() <= 50;
-        allow update: if isValidId(orderId) &&
-          isShopOperationalForWrite(shopId) &&
-          hasAnyShopPerm(['restaurant_orders', 'restaurant_kitchen', 'restaurant_payments']) &&
-          incoming().shopId == existing().shopId &&
-          incoming().id == existing().id &&
-          incoming().status in ['new', 'accepted', 'rejected', 'preparing', 'ready', 'served', 'cancelled'] &&
-          incoming().paymentStatus in ['unpaid', 'pending', 'paid', 'failed', 'refunded'] &&
-          (incoming().paymentStatus == existing().paymentStatus || hasShopPermission(shopId, 'restaurant_payments'));
+        allow update: if isValidId(orderId) && (
+          (
+            isShopOperationalForWrite(shopId) &&
+            hasAnyShopPerm(['restaurant_orders', 'restaurant_kitchen', 'restaurant_payments']) &&
+            incoming().shopId == existing().shopId &&
+            incoming().id == existing().id &&
+            incoming().status in ['new', 'accepted', 'rejected', 'preparing', 'ready', 'served', 'cancelled'] &&
+            incoming().paymentStatus in ['unpaid', 'pending', 'pending_verification', 'paid', 'rejected', 'failed', 'refund_pending', 'refunded'] &&
+            (incoming().paymentStatus == existing().paymentStatus || hasShopPermission(shopId, 'restaurant_payments'))
+          ) ||
+          (
+            // Scoped customer replacement receipt resubmission ONLY (cannot approve, change total, items, or status)
+            existing().paymentMethod == 'manual' &&
+            existing().paymentStatus == 'rejected' &&
+            incoming().paymentMethod == 'manual' &&
+            incoming().paymentProvider == existing().paymentProvider &&
+            incoming().paymentStatus == 'pending_verification' &&
+            incoming().shopId == existing().shopId &&
+            incoming().id == existing().id &&
+            incoming().trackingId == existing().trackingId &&
+            incoming().trackingTokenHash == existing().trackingTokenHash &&
+            incoming().total == existing().total &&
+            incoming().subtotal == existing().subtotal &&
+            incoming().status == existing().status &&
+            incoming().items == existing().items &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentStatus', 'paymentReference', 'latestPaymentId',
+              'manualProofSubmittedAt', 'manualPaymentAttemptCount',
+              'screenshotRequested', 'updatedAt'
+            ]) &&
+            'paymentReference' in incoming() &&
+            incoming().paymentReference is string &&
+            incoming().paymentReference.size() >= 4 &&
+            incoming().paymentReference.size() <= 80 &&
+            'latestPaymentId' in incoming() &&
+            incoming().latestPaymentId is string &&
+            existsAfter(/databases/$(database)/documents/shops/$(shopId)/restaurantPayments/$(incoming().latestPaymentId))
+          )
+        );
         allow delete: if isValidId(orderId) && isShopAdmin(shopId);
       }
 
-      // Non-PII tokenized public order tracking projection (rtr_<sha256>)
+      // Non-PII tokenized public order tracking projection (rtr_<sha256>) — NEVER stores receipt URLs or storage paths
       match /restaurantOrderTracking/{trackingId} {
         allow get: if isValidId(trackingId) && (
           isShopMember(shopId) ||
@@ -1389,16 +1433,36 @@ service cloud.firestore {
             'id', 'shopId', 'orderId', 'orderNumber', 'tableName', 'tableSlug',
             'status', 'paymentMethod', 'paymentStatus', 'total', 'items', 'createdAt'
           ]) &&
-          !incoming().keys().hasAny(['customerPhone', 'customerEmail', 'address', 'internalNotes']) &&
+          !incoming().keys().hasAny(['customerPhone', 'customerEmail', 'address', 'internalNotes', 'proofStoragePath', 'proofUrl', 'proofDownloadUrl', 'base64Data']) &&
           incoming().id == trackingId &&
           incoming().shopId == shopId &&
           incoming().status == 'new' &&
-          incoming().paymentStatus in ['unpaid', 'pending'] &&
+          incoming().paymentStatus in ['unpaid', 'pending', 'pending_verification'] &&
           incoming().items is list && incoming().items.size() >= 1 && incoming().items.size() <= 100;
         allow update: if isValidId(trackingId) &&
-          isShopOperationalForWrite(shopId) &&
-          hasAnyShopPerm(['restaurant_orders', 'restaurant_kitchen', 'restaurant_payments']) &&
-          !incoming().keys().hasAny(['customerPhone', 'customerEmail', 'address', 'internalNotes']);
+          !incoming().keys().hasAny(['customerPhone', 'customerEmail', 'address', 'internalNotes', 'proofStoragePath', 'proofUrl', 'proofDownloadUrl', 'base64Data']) && (
+            (
+              isShopOperationalForWrite(shopId) &&
+              hasAnyShopPerm(['restaurant_orders', 'restaurant_kitchen', 'restaurant_payments'])
+            ) ||
+            (
+              existing().paymentMethod == 'manual' &&
+              existing().paymentStatus == 'rejected' &&
+              incoming().paymentStatus == 'pending_verification' &&
+              incoming().id == existing().id &&
+              incoming().shopId == existing().shopId &&
+              incoming().orderId == existing().orderId &&
+              incoming().total == existing().total &&
+              incoming().status == existing().status &&
+              incoming().items == existing().items &&
+              incoming().paymentMethod == existing().paymentMethod &&
+              incoming().paymentProvider == existing().paymentProvider &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'paymentStatus', 'paymentReference', 'manualProofSubmittedAt',
+                'manualPaymentAttemptCount', 'screenshotRequested', 'updatedAt'
+              ])
+            )
+          );
         allow delete: if isValidId(trackingId) && isShopAdmin(shopId);
       }
 
@@ -1418,23 +1482,64 @@ service cloud.firestore {
         allow delete: if isShopAdmin(shopId);
       }
 
-      // Restaurant Payment Ledger — clients can NEVER forge 'paid' or 'refunded' status
+      // Restaurant Payment Ledger — clients can NEVER forge 'paid', 'refund_pending', or 'refunded' status
       match /restaurantPayments/{paymentId} {
         allow get: if isValidId(paymentId) && isShopMember(shopId);
         allow list: if isShopMember(shopId);
         allow create: if isValidId(paymentId) &&
           incoming().shopId == shopId &&
           incoming().amount is number && incoming().amount >= 0 &&
-          incoming().method in ['cash', 'online'] && (
+          incoming().method in ['cash', 'online', 'manual'] && (
             (hasShopPermission(shopId, 'restaurant_payments') && isShopOperationalForWrite(shopId)) ||
             (incoming().method == 'online' && incoming().status == 'pending' &&
-             exists(/databases/$(database)/documents/shops_public/$(shopId)))
+             exists(/databases/$(database)/documents/shops_public/$(shopId))) ||
+            (
+              incoming().method == 'manual' &&
+              incoming().status == 'pending_verification' &&
+              incoming().provider in ['jazzcash_manual', 'easypaisa_manual', 'bank_transfer'] &&
+              exists(/databases/$(database)/documents/shops_public/$(shopId)) &&
+              incoming().transactionRef is string &&
+              incoming().transactionRef.size() >= 4 &&
+              incoming().transactionRef.size() <= 80 &&
+              'trackingTokenHash' in incoming() &&
+              incoming().trackingTokenHash is string &&
+              incoming().trackingTokenHash.matches('^[a-f0-9]{64}$') &&
+              !incoming().keys().hasAny(['verifiedByUid', 'verifiedByEmail', 'verifiedAt', 'paidAt', 'refundedAt', 'refundedAmount']) &&
+              (
+                (
+                  exists(/databases/$(database)/documents/shops/$(shopId)/restaurantOrders/$(incoming().orderId)) &&
+                  get(/databases/$(database)/documents/shops/$(shopId)/restaurantOrders/$(incoming().orderId)).data.trackingTokenHash == incoming().trackingTokenHash &&
+                  get(/databases/$(database)/documents/shops/$(shopId)/restaurantOrders/$(incoming().orderId)).data.paymentStatus == 'rejected'
+                ) ||
+                (
+                  !exists(/databases/$(database)/documents/shops/$(shopId)/restaurantOrders/$(incoming().orderId)) &&
+                  existsAfter(/databases/$(database)/documents/shops/$(shopId)/restaurantOrders/$(incoming().orderId)) &&
+                  getAfter(/databases/$(database)/documents/shops/$(shopId)/restaurantOrders/$(incoming().orderId)).data.trackingTokenHash == incoming().trackingTokenHash &&
+                  getAfter(/databases/$(database)/documents/shops/$(shopId)/restaurantOrders/$(incoming().orderId)).data.paymentStatus == 'pending_verification'
+                )
+              )
+            )
           );
         allow update: if isValidId(paymentId) &&
           isShopOperationalForWrite(shopId) &&
           hasShopPermission(shopId, 'restaurant_payments') &&
           incoming().shopId == existing().shopId;
         allow delete: if isValidId(paymentId) && isSuperAdmin();
+      }
+
+      // Private Restaurant Manual Payment Receipt Fallback (strictly merchant-only read, used only when Storage bucket is unavailable)
+      match /restaurantPaymentProofs/{proofId} {
+        allow get: if isValidId(proofId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(proofId) &&
+          incoming().shopId == shopId &&
+          incoming().orderId is string && incoming().orderId.size() <= 128 &&
+          incoming().trackingTokenHash is string && incoming().trackingTokenHash.matches('^[a-f0-9]{64}$') &&
+          incoming().contentType in ['image/jpeg', 'image/png', 'application/pdf'] &&
+          incoming().base64Data is string && incoming().base64Data.size() > 0 && incoming().base64Data.size() <= 600000 &&
+          exists(/databases/$(database)/documents/shops_public/$(shopId));
+        allow update: if false;
+        allow delete: if isValidId(proofId) && isSuperAdmin();
       }
 
       // Restaurant WhatsApp & Order Notification Logs
@@ -1456,6 +1561,400 @@ service cloud.firestore {
       match /restaurantWebhookEvents/{eventId} {
         allow read, write: if isValidId(eventId) && isSuperAdmin();
       }
+
+      // ----------------------------------------------------
+      // HOME & PROFESSIONAL SERVICES MARKETPLACE (TENANT-ISOLATED)
+      // ----------------------------------------------------
+
+      // Provider private & operational settings (working hours, emergency, manual payment accounts)
+      match /serviceSettings/{settingId} {
+        allow get: if isValidId(settingId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(settingId) && (
+          hasAnyShopPerm(['hs_settings', 'hs_payments', 'hs_profile']) ||
+          (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)) &&
+           get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid)
+        );
+        allow update, delete: if isValidId(settingId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['hs_settings', 'hs_payments', 'hs_profile']);
+      }
+
+      // Provider service catalog (public read only for active services; tenant write)
+      match /services/{serviceId} {
+        allow get: if isValidId(serviceId) && (
+          isShopMember(shopId) ||
+          ('isActive' in resource.data && resource.data.isActive == true)
+        );
+        allow list: if isShopMember(shopId) || ('isActive' in resource.data && resource.data.isActive == true);
+        allow create, update, delete: if isValidId(serviceId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['hs_services', 'hs_profile']);
+      }
+
+      // Private Service Bookings — NO public read; technicians can only read/update assigned jobs
+      match /serviceBookings/{bookingId} {
+        function isAssignedTechnician() {
+          return isShopMember(shopId) && (
+            ('assignedTechnicianUid' in resource.data && resource.data.assignedTechnicianUid == request.auth.uid)
+          );
+        }
+
+        allow get: if isValidId(bookingId) && (
+          isShopAdmin(shopId) ||
+          hasAnyShopPerm(['hs_bookings', 'hs_calendar', 'hs_payments', 'hs_reports']) ||
+          isAssignedTechnician()
+        );
+        allow list: if isShopAdmin(shopId) ||
+          hasAnyShopPerm(['hs_bookings', 'hs_calendar', 'hs_payments', 'hs_reports']) ||
+          (isShopMember(shopId) && 'assignedTechnicianUid' in resource.data && resource.data.assignedTechnicianUid == request.auth.uid);
+
+        allow create: if isValidId(bookingId) &&
+          incoming().shopId == shopId &&
+          incoming().bookingNumber is string && incoming().bookingNumber.size() <= 40 &&
+          incoming().trackingId is string && incoming().trackingId.matches('^sbt_[a-f0-9]{64}$') &&
+          incoming().trackingTokenHash is string && incoming().trackingTokenHash.matches('^[a-f0-9]{64}$') &&
+          incoming().customerName is string && incoming().customerName.size() >= 2 && incoming().customerName.size() <= 120 &&
+          incoming().customerPhone is string && incoming().customerPhone.size() >= 7 && incoming().customerPhone.size() <= 25 &&
+          incoming().estimatedPrice is number && incoming().estimatedPrice >= 0 &&
+          incoming().finalAmount is number && incoming().finalAmount >= 0 &&
+          incoming().paidAmount == 0 &&
+          incoming().paymentStatus in ['unpaid', 'pending_verification'] &&
+          incoming().status == 'new_request' && (
+            (isShopOperationalForWrite(shopId) && hasAnyShopPerm(['hs_bookings', 'hs_quotations'])) ||
+            (
+              exists(/databases/$(database)/documents/serviceProviders/$(shopId)) &&
+              get(/databases/$(database)/documents/serviceProviders/$(shopId)).data.get('isActive', false) == true &&
+              get(/databases/$(database)/documents/serviceProviders/$(shopId)).data.get('verificationStatus', '') == 'approved'
+            )
+          );
+
+        allow update: if isValidId(bookingId) && (
+          (
+            isShopOperationalForWrite(shopId) &&
+            hasAnyShopPerm(['hs_bookings', 'hs_calendar', 'hs_payments', 'hs_quotations']) &&
+            incoming().shopId == existing().shopId
+          ) ||
+          (
+            isAssignedTechnician() &&
+            incoming().shopId == existing().shopId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusHistory', 'internalNotes', 'updatedAt']) &&
+            incoming().status in ['technician_assigned', 'scheduled', 'in_progress', 'completed']
+          ) ||
+          // Customer resubmission of rejected manual payment proof (requires matching trackingTokenHash; cannot change status or approve payment)
+          (
+            'trackingTokenHash' in existing() &&
+            incoming().trackingTokenHash == existing().trackingTokenHash &&
+            existing().paymentStatus == 'rejected' &&
+            incoming().paymentStatus == 'pending_verification' &&
+            incoming().status == existing().status &&
+            incoming().estimatedPrice == existing().estimatedPrice &&
+            incoming().finalAmount == existing().finalAmount &&
+            incoming().paidAmount == existing().paidAmount &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentReference', 'latestPaymentId', 'paymentRejectionReason', 'updatedAt']) &&
+            'latestPaymentId' in incoming() &&
+            existsAfter(/databases/$(database)/documents/shops/$(shopId)/servicePayments/$(incoming().latestPaymentId))
+          ) ||
+          // Customer marks reviewSubmitted after creating verified review
+          (
+            'trackingTokenHash' in existing() &&
+            incoming().trackingTokenHash == existing().trackingTokenHash &&
+            existing().status == 'completed' &&
+            existing().reviewSubmitted != true &&
+            incoming().reviewSubmitted == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['reviewSubmitted', 'reviewId', 'updatedAt'])
+          )
+        );
+        allow delete: if isValidId(bookingId) && isShopAdmin(shopId);
+      }
+
+      // Non-PII tokenized public booking tracking (sbt_<sha256>) — NEVER stores phone, email, address, or proof paths/URLs
+      match /serviceBookingTracking/{trackingId} {
+        allow get: if isValidId(trackingId) && (
+          isShopMember(shopId) ||
+          trackingId.matches('^sbt_[a-f0-9]{64}$')
+        );
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(trackingId) &&
+          trackingId.matches('^sbt_[a-f0-9]{64}$') &&
+          !incoming().keys().hasAny(['customerPhone', 'customerEmail', 'customerWhatsapp', 'address', 'internalNotes', 'proofStoragePath', 'proofUrl', 'proofDownloadUrl', 'base64Data', 'problemImagePaths']) &&
+          incoming().id == trackingId &&
+          incoming().shopId == shopId &&
+          incoming().status == 'new_request' &&
+          incoming().paymentStatus in ['unpaid', 'pending_verification'];
+        allow update: if isValidId(trackingId) &&
+          !incoming().keys().hasAny(['customerPhone', 'customerEmail', 'customerWhatsapp', 'address', 'internalNotes', 'proofStoragePath', 'proofUrl', 'proofDownloadUrl', 'base64Data', 'problemImagePaths']) && (
+            (isShopOperationalForWrite(shopId) && hasAnyShopPerm(['hs_bookings', 'hs_calendar', 'hs_payments', 'hs_quotations'])) ||
+            (
+              existing().paymentStatus == 'rejected' &&
+              incoming().paymentStatus == 'pending_verification' &&
+              incoming().status == existing().status &&
+              incoming().finalAmount == existing().finalAmount &&
+              incoming().paidAmount == existing().paidAmount &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'paymentReference', 'paymentRejectionReason', 'updatedAt'])
+            ) ||
+            (
+              'quotation' in existing() &&
+              existing().quotation is map &&
+              existing().quotation.status == 'sent' &&
+              incoming().quotation is map &&
+              incoming().quotation.status in ['accepted', 'rejected'] &&
+              incoming().quotation.totalAmount == existing().quotation.totalAmount &&
+              incoming().paymentStatus == existing().paymentStatus &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['quotation', 'finalAmount', 'updatedAt'])
+            ) ||
+            (
+              existing().status == 'completed' &&
+              existing().reviewSubmitted != true &&
+              incoming().reviewSubmitted == true &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['reviewSubmitted', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(trackingId) && isShopAdmin(shopId);
+      }
+
+      // Booking idempotency guard (sbid_<sha256>)
+      match /serviceBookingIdempotency/{idemKey} {
+        allow get: if isValidId(idemKey) && (
+          isShopMember(shopId) ||
+          idemKey.matches('^sbid_[a-f0-9]{64}$')
+        );
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(idemKey) &&
+          idemKey.matches('^sbid_[a-f0-9]{64}$') &&
+          incoming().keys().hasOnly(['id', 'shopId', 'bookingId', 'bookingNumber', 'trackingId', 'createdAt']) &&
+          incoming().id == idemKey &&
+          incoming().shopId == shopId;
+        allow update: if false;
+        allow delete: if isShopAdmin(shopId);
+      }
+
+      // Quotations (private to staff; public quotation requests allowed as status='pending'; customer accepts/rejects via trackingTokenHash)
+      match /serviceQuotations/{quotationId} {
+        allow get: if isValidId(quotationId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(quotationId) &&
+          incoming().shopId == shopId && (
+            (isShopOperationalForWrite(shopId) && hasAnyShopPerm(['hs_quotations', 'hs_bookings'])) ||
+            (
+              incoming().status == 'pending' &&
+              incoming().totalAmount is number && incoming().totalAmount >= 0 &&
+              incoming().customerName is string && incoming().customerName.size() >= 2 && incoming().customerName.size() <= 120 &&
+              incoming().customerPhone is string && incoming().customerPhone.size() >= 7 && incoming().customerPhone.size() <= 25 &&
+              exists(/databases/$(database)/documents/serviceProviders/$(shopId)) &&
+              get(/databases/$(database)/documents/serviceProviders/$(shopId)).data.get('isActive', false) == true &&
+              get(/databases/$(database)/documents/serviceProviders/$(shopId)).data.get('verificationStatus', '') == 'approved'
+            )
+          );
+        allow update: if isValidId(quotationId) && (
+          (isShopOperationalForWrite(shopId) && hasAnyShopPerm(['hs_quotations', 'hs_bookings'])) ||
+          (
+            'trackingTokenHash' in existing() &&
+            incoming().trackingTokenHash == existing().trackingTokenHash &&
+            existing().status == 'sent' &&
+            incoming().status in ['accepted', 'rejected'] &&
+            incoming().totalAmount == existing().totalAmount &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+          )
+        );
+        allow delete: if isValidId(quotationId) && isShopAdmin(shopId);
+      }
+
+      // Private Technicians directory (NO public read)
+      match /serviceTechnicians/{techId} {
+        allow get, list: if isShopMember(shopId);
+        allow create, update, delete: if isValidId(techId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['hs_technicians', 'staff']);
+      }
+
+      // Private Customer CRM (NO public read)
+      match /serviceCustomers/{customerId} {
+        allow get, list: if isShopMember(shopId) && (isShopAdmin(shopId) || hasAnyShopPerm(['hs_customers', 'hs_bookings', 'hs_payments']));
+        allow create: if isValidId(customerId) &&
+          incoming().shopId == shopId && (
+            (isShopOperationalForWrite(shopId) && hasAnyShopPerm(['hs_customers', 'hs_bookings', 'hs_payments'])) ||
+            (
+              exists(/databases/$(database)/documents/serviceProviders/$(shopId)) &&
+              get(/databases/$(database)/documents/serviceProviders/$(shopId)).data.get('isActive', false) == true &&
+              get(/databases/$(database)/documents/serviceProviders/$(shopId)).data.get('verificationStatus', '') == 'approved'
+            )
+          );
+        allow update: if isValidId(customerId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['hs_customers', 'hs_bookings', 'hs_payments']);
+        allow delete: if isValidId(customerId) && isShopAdmin(shopId);
+      }
+
+      // Manual Payment Ledger — customers can NEVER forge 'paid', 'partially_paid', or 'refunded' status
+      match /servicePayments/{paymentId} {
+        allow get, list: if isShopMember(shopId) && (isShopAdmin(shopId) || hasAnyShopPerm(['hs_payments', 'hs_reports', 'hs_bookings']));
+        allow create: if isValidId(paymentId) &&
+          incoming().shopId == shopId &&
+          incoming().amount is number && incoming().amount >= 0 && (
+            (isShopOperationalForWrite(shopId) && hasShopPermission(shopId, 'hs_payments')) ||
+            (
+              incoming().method in ['jazzcash', 'easypaisa', 'bank_transfer', 'other_manual'] &&
+              incoming().status == 'pending_verification' &&
+              exists(/databases/$(database)/documents/serviceProviders/$(shopId)) &&
+              incoming().transactionRef is string && incoming().transactionRef.size() >= 4 && incoming().transactionRef.size() <= 80 &&
+              incoming().trackingTokenHash is string && incoming().trackingTokenHash.matches('^[a-f0-9]{64}$') &&
+              !incoming().keys().hasAny(['verifiedByUid', 'verifiedByEmail', 'verifiedAt'])
+            )
+          );
+        allow update: if isValidId(paymentId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasShopPermission(shopId, 'hs_payments') &&
+          incoming().shopId == existing().shopId;
+        allow delete: if isValidId(paymentId) && isSuperAdmin();
+      }
+
+      // Private Payment Proof / Problem Photo Firestore fallback (merchant-only read)
+      match /servicePaymentProofs/{proofId} {
+        allow get, list: if isShopMember(shopId);
+        allow create: if isValidId(proofId) &&
+          incoming().shopId == shopId &&
+          incoming().bookingId is string && incoming().bookingId.size() <= 128 &&
+          incoming().trackingTokenHash is string && incoming().trackingTokenHash.matches('^[a-f0-9]{64}$') &&
+          incoming().contentType in ['image/jpeg', 'image/png', 'application/pdf'] &&
+          incoming().base64Data is string && incoming().base64Data.size() > 0 && incoming().base64Data.size() <= 600000 &&
+          exists(/databases/$(database)/documents/serviceProviders/$(shopId));
+        allow update: if false;
+        allow delete: if isValidId(proofId) && isSuperAdmin();
+      }
+
+      // Verified Reviews — deterministic ID rev_<bookingId>, strictly after completed booking
+      match /serviceReviews/{reviewId} {
+        allow get, list: if isShopMember(shopId) || ('isHidden' in resource.data && resource.data.isHidden == false);
+        allow create: if isValidId(reviewId) &&
+          incoming().shopId == shopId &&
+          reviewId == ('rev_' + incoming().bookingId) &&
+          incoming().rating is number && incoming().rating >= 1 && incoming().rating <= 5 &&
+          incoming().comment is string && incoming().comment.size() >= 3 && incoming().comment.size() <= 1000 &&
+          incoming().isHidden == false &&
+          incoming().isVerified == true &&
+          incoming().trackingTokenHash is string && incoming().trackingTokenHash.matches('^[a-f0-9]{64}$') &&
+          exists(/databases/$(database)/documents/shops/$(shopId)/serviceBookingTracking/$(incoming().trackingId)) &&
+          get(/databases/$(database)/documents/shops/$(shopId)/serviceBookingTracking/$(incoming().trackingId)).data.status == 'completed' &&
+          get(/databases/$(database)/documents/shops/$(shopId)/serviceBookingTracking/$(incoming().trackingId)).data.bookingId == incoming().bookingId;
+        allow update: if isValidId(reviewId) && (
+          isSuperAdmin() ||
+          (isShopOperationalForWrite(shopId) && hasAnyShopPerm(['hs_reviews', 'hs_profile']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['providerResponse', 'providerRespondedAt', 'isReported', 'reportReason', 'updatedAt']))
+        );
+        allow delete: if isValidId(reviewId) && isSuperAdmin();
+      }
+
+      // Provider Notification Logs
+      match /serviceNotifications/{notifId} {
+        allow get, list: if isShopMember(shopId);
+        allow create: if isValidId(notifId) &&
+          incoming().shopId == shopId && (
+            isShopMember(shopId) ||
+            (incoming().keys().hasAll(['id', 'shopId', 'title', 'message', 'type', 'isRead', 'createdAt']) &&
+             incoming().type in ['new_booking', 'quotation_requested', 'quotation_accepted', 'payment_submitted', 'review_posted'])
+          );
+        allow update: if isValidId(notifId) && isShopMember(shopId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+        allow delete: if isValidId(notifId) && isShopAdmin(shopId);
+      }
+    }
+
+    // ====================================================
+    // HOME & PROFESSIONAL SERVICES MARKETPLACE (GLOBAL COLLECTIONS)
+    // ====================================================
+
+    match /serviceCategories/{categoryId} {
+      allow get, list: if isSuperAdmin() || ('isActive' in resource.data && resource.data.isActive == true);
+      allow create, update, delete: if isValidId(categoryId) && isSuperAdmin();
+    }
+
+    match /serviceLocations/{locationId} {
+      allow get, list: if isSuperAdmin() || ('isActive' in resource.data && resource.data.isActive == true);
+      allow create, update, delete: if isValidId(locationId) && isSuperAdmin();
+    }
+
+    match /serviceMarketplaceSettings/{docId} {
+      allow read: if true;
+      allow create, update, delete: if isValidId(docId) && isSuperAdmin();
+    }
+
+    // Public Provider Directory Profile — public read ONLY when active & approved
+    match /serviceProviders/{shopId} {
+      allow get: if isValidId(shopId) && (
+        isSuperAdmin() ||
+        ('isActive' in resource.data && resource.data.isActive == true &&
+         'verificationStatus' in resource.data && resource.data.verificationStatus == 'approved') ||
+        (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)) && (
+          get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerId', '') == request.auth.uid ||
+          get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerUid', '') == request.auth.uid
+        )) ||
+        (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)))
+      );
+      allow list: if isSuperAdmin() ||
+        ('isActive' in resource.data && resource.data.isActive == true &&
+         'verificationStatus' in resource.data && resource.data.verificationStatus == 'approved');
+      allow create: if isValidId(shopId) && (
+        isSuperAdmin() || (
+          isSignedIn() &&
+          exists(/databases/$(database)/documents/shops/$(shopId)) &&
+          get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerId', '') == request.auth.uid &&
+          incoming().shopId == shopId &&
+          incoming().verificationStatus == 'pending' &&
+          incoming().isFeatured == false
+        )
+      );
+      allow update: if isValidId(shopId) && (
+        isSuperAdmin() || (
+          isShopAdmin(shopId) &&
+          incoming().shopId == existing().shopId &&
+          incoming().slug == existing().slug &&
+          !incoming().diff(existing()).affectedKeys().hasAny([
+            'verificationStatus', 'verificationNote', 'isFeatured', 'customLimits'
+          ])
+        ) || (
+          // Verified rating recompute after customer submits review
+          incoming().diff(existing()).affectedKeys().hasOnly(['ratingAvg', 'ratingCount', 'updatedAt']) &&
+          incoming().ratingAvg is number && incoming().ratingAvg >= 0 && incoming().ratingAvg <= 5 &&
+          incoming().ratingCount is number &&
+          incoming().ratingCount >= existing().ratingCount &&
+          incoming().ratingCount <= existing().ratingCount + 1
+        )
+      );
+      allow delete: if isValidId(shopId) && isSuperAdmin();
+    }
+
+    // Public Service Listings projection for marketplace search & filtering
+    match /serviceListings/{listingId} {
+      allow get, list: if isSuperAdmin() ||
+        ('isActive' in resource.data && resource.data.isActive == true &&
+         'providerIsActive' in resource.data && resource.data.providerIsActive == true &&
+         'providerVerified' in resource.data && resource.data.providerVerified == true);
+      allow create: if isValidId(listingId) && (
+        isSuperAdmin() ||
+        ('shopId' in incoming() && isShopAdmin(incoming().shopId))
+      );
+      allow update: if isValidId(listingId) && (
+        isSuperAdmin() ||
+        ('shopId' in existing() && 'shopId' in incoming() &&
+         incoming().shopId == existing().shopId &&
+         isShopAdmin(existing().shopId))
+      );
+      allow delete: if isValidId(listingId) && (
+        isSuperAdmin() ||
+        ('shopId' in existing() && isShopAdmin(existing().shopId))
+      );
+    }
+
+    // Abuse & moderation reports (anyone can submit; strictly Super Admin reads/moderates)
+    match /serviceReports/{reportId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(reportId) &&
+        incoming().keys().hasAll(['id', 'targetType', 'targetId', 'shopId', 'targetName', 'reason', 'status', 'createdAt']) &&
+        incoming().status == 'open' &&
+        incoming().targetType in ['provider', 'service', 'review'] &&
+        incoming().reason is string && incoming().reason.size() >= 5 && incoming().reason.size() <= 1000;
+      allow update, delete: if isValidId(reportId) && isSuperAdmin();
     }
 
     // ====================================================

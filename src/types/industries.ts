@@ -10,7 +10,8 @@ export type IndustryGroup =
   | 'car_dealer'
   | 'barber'
   | 'milk_shop'
-  | 'restaurant';
+  | 'restaurant'
+  | 'home_services';
 
 export type ManualPaymentMethod =
   | 'cash'
@@ -136,7 +137,7 @@ export interface IndustryCategoryConfig {
   name?: string;
   group: IndustryGroup;
   enabled: boolean;
-  publicPrefix: '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy' | '/service' | '/r';
+  publicPrefix: '/s' | '/gym' | '/clinic' | '/carwash' | '/dealer' | '/barber' | '/dairy' | '/service' | '/r' | '/service-provider';
   description?: string;
   defaultMaxRecords: number;
   maxFreeRecords?: number;

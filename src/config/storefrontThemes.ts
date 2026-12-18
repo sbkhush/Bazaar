@@ -912,6 +912,49 @@ export const STOREFRONT_THEMES: Record<BusinessType, StorefrontThemeProfile> = {
     footerTagline: (_siteName, city) =>
       `Seamless QR table ordering and digital menu dining experience in ${city}.`,
   },
+
+  home_services: {
+    id: 'home_services',
+    themeName: 'HomeCare Trusted Marketplace',
+    taglineLabel: 'Verified Local & Professional Services',
+    isDarkSurface: false,
+    pageBgClass: 'bg-[#F8FAFC] text-slate-900',
+    surfaceClass: 'bg-white',
+    surfaceMutedClass: 'bg-sky-50/70',
+    borderClass: 'border-slate-200',
+    headingTextClass: 'text-slate-950',
+    mutedTextClass: 'text-slate-600',
+    headingFontClass: 'font-display font-extrabold tracking-tight',
+    bodyFontClass: '',
+    defaultPrimary: '#0F4C81',
+    defaultAccent: '#0D9488',
+    heroLayout: 'tech_grid',
+    cardAspectClass: 'aspect-[4/3]',
+    cardRadiusClass: 'rounded-2xl',
+    categoryTileShape: 'square',
+    heroEyebrow: 'Verified Technicians & Home Services',
+    categoriesEyebrow: 'Service Directory',
+    categoriesTitle: 'Book Trusted Local Specialists',
+    trendingEyebrow: 'Most Requested',
+    trendingTitle: 'Popular Home & Professional Services',
+    promoEyebrow: 'Tracked Bookings & Manual Receipt Verification',
+    promoBgClass: 'bg-gradient-to-r from-[#0B2545] via-[#0F4C81] to-[#134E4A] text-white',
+    promoButtonClass: 'bg-white hover:bg-sky-50 text-slate-950',
+    promoHeadline: (siteName) => `Reliable Doorstep Services with ${siteName}`,
+    promoDescription: (city) =>
+      `Schedule vetted technicians across ${city}, request itemized quotations, and track every booking online.`,
+    promoButtonText: 'Book a Service Now',
+    bestSellersEyebrow: 'Service Standards',
+    bestSellersTitle: 'Why Customers Choose Us',
+    trustItems: [
+      { title: 'Verified Providers', subtitle: 'Admin-reviewed service businesses' },
+      { title: 'Live Booking Tracking', subtitle: 'Private link for status & quotes' },
+      { title: 'Upfront Quotations', subtitle: 'Approve estimates before work begins' },
+      { title: 'Cash & Manual Transfer', subtitle: 'EasyPaisa, JazzCash, Bank or Cash' },
+    ],
+    footerTagline: (_siteName, city) =>
+      `Trusted home & professional services provider in ${city} with verified customer reviews and live booking tracking.`,
+  },
 };
 
 export function getStorefrontTheme(businessType?: BusinessType | string | null): StorefrontThemeProfile {

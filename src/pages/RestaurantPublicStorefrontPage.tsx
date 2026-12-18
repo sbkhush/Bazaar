@@ -22,6 +22,13 @@ import {
   CreditCard,
   ArrowLeft,
   Flame,
+  Copy,
+  Check,
+  UploadCloud,
+  FileText,
+  Landmark,
+  Smartphone,
+  ShieldCheck,
 } from 'lucide-react';
 import { SafeImage } from '../components/common/SafeImage';
 import { useToast } from '../components/common/Toast';
@@ -34,31 +41,53 @@ import {
   getRestaurantAppBasePath,
   getRestaurantAppOrigin,
   resolvePublicRestaurant,
+  resubmitManualPaymentProof,
+  submitManualRestaurantOrder,
   submitPublicRestaurantOrder,
   trackPublicRestaurantOrder,
 } from '../services/restaurantService';
 import {
   RESTAURANT_ORDER_STATUS_LABELS,
+  RESTAURANT_PAYMENT_STATUS_LABELS,
+  RESTAURANT_PROVIDER_LABELS,
   buildCartLineKey,
   calculateRestaurantCartPreview,
+  detectReceiptMimeFromBytes,
+  formatManualAccountCopyText,
   isActiveRestaurantOrderStatus,
+  isManualPaymentProvider,
   resolveItemModifierGroups,
   roundPkr,
+  validateManualReceiptFileMeta,
+  validateManualTransactionId,
 } from '../utils/restaurantDomain';
 import { resolveRestaurantTheme } from '../config/restaurantThemes';
 import { RESTAURANT_THEME_DEFAULT_BANNERS } from '../config/restaurantThemeBanners';
 import type {
   RestaurantCartItem,
+  RestaurantManualPaymentProvider,
   RestaurantMenuItem,
   RestaurantOrderStatus,
   RestaurantOrderTrackingPublic,
   RestaurantPaymentMethod,
   RestaurantPaymentProvider,
+  RestaurantPaymentStatus,
   RestaurantPublicResolvePayload,
   SelectedRestaurantModifier,
 } from '../types/restaurant';
 
-type OnlineProvider = Exclude<RestaurantPaymentProvider, 'cash'>;
+type OnlineProvider = Exclude<RestaurantPaymentProvider, 'cash' | RestaurantManualPaymentProvider>;
+
+const TRACKING_PAYMENT_BADGE_CLASSES: Record<RestaurantPaymentStatus, string> = {
+  paid: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  pending: 'bg-amber-50 text-amber-800 border-amber-200',
+  pending_verification: 'bg-amber-50 text-amber-900 border-amber-300',
+  unpaid: 'bg-slate-100 text-slate-700 border-slate-200',
+  rejected: 'bg-rose-50 text-rose-800 border-rose-200',
+  failed: 'bg-rose-50 text-rose-800 border-rose-200',
+  refund_pending: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  refunded: 'bg-slate-100 text-slate-600 border-slate-300',
+};
 
 const TRACKING_STEPS: RestaurantOrderStatus[] = ['new', 'accepted', 'preparing', 'ready', 'served'];
 
@@ -178,7 +207,10 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
   useEffect(() => {
     if (!orderId || !tracking || !trackParam) return;
     const shouldPoll =
-      isActiveRestaurantOrderStatus(tracking.status) || tracking.paymentStatus === 'pending';
+      isActiveRestaurantOrderStatus(tracking.status) ||
+      tracking.paymentStatus === 'pending' ||
+      tracking.paymentStatus === 'pending_verification' ||
+      tracking.paymentStatus === 'refund_pending';
     if (!shouldPoll) return;
     const timer = window.setInterval(() => {
       fetchTracking(true);
@@ -226,10 +258,38 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
-  const [paymentChoice, setPaymentChoice] = useState<'cash' | OnlineProvider>('cash');
+  const [paymentChoice, setPaymentChoice] = useState<'cash' | OnlineProvider | RestaurantManualPaymentProvider>('cash');
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderSubmitError, setOrderSubmitError] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string>(generateSecureQrToken(16));
+
+  // Manual payment checkout state
+  const [manualTxId, setManualTxId] = useState('');
+  const [manualReceiptFile, setManualReceiptFile] = useState<File | null>(null);
+  const [manualReceiptPreviewUrl, setManualReceiptPreviewUrl] = useState<string | null>(null);
+  const [manualReceiptError, setManualReceiptError] = useState<string | null>(null);
+  const [manualUploadProgress, setManualUploadProgress] = useState<number>(0);
+  const [copiedManualAccount, setCopiedManualAccount] = useState<string | null>(null);
+
+  // Tracking page resubmission state (when payment is rejected)
+  const [resubTxId, setResubTxId] = useState('');
+  const [resubFile, setResubFile] = useState<File | null>(null);
+  const [resubPreviewUrl, setResubPreviewUrl] = useState<string | null>(null);
+  const [resubError, setResubError] = useState<string | null>(null);
+  const [resubProgress, setResubProgress] = useState<number>(0);
+  const [submittingResub, setSubmittingResub] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (manualReceiptPreviewUrl) URL.revokeObjectURL(manualReceiptPreviewUrl);
+    };
+  }, [manualReceiptPreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (resubPreviewUrl) URL.revokeObjectURL(resubPreviewUrl);
+    };
+  }, [resubPreviewUrl]);
 
   useEffect(() => {
     setCart(loadStoredCart(cartStorageKey));
@@ -259,6 +319,8 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
       setPayload(res);
       if (res.paymentOptions?.cash) {
         setPaymentChoice('cash');
+      } else if (res.paymentOptions?.manualMethods && res.paymentOptions.manualMethods.length > 0) {
+        setPaymentChoice(res.paymentOptions.manualMethods[0].provider);
       } else {
         const firstOnline = res.paymentOptions?.onlineProviders?.find((p) => p.enabled);
         if (firstOnline) setPaymentChoice(firstOnline.provider);
@@ -290,13 +352,26 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
 
   const canOrder = Boolean(payload?.table && payload?.settings?.isAcceptingOrders !== false);
 
+  const availableManualMethods = useMemo(
+    () => (payload?.paymentOptions.manualMethods || []).filter((m) => m.enabled),
+    [payload]
+  );
+
+  const selectedManualAccount = useMemo(
+    () => availableManualMethods.find((m) => m.provider === paymentChoice) || null,
+    [availableManualMethods, paymentChoice]
+  );
+
   const availableOnlineProviders = useMemo(
     () => (payload?.paymentOptions.onlineProviders || []).filter((p) => p.enabled),
     [payload]
   );
 
   const hasAnyPaymentOption = Boolean(
-    payload && (payload.paymentOptions.cash || availableOnlineProviders.length > 0)
+    payload &&
+      (payload.paymentOptions.cash ||
+        availableManualMethods.length > 0 ||
+        availableOnlineProviders.length > 0)
   );
 
   const cartPreview = useMemo(
@@ -471,6 +546,119 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
     setCustomItem(null);
   };
 
+  const validateAndPreviewReceipt = async (
+    file: File | undefined,
+    setFile: (f: File | null) => void,
+    currentPreview: string | null,
+    setPreview: (u: string | null) => void,
+    setError: (msg: string | null) => void
+  ) => {
+    if (currentPreview) {
+      URL.revokeObjectURL(currentPreview);
+      setPreview(null);
+    }
+    setError(null);
+    if (!file) {
+      setFile(null);
+      return;
+    }
+    const metaCheck = validateManualReceiptFileMeta({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+    });
+    if (!metaCheck.ok) {
+      setFile(null);
+      setError(metaCheck.error);
+      return;
+    }
+    try {
+      const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+      const magicMime = detectReceiptMimeFromBytes(header);
+      if (!magicMime) {
+        setFile(null);
+        setError('Invalid file content. Upload a genuine JPG, JPEG, PNG, or PDF receipt only.');
+        return;
+      }
+      if (metaCheck.ext === 'pdf' && magicMime !== 'application/pdf') {
+        setFile(null);
+        setError('File content does not match PDF format.');
+        return;
+      }
+      if (
+        (metaCheck.ext === 'jpg' || metaCheck.ext === 'jpeg' || metaCheck.ext === 'png') &&
+        magicMime === 'application/pdf'
+      ) {
+        setFile(null);
+        setError('File content is a PDF, not an image.');
+        return;
+      }
+      setFile(file);
+      if (magicMime !== 'application/pdf') {
+        setPreview(URL.createObjectURL(file));
+      }
+    } catch {
+      setFile(null);
+      setError('Could not read the selected file. Please try another screenshot or PDF.');
+    }
+  };
+
+  const handleCopyManualDetails = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedManualAccount(key);
+      showToast('Account details copied to clipboard.', 'success');
+      window.setTimeout(() => setCopiedManualAccount((prev) => (prev === key ? null : prev)), 2000);
+    } catch {
+      showToast('Could not copy automatically. Please copy the account number manually.', 'info');
+    }
+  };
+
+  const handleResubmitReceipt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orderId || !restaurantSlug || !tracking || submittingResub) return;
+    setResubError(null);
+    if (!trackParam || /^rtr_/.test(trackParam)) {
+      setResubError('Please open the full private order link sent when you placed the order to upload a replacement receipt.');
+      return;
+    }
+    const txCheck = validateManualTransactionId(resubTxId);
+    if (!txCheck.ok) {
+      setResubError(txCheck.error);
+      return;
+    }
+    if (!resubFile) {
+      setResubError('Please select your replacement receipt screenshot or PDF.');
+      return;
+    }
+    setSubmittingResub(true);
+    setResubProgress(5);
+    try {
+      const res = await resubmitManualPaymentProof({
+        shopSlug: restaurantSlug,
+        orderId,
+        trackingToken: trackParam,
+        transactionId: txCheck.value,
+        receiptFile: resubFile,
+        onUploadProgress: setResubProgress,
+      });
+      setTracking(res.tracking);
+      setResubTxId('');
+      setResubFile(null);
+      if (resubPreviewUrl) {
+        URL.revokeObjectURL(resubPreviewUrl);
+        setResubPreviewUrl(null);
+      }
+      setResubProgress(0);
+      showToast('Replacement receipt uploaded. Status is now Pending Verification.', 'success');
+    } catch (err: any) {
+      setResubError(err?.message || 'Failed to upload replacement receipt.');
+      showToast(err?.message || 'Failed to upload replacement receipt.', 'error');
+    } finally {
+      setSubmittingResub(false);
+    }
+  };
+
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payload || !payload.table || cart.length === 0 || submittingOrder) return;
@@ -489,32 +677,74 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
       return;
     }
 
-    const paymentMethod: RestaurantPaymentMethod = paymentChoice === 'cash' ? 'cash' : 'online';
-    const paymentProvider: RestaurantPaymentProvider = paymentChoice;
+    const isManual = isManualPaymentProvider(paymentChoice);
+    if (isManual) {
+      if (!selectedManualAccount) {
+        showToast('Selected manual payment method is no longer active.', 'error');
+        return;
+      }
+      const txCheck = validateManualTransactionId(manualTxId);
+      if (!txCheck.ok) {
+        setOrderSubmitError(txCheck.error);
+        showToast(txCheck.error, 'error');
+        return;
+      }
+      if (!manualReceiptFile) {
+        const msg = 'Please upload your payment receipt screenshot (JPG, JPEG, PNG, or PDF).';
+        setManualReceiptError(msg);
+        setOrderSubmitError(msg);
+        showToast(msg, 'error');
+        return;
+      }
+    }
 
     setOrderSubmitError(null);
     setSubmittingOrder(true);
+    setManualUploadProgress(0);
     try {
-      const res = await submitPublicRestaurantOrder({
-        shopSlug: payload.shop.slug,
-        tableSlug: payload.table.slug,
-        tableToken,
-        customerName: cleanName,
-        customerPhone: cleanPhone || undefined,
-        notes: orderNotes.trim() || undefined,
-        paymentMethod,
-        paymentProvider,
-        items: cart.map((line) => ({
-          menuItemId: line.menuItemId,
-          quantity: line.quantity,
-          selectedModifiers: line.selectedModifiers.map((m) => ({
-            groupId: m.groupId,
-            optionId: m.optionId,
-          })),
-          specialInstructions: line.specialInstructions,
-        })),
-        idempotencyKey: idempotencyKeyRef.current,
-      });
+      const res = isManual
+        ? await submitManualRestaurantOrder({
+            shopSlug: payload.shop.slug,
+            tableSlug: payload.table.slug,
+            tableToken,
+            customerName: cleanName,
+            customerPhone: cleanPhone || undefined,
+            notes: orderNotes.trim() || undefined,
+            paymentProvider: paymentChoice as RestaurantManualPaymentProvider,
+            transactionId: manualTxId.trim(),
+            receiptFile: manualReceiptFile!,
+            items: cart.map((line) => ({
+              menuItemId: line.menuItemId,
+              quantity: line.quantity,
+              selectedModifiers: line.selectedModifiers.map((m) => ({
+                groupId: m.groupId,
+                optionId: m.optionId,
+              })),
+              specialInstructions: line.specialInstructions,
+            })),
+            idempotencyKey: idempotencyKeyRef.current,
+            onUploadProgress: setManualUploadProgress,
+          })
+        : await submitPublicRestaurantOrder({
+            shopSlug: payload.shop.slug,
+            tableSlug: payload.table.slug,
+            tableToken,
+            customerName: cleanName,
+            customerPhone: cleanPhone || undefined,
+            notes: orderNotes.trim() || undefined,
+            paymentMethod: (paymentChoice === 'cash' ? 'cash' : 'online') as RestaurantPaymentMethod,
+            paymentProvider: paymentChoice,
+            items: cart.map((line) => ({
+              menuItemId: line.menuItemId,
+              quantity: line.quantity,
+              selectedModifiers: line.selectedModifiers.map((m) => ({
+                groupId: m.groupId,
+                optionId: m.optionId,
+              })),
+              specialInstructions: line.specialInstructions,
+            })),
+            idempotencyKey: idempotencyKeyRef.current,
+          });
 
       if (res.whatsappClickToChatUrl) {
         try {
@@ -527,6 +757,13 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
       setCart([]);
       saveStoredCart(cartStorageKey, []);
       idempotencyKeyRef.current = generateSecureQrToken(16);
+      setManualTxId('');
+      setManualReceiptFile(null);
+      setManualUploadProgress(0);
+      if (manualReceiptPreviewUrl) {
+        URL.revokeObjectURL(manualReceiptPreviewUrl);
+        setManualReceiptPreviewUrl(null);
+      }
       setMobileCartOpen(false);
       setCheckoutStep(false);
 
@@ -539,14 +776,14 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
         payload.table.slug
       )}/order/${encodeURIComponent(res.orderId)}?${qs.toString()}`;
 
-      if (paymentMethod === 'online' && paymentChoice !== 'cash' && res.trackingToken) {
+      if (!isManual && paymentChoice !== 'cash' && res.trackingToken) {
         try {
           const returnUrl = buildAbsoluteAppUrl(`${trackingPath}&paymentReturn=1`);
           const cancelUrl = buildAbsoluteAppUrl(`${trackingPath}&paymentCancel=1`);
           const session = await createOnlineSession({
             shopSlug: payload.shop.slug,
             trackingToken: res.trackingToken,
-            provider: paymentChoice,
+            provider: paymentChoice as OnlineProvider,
             returnUrl,
             cancelUrl,
           });
@@ -665,18 +902,203 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
                     </p>
                   </div>
                   <span
-                    className={`px-2.5 py-1 rounded-md text-xs font-semibold border capitalize ${
-                      tracking.paymentStatus === 'paid'
-                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        : tracking.paymentStatus === 'pending'
-                        ? 'bg-amber-50 text-amber-800 border-amber-200'
-                        : 'bg-slate-100 text-slate-700 border-slate-200'
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${
+                      TRACKING_PAYMENT_BADGE_CLASSES[tracking.paymentStatus] ||
+                      'bg-slate-100 text-slate-700 border-slate-200'
                     }`}
                   >
-                    {tracking.paymentMethod === 'cash' ? 'Cash' : 'Online'} ·{' '}
-                    {tracking.paymentStatus}
+                    {RESTAURANT_PAYMENT_STATUS_LABELS[tracking.paymentStatus] || tracking.paymentStatus}
                   </span>
                 </div>
+
+                {/* Explicit Payment Confirmation Details */}
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <p className="text-slate-500">Order Reference</p>
+                    <p className="font-semibold text-slate-900 font-mono mt-0.5">{tracking.orderNumber}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Table</p>
+                    <p className="font-semibold text-slate-900 mt-0.5">{tracking.tableName}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Payment Method</p>
+                    <p className="font-semibold text-slate-900 mt-0.5">
+                      {RESTAURANT_PROVIDER_LABELS[tracking.paymentProvider] || tracking.paymentMethod}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Amount</p>
+                    <p className="font-bold text-[#065F46] tabular-nums mt-0.5">
+                      {formatPKR(tracking.total)}
+                    </p>
+                  </div>
+                  {tracking.paymentReference && (
+                    <div className="col-span-2 pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Transaction Reference</span>
+                      <span className="font-mono font-semibold text-slate-900 break-all">
+                        {tracking.paymentReference}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {tracking.paymentMethod === 'manual' && tracking.paymentStatus === 'pending_verification' && (
+                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
+                    <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                    <div className="space-y-1">
+                      <p className="font-semibold">Payment Proof Received — Pending Verification</p>
+                      <p className="text-amber-800 leading-relaxed">
+                        Your receipt has been securely submitted to the restaurant. Your order stays unpaid until authorized staff verifies the transfer.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {tracking.paymentMethod === 'manual' && tracking.paymentStatus === 'paid' && (
+                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
+                    <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#065F46]" />
+                    <div className="space-y-0.5">
+                      <p className="font-semibold">Payment Verified &amp; Approved</p>
+                      <p className="text-emerald-800">
+                        Your manual transfer has been confirmed by the restaurant
+                        {tracking.paymentVerifiedAt
+                          ? ` on ${new Date(tracking.paymentVerifiedAt).toLocaleString()}.`
+                          : '.'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {tracking.paymentMethod === 'manual' && tracking.paymentStatus === 'rejected' && (
+                  <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-3">
+                    <div className="flex items-start gap-2.5 text-xs text-rose-900">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                      <div className="space-y-1">
+                        <p className="font-bold text-sm">
+                          {tracking.screenshotRequested
+                            ? 'New Payment Screenshot Requested'
+                            : 'Payment Verification Rejected (Still Unpaid)'}
+                        </p>
+                        {tracking.paymentRejectionReason && (
+                          <p className="text-rose-800">
+                            <strong>Reason:</strong> {tracking.paymentRejectionReason}
+                          </p>
+                        )}
+                        <p className="text-rose-700">
+                          Upload a clearer or corrected receipt below for this same order — no need to reorder.
+                        </p>
+                      </div>
+                    </div>
+
+                    <form onSubmit={handleResubmitReceipt} className="space-y-3 pt-2 border-t border-rose-200">
+                      <div>
+                        <label className="block text-xs font-semibold text-rose-900 mb-1">
+                          Transaction ID / Reference Number <span className="text-red-600">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={80}
+                          value={resubTxId}
+                          onChange={(e) => setResubTxId(e.target.value)}
+                          placeholder="e.g., TID1234567890"
+                          className="w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-200"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-rose-900 mb-1">
+                          Replacement Receipt (JPG, JPEG, PNG, PDF — max 5 MB) <span className="text-red-600">*</span>
+                        </label>
+                        <label className="flex flex-col items-center justify-center gap-1.5 px-3 py-4 rounded-lg border-2 border-dashed border-rose-300 bg-white hover:bg-rose-50/40 cursor-pointer text-center">
+                          <UploadCloud className="w-5 h-5 text-rose-600" />
+                          <span className="text-xs font-medium text-slate-700">
+                            {resubFile ? resubFile.name : 'Tap to choose screenshot or PDF'}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
+                            className="sr-only"
+                            onChange={(e) =>
+                              validateAndPreviewReceipt(
+                                e.target.files?.[0],
+                                setResubFile,
+                                resubPreviewUrl,
+                                setResubPreviewUrl,
+                                setResubError
+                              )
+                            }
+                          />
+                        </label>
+                        {resubFile && (
+                          <div className="mt-2 flex items-center gap-3 p-2 rounded-lg bg-white border border-rose-200">
+                            {resubPreviewUrl ? (
+                              <img
+                                src={resubPreviewUrl}
+                                alt="Replacement receipt preview"
+                                className="w-14 h-14 object-cover rounded border border-slate-200"
+                              />
+                            ) : (
+                              <div className="w-14 h-14 rounded bg-slate-100 flex items-center justify-center border border-slate-200">
+                                <FileText className="w-6 h-6 text-slate-500" />
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1 text-xs">
+                              <p className="font-semibold text-slate-900 truncate">{resubFile.name}</p>
+                              <p className="text-slate-500 tabular-nums">
+                                {(resubFile.size / 1024).toFixed(0)} KB
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResubFile(null);
+                                if (resubPreviewUrl) {
+                                  URL.revokeObjectURL(resubPreviewUrl);
+                                  setResubPreviewUrl(null);
+                                }
+                              }}
+                              className="p-1 text-slate-400 hover:text-rose-700"
+                              aria-label="Remove replacement receipt"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {resubProgress > 0 && submittingResub && (
+                        <div className="space-y-1">
+                          <div className="h-2 bg-rose-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-[#065F46] transition-all duration-150"
+                              style={{ width: `${resubProgress}%` }}
+                            />
+                          </div>
+                          <p className="text-[11px] text-slate-600 tabular-nums">
+                            Uploading receipt… {resubProgress}%
+                          </p>
+                        </div>
+                      )}
+
+                      {resubError && (
+                        <p className="text-xs font-medium text-rose-700 bg-white border border-rose-200 rounded-lg px-2.5 py-2">
+                          {resubError}
+                        </p>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={submittingResub}
+                        className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#065F46] text-white text-xs font-semibold hover:bg-[#054E3A] disabled:opacity-60"
+                      >
+                        {submittingResub && <Loader2 className="w-4 h-4 animate-spin" />}
+                        Submit Replacement Receipt
+                      </button>
+                    </form>
+                  </div>
+                )}
 
                 {isStopped ? (
                   <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-900 flex items-start gap-2.5">
@@ -1046,6 +1468,265 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
                   </div>
                 </label>
               )}
+              {availableManualMethods.map((acc) => {
+                const isSelected = paymentChoice === acc.provider;
+                return (
+                  <label
+                    key={acc.provider}
+                    className="flex items-start gap-3 p-3 rounded-lg border cursor-pointer"
+                    style={{
+                      borderColor: isSelected ? activeTheme.primaryColor : activeTheme.borderColor,
+                      backgroundColor: isSelected ? activeTheme.accentSoftBg : activeTheme.surfaceMutedBg,
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentChoice"
+                      className="mt-0.5"
+                      checked={isSelected}
+                      onChange={() => {
+                        setPaymentChoice(acc.provider);
+                        setOrderSubmitError(null);
+                      }}
+                      style={{ accentColor: activeTheme.primaryColor }}
+                    />
+                    {acc.provider === 'bank_transfer' ? (
+                      <Landmark className="w-4 h-4 shrink-0 mt-0.5" style={{ color: activeTheme.priceColor }} />
+                    ) : (
+                      <Smartphone className="w-4 h-4 shrink-0 mt-0.5" style={{ color: activeTheme.priceColor }} />
+                    )}
+                    <div className="text-xs min-w-0">
+                      <p className="font-semibold" style={{ color: activeTheme.textPrimary }}>
+                        {acc.label}
+                      </p>
+                      <p style={{ color: activeTheme.textMuted }}>
+                        Transfer &amp; upload payment screenshot for verification
+                      </p>
+                    </div>
+                  </label>
+                );
+              })}
+
+              {selectedManualAccount && (
+                <div
+                  className="p-3.5 rounded-xl border space-y-3 text-xs"
+                  style={{
+                    borderColor: activeTheme.borderColor,
+                    backgroundColor: activeTheme.surfaceMutedBg,
+                    color: activeTheme.textPrimary,
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-sm">{selectedManualAccount.label}</p>
+                      {selectedManualAccount.bankName && (
+                        <p className="text-[11px]" style={{ color: activeTheme.textMuted }}>
+                          Bank: {selectedManualAccount.bankName}
+                        </p>
+                      )}
+                      {!selectedManualAccount.bankName && selectedManualAccount.walletProvider && (
+                        <p className="text-[11px]" style={{ color: activeTheme.textMuted }}>
+                          Provider: {selectedManualAccount.walletProvider}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCopyManualDetails(
+                          formatManualAccountCopyText(selectedManualAccount, cartPreview.total),
+                          selectedManualAccount.provider
+                        )
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold shrink-0"
+                      style={{
+                        borderColor: activeTheme.borderColor,
+                        backgroundColor: activeTheme.surfaceBg,
+                        color: activeTheme.textPrimary,
+                      }}
+                    >
+                      {copiedManualAccount === selectedManualAccount.provider ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          Copy Account Details
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div
+                    className="p-2.5 rounded-lg border space-y-1"
+                    style={{
+                      borderColor: activeTheme.borderColor,
+                      backgroundColor: activeTheme.surfaceBg,
+                    }}
+                  >
+                    <div className="flex justify-between gap-2">
+                      <span style={{ color: activeTheme.textMuted }}>Account Title</span>
+                      <span className="font-semibold text-right">{selectedManualAccount.accountTitle}</span>
+                    </div>
+                    {selectedManualAccount.accountNumber && (
+                      <div className="flex justify-between gap-2">
+                        <span style={{ color: activeTheme.textMuted }}>Account Number</span>
+                        <span className="font-mono font-semibold text-right select-all">
+                          {selectedManualAccount.accountNumber}
+                        </span>
+                      </div>
+                    )}
+                    {selectedManualAccount.iban && (
+                      <div className="flex justify-between gap-2">
+                        <span style={{ color: activeTheme.textMuted }}>IBAN</span>
+                        <span className="font-mono font-semibold text-right break-all select-all">
+                          {selectedManualAccount.iban}
+                        </span>
+                      </div>
+                    )}
+                    <div
+                      className="flex justify-between gap-2 pt-1.5 mt-1 border-t font-bold"
+                      style={{ borderColor: activeTheme.borderColor }}
+                    >
+                      <span>Exact Amount to Send</span>
+                      <span className="tabular-nums" style={{ color: activeTheme.priceColor }}>
+                        {formatPKR(cartPreview.total)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {selectedManualAccount.instructions && (
+                    <p className="text-[11px] leading-relaxed" style={{ color: activeTheme.textSecondary }}>
+                      {selectedManualAccount.instructions}
+                    </p>
+                  )}
+
+                  <div>
+                    <label
+                      className="block text-xs font-semibold mb-1"
+                      style={{ color: activeTheme.textSecondary }}
+                    >
+                      Transaction ID (TID) / Reference <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={manualTxId}
+                      onChange={(e) => {
+                        setManualTxId(e.target.value);
+                        setOrderSubmitError(null);
+                      }}
+                      placeholder="Enter TID from your transfer SMS/app"
+                      className="w-full rounded-lg border px-3 py-2 text-sm focus:outline-none"
+                      style={{
+                        backgroundColor: activeTheme.surfaceBg,
+                        borderColor: activeTheme.borderColor,
+                        color: activeTheme.textPrimary,
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      className="block text-xs font-semibold mb-1"
+                      style={{ color: activeTheme.textSecondary }}
+                    >
+                      Payment Receipt Screenshot (JPG, PNG, PDF — max 5 MB){' '}
+                      <span className="text-red-500">*</span>
+                    </label>
+                    <label
+                      className="flex flex-col items-center justify-center gap-1.5 px-3 py-4 rounded-lg border-2 border-dashed cursor-pointer text-center"
+                      style={{
+                        borderColor: manualReceiptError ? '#EF4444' : activeTheme.borderColor,
+                        backgroundColor: activeTheme.surfaceBg,
+                      }}
+                    >
+                      <UploadCloud className="w-5 h-5" style={{ color: activeTheme.priceColor }} />
+                      <span className="text-xs font-medium" style={{ color: activeTheme.textPrimary }}>
+                        {manualReceiptFile ? manualReceiptFile.name : 'Tap to upload screenshot or PDF'}
+                      </span>
+                      <span className="text-[11px]" style={{ color: activeTheme.textMuted }}>
+                        Stored privately — visible only to restaurant staff
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf"
+                        className="sr-only"
+                        onChange={(e) =>
+                          validateAndPreviewReceipt(
+                            e.target.files?.[0],
+                            setManualReceiptFile,
+                            manualReceiptPreviewUrl,
+                            setManualReceiptPreviewUrl,
+                            setManualReceiptError
+                          )
+                        }
+                      />
+                    </label>
+
+                    {manualReceiptError && (
+                      <p className="mt-1.5 text-[11px] font-medium text-rose-600">
+                        {manualReceiptError}
+                      </p>
+                    )}
+
+                    {manualReceiptFile && (
+                      <div
+                        className="mt-2 flex items-center gap-2.5 p-2 rounded-lg border"
+                        style={{
+                          borderColor: activeTheme.borderColor,
+                          backgroundColor: activeTheme.surfaceBg,
+                        }}
+                      >
+                        {manualReceiptPreviewUrl ? (
+                          <img
+                            src={manualReceiptPreviewUrl}
+                            alt="Receipt preview"
+                            className="w-12 h-12 rounded object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 rounded bg-slate-100 flex items-center justify-center border border-slate-200 shrink-0">
+                            <FileText className="w-5 h-5 text-slate-500" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 text-[11px]">
+                          <p className="font-semibold truncate" style={{ color: activeTheme.textPrimary }}>
+                            {manualReceiptFile.name}
+                          </p>
+                          <p className="tabular-nums" style={{ color: activeTheme.textMuted }}>
+                            {(manualReceiptFile.size / 1024).toFixed(0)} KB · Ready to upload
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualReceiptFile(null);
+                            if (manualReceiptPreviewUrl) {
+                              URL.revokeObjectURL(manualReceiptPreviewUrl);
+                              setManualReceiptPreviewUrl(null);
+                            }
+                          }}
+                          className="p-1 text-slate-400 hover:text-rose-600"
+                          aria-label="Remove receipt"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <p className="text-[11px] flex items-start gap-1.5" style={{ color: activeTheme.textMuted }}>
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-600" />
+                    <span>
+                      Uploading a receipt sets status to <strong>Pending Verification</strong>. Payment is marked Paid only after staff verifies the transfer.
+                    </span>
+                  </p>
+                </div>
+              )}
+
               {availableOnlineProviders.map((prov) => (
                 <label
                   key={prov.provider}
@@ -1086,6 +1767,19 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
               borderColor: activeTheme.borderColor,
             }}
           >
+            {manualUploadProgress > 0 && submittingOrder && isManualPaymentProvider(paymentChoice) && (
+              <div className="space-y-1">
+                <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#065F46] transition-all duration-150"
+                    style={{ width: `${manualUploadProgress}%` }}
+                  />
+                </div>
+                <p className="text-[11px] tabular-nums" style={{ color: activeTheme.textMuted }}>
+                  Uploading payment proof securely… {manualUploadProgress}%
+                </p>
+              </div>
+            )}
             {orderSubmitError && (
               <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
@@ -1113,6 +1807,8 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
                 ? 'Retry Placing Order'
                 : paymentChoice === 'cash'
                 ? 'Place Order'
+                : isManualPaymentProvider(paymentChoice)
+                ? 'Submit Order & Payment Proof'
                 : 'Place Order & Pay Online'}
             </button>
           </div>

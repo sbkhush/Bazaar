@@ -162,7 +162,8 @@
             "service_provider",
             "repair_service",
             "mobile_repair",
-            "restaurant"
+            "restaurant",
+            "home_services"
           ]
         },
         "ownerId": { "type": "string" },
@@ -306,7 +307,8 @@
             "service_provider",
             "repair_service",
             "mobile_repair",
-            "restaurant"
+            "restaurant",
+            "home_services"
           ]
         },
         "logoUrl": { "type": "string" },
@@ -1216,6 +1218,60 @@
     "/seo_offpage_campaigns/{campaignId}": {
       "schema": { "$ref": "#/entities/SeoOffpageCampaign" },
       "description": "Internal Super Admin nationwide off-page outreach & directory tracker"
+    },
+    "/serviceCategories/{categoryId}": {
+      "description": "Global dynamic Home & Professional Services categories (active public read; Super Admin write)"
+    },
+    "/serviceLocations/{locationId}": {
+      "description": "Global custom Pakistan service locations added dynamically by Super Admin"
+    },
+    "/serviceMarketplaceSettings/{docId}": {
+      "description": "Global Home & Professional Services Marketplace settings, tier limits, and moderation config"
+    },
+    "/serviceProviders/{shopId}": {
+      "description": "Public directory profile for service providers (public read ONLY when active & Super Admin approved)"
+    },
+    "/serviceListings/{listingId}": {
+      "description": "Public marketplace listing projection ({shopId}_{serviceId}) for fast search and multi-facet filtering"
+    },
+    "/serviceReports/{reportId}": {
+      "description": "Abuse/fraud reports for providers, services, or reviews (Super Admin read/moderate only)"
+    },
+    "/shops/{shopId}/serviceSettings/{settingId}": {
+      "description": "Private provider settings including working hours, emergency toggle, booking prefix, and manual payment transfer accounts"
+    },
+    "/shops/{shopId}/services/{serviceId}": {
+      "description": "Provider catalog of services (active services publicly readable; tenant write)"
+    },
+    "/shops/{shopId}/serviceBookings/{bookingId}": {
+      "description": "Private customer service bookings (NO public read; technicians scoped to assigned jobs)"
+    },
+    "/shops/{shopId}/serviceBookingTracking/{trackingId}": {
+      "description": "Non-PII tokenized public tracking projection keyed by sbt_<sha256> (zero phone/email/address/proof URLs)"
+    },
+    "/shops/{shopId}/serviceBookingIdempotency/{idemKey}": {
+      "description": "Hashed idempotency key guard (sbid_<sha256>) preventing duplicate booking submissions"
+    },
+    "/shops/{shopId}/serviceQuotations/{quotationId}": {
+      "description": "Detailed itemized quotations linked to service bookings (token-verified customer accept/reject)"
+    },
+    "/shops/{shopId}/serviceTechnicians/{techId}": {
+      "description": "Private provider technician/worker directory (NO public read)"
+    },
+    "/shops/{shopId}/serviceCustomers/{customerId}": {
+      "description": "Private provider customer CRM directory (NO public read)"
+    },
+    "/shops/{shopId}/servicePayments/{paymentId}": {
+      "description": "Manual payment & cash ledger (clients can never self-approve paid or refunded status)"
+    },
+    "/shops/{shopId}/servicePaymentProofs/{proofId}": {
+      "description": "Strictly private Firestore fallback for payment proofs/problem photos when Storage bucket is unavailable"
+    },
+    "/shops/{shopId}/serviceReviews/{reviewId}": {
+      "description": "Verified reviews keyed deterministically by rev_{bookingId} strictly after completed booking"
+    },
+    "/shops/{shopId}/serviceNotifications/{notifId}": {
+      "description": "Provider dashboard alerts for bookings, quotation requests, payment proofs, and reviews"
     }
   }
 }

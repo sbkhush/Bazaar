@@ -193,6 +193,8 @@ export const RestaurantReportsPage: React.FC = () => {
       'Tax (PKR)',
       'Service Charge (PKR)',
       'Total (PKR)',
+      'Transaction Reference',
+      'Verified By',
     ];
     const rows = filteredOrders.map((o) => [
       o.orderNumber,
@@ -210,6 +212,8 @@ export const RestaurantReportsPage: React.FC = () => {
       o.taxAmount,
       o.serviceChargeAmount || 0,
       o.total,
+      o.paymentReference || '',
+      o.paymentVerifiedByEmail || '',
     ]);
     const csv = [headers, ...rows].map((r) => r.map(escapeCsvCell).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -382,7 +386,10 @@ export const RestaurantReportsPage: React.FC = () => {
         </div>
 
         <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 space-y-5">
-          <h2 className="text-base font-semibold text-slate-900">Cash vs Online (Paid)</h2>
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Verified Revenue by Method</h2>
+            <p className="text-xs text-slate-500 mt-0.5">Approved paid orders only</p>
+          </div>
           <DistributionMeters
             items={[
               {
@@ -391,9 +398,24 @@ export const RestaurantReportsPage: React.FC = () => {
                 color: '#065f46',
               },
               {
-                label: `Online (${formatPKR(metrics.onlinePaidRevenue)})`,
-                count: Math.round(metrics.onlinePaidRevenue),
+                label: `JazzCash Manual (${formatPKR(metrics.jazzcashManualCollected)})`,
+                count: Math.round(metrics.jazzcashManualCollected),
                 color: '#0f766e',
+              },
+              {
+                label: `Easypaisa Manual (${formatPKR(metrics.easypaisaManualCollected)})`,
+                count: Math.round(metrics.easypaisaManualCollected),
+                color: '#0d9488',
+              },
+              {
+                label: `Bank Transfer (${formatPKR(metrics.bankTransferCollected)})`,
+                count: Math.round(metrics.bankTransferCollected),
+                color: '#0284c7',
+              },
+              {
+                label: `Online Gateways (${formatPKR(metrics.onlinePaidRevenue)})`,
+                count: Math.round(metrics.onlinePaidRevenue),
+                color: '#475569',
               },
             ]}
           />
@@ -408,6 +430,24 @@ export const RestaurantReportsPage: React.FC = () => {
               <span>This Month Paid Revenue</span>
               <span className="font-semibold text-slate-900 tabular-nums">
                 {formatPKR(metrics.monthPaidRevenue)}
+              </span>
+            </div>
+            <div className="flex justify-between text-amber-800 pt-2 border-t border-slate-100">
+              <span>Pending Verification ({metrics.pendingVerificationCount})</span>
+              <span className="font-semibold tabular-nums">
+                {formatPKR(metrics.pendingVerificationAmount)}
+              </span>
+            </div>
+            <div className="flex justify-between text-red-700">
+              <span>Rejected Payments ({metrics.rejectedPaymentCount})</span>
+              <span className="font-semibold tabular-nums">
+                {formatPKR(metrics.rejectedPaymentAmount)}
+              </span>
+            </div>
+            <div className="flex justify-between text-orange-800">
+              <span>Refund Pending ({metrics.refundPendingCount})</span>
+              <span className="font-semibold tabular-nums">
+                {formatPKR(metrics.refundPendingAmount)}
               </span>
             </div>
           </div>

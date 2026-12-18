@@ -323,5 +323,6 @@ export const en: TranslationDictionary = {
     repair_service: 'Repair & Maintenance',
     mobile_repair: 'Mobile & Computer Repair',
     restaurant: 'Restaurant & Cafe',
+    home_services: 'Home & Professional Services',
   },
 };

@@ -32,6 +32,7 @@ export function resolveEffectivePlanFeatures(
       microVendorModule: base.microVendorModule ?? true,
       homeSellerModule: base.homeSellerModule ?? true,
       restaurantModule: base.restaurantModule ?? true,
+      homeServicesModule: base.homeServicesModule ?? true,
     };
   }
 
@@ -51,6 +52,7 @@ export function resolveEffectivePlanFeatures(
     microVendorModule: true,
     homeSellerModule: true,
     restaurantModule: freeTrialConfig.allowCategoryFeatures,
+    homeServicesModule: freeTrialConfig.allowCategoryFeatures,
   };
 }
 
@@ -93,13 +95,23 @@ export function checkFeatureEntitlement(
     };
   }
 
+  if (featureKey === 'homeServicesModule' && ctx.shop?.homeServicesConfig?.enabled === false) {
+    return {
+      allowed: false,
+      reason: 'plan_locked',
+      message: 'The Home & Professional Services module is currently disabled for this workspace by Super Admin.',
+      requiredPlanHint: 'Contact SB Khush Support',
+    };
+  }
+
   // Backward compatibility: optional vertical module keys default to true unless explicitly disabled
   if (
     (featureKey === 'wholesaleModule' ||
       featureKey === 'serviceJobsModule' ||
       featureKey === 'microVendorModule' ||
       featureKey === 'homeSellerModule' ||
-      featureKey === 'restaurantModule') &&
+      featureKey === 'restaurantModule' ||
+      featureKey === 'homeServicesModule') &&
     features[featureKey] === undefined
   ) {
     return { allowed: true };

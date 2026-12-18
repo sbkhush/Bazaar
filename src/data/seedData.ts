@@ -142,6 +142,12 @@ export const BUSINESS_TYPE_OPTIONS: {
     description: 'Table QR ordering, digital menu, variants & add-ons, live orders, kitchen display (KDS) & cash/online payments',
     group: 'Service & Vertical SaaS',
   },
+  {
+    value: 'home_services',
+    label: 'Home & Professional Services',
+    description: 'Plumbers, electricians, AC/HVAC, cleaning, solar, CCTV, movers, tutors & custom service providers listed on the national marketplace',
+    group: 'Service & Vertical SaaS',
+  },
 ];
 
 export const PRODUCT_UNITS: ProductUnit[] = [
@@ -206,6 +212,7 @@ export function getDefaultCategoriesForBusinessType(
     case 'repair_service':
     case 'mobile_repair':
     case 'restaurant':
+    case 'home_services':
       return [];
     case 'wholesaler':
     case 'distributor':
@@ -299,6 +306,18 @@ export const ALL_STAFF_PERMISSIONS: { key: StaffPermission; label: string }[] = 
   { key: 'restaurant_whatsapp', label: 'Restaurant WhatsApp Alerts' },
   { key: 'restaurant_reports', label: 'Restaurant Sales Reports' },
   { key: 'restaurant_settings', label: 'Restaurant Settings & Tax' },
+  { key: 'hs_services', label: 'Home Services Catalog & Pricing' },
+  { key: 'hs_bookings', label: 'Home Services Bookings & Workflow' },
+  { key: 'hs_calendar', label: 'Home Services Calendar' },
+  { key: 'hs_quotations', label: 'Home Services Quotations' },
+  { key: 'hs_customers', label: 'Home Services Customer CRM' },
+  { key: 'hs_technicians', label: 'Home Services Technicians & Staff' },
+  { key: 'hs_areas', label: 'Home Services Coverage Areas' },
+  { key: 'hs_reviews', label: 'Home Services Reviews' },
+  { key: 'hs_payments', label: 'Home Services Payments & Verification' },
+  { key: 'hs_reports', label: 'Home Services Reports & Exports' },
+  { key: 'hs_profile', label: 'Home Services Profile & Storefront' },
+  { key: 'hs_settings', label: 'Home Services Settings' },
 ];
 
 export const FALLBACK_PRODUCT_IMAGE =
@@ -351,6 +370,8 @@ export function isValidShopSlug(slug: string): boolean {
       'dairy',
       'milk',
       'service',
+      'services',
+      'service-provider',
       'privacy-policy',
       'terms-and-conditions',
       'salesman',

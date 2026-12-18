@@ -28,11 +28,17 @@ import {
   canTransitionRestaurantOrderStatus,
   computeRestaurantReportMetrics,
   computeRestaurantSummaryTotals,
+  detectReceiptMimeFromBytes,
+  formatManualAccountCopyText,
   formatRestaurantOrderWhatsAppMessage,
   formatRestaurantTokenDocId,
   formatRestaurantTrackingDocId,
+  getActiveManualPaymentAccounts,
   getEffectiveRestaurantAdminConfig,
+  isConfiguredManualPaymentAccount,
   normalizePakistanWhatsAppPhone,
+  validateManualReceiptFileMeta,
+  validateManualTransactionId,
 } from '../src/utils/restaurantDomain';
 import {
   computeEasypaisaSignature,
@@ -645,12 +651,13 @@ describe('SB Khush — Restaurant Digital Ordering Module', () => {
     expect(rules).toContain('match /restaurantOrders/{orderId}');
     expect(rules).toContain('allow get: if isValidId(orderId) && isShopMember(shopId);');
     expect(rules).toContain("incoming().status == 'new'");
-    expect(rules).toContain("incoming().paymentStatus in ['unpaid', 'pending']");
+    expect(rules).toContain("incoming().paymentStatus in ['unpaid', 'pending', 'pending_verification']");
     expect(rules).toContain("hasShopPermission(shopId, 'restaurant_payments')");
     expect(rules).toContain('match /restaurantOrderTracking/{trackingId}');
     expect(rules).toContain("trackingId.matches('^rtr_[a-f0-9]{64}$')");
     expect(rules).toContain('match /restaurantOrderIdempotency/{idemKey}');
     expect(rules).toContain('match /restaurantPayments/{paymentId}');
+    expect(rules).toContain('match /restaurantPaymentProofs/{proofId}');
     expect(rules).toContain('match /restaurantWebhookEvents/{eventId}');
     expect(rules).toContain('allow read, write: if isValidId(eventId) && isSuperAdmin();');
   });
@@ -887,5 +894,230 @@ describe('SB Khush — Restaurant Digital Ordering Module', () => {
     expect(platSvc).toContain('isCloudFunctionReachabilityError');
     expect(platSvc).toContain('/fetch|cors|network|failed to fetch/i');
   });
+
+  // 30. Manual payment account configuration & active filtering
+  it('validates JazzCash, Easypaisa, and Bank Transfer manual accounts and hides unconfigured or inactive methods', () => {
+    expect(
+      isConfiguredManualPaymentAccount({
+        id: 'jazzcash_manual',
+        provider: 'jazzcash_manual',
+        label: 'JazzCash Manual Transfer',
+        enabled: false,
+        accountTitle: 'Ali Khan',
+        accountNumber: '03001234567',
+      })
+    ).toBe(false);
+
+    expect(
+      isConfiguredManualPaymentAccount({
+        id: 'bank_transfer',
+        provider: 'bank_transfer',
+        label: 'Bank Transfer',
+        enabled: true,
+        accountTitle: 'Spice Kitchen',
+        accountNumber: '1234567890',
+        bankName: '',
+      })
+    ).toBe(false);
+
+    const active = getActiveManualPaymentAccounts({
+      manualPaymentAccounts: {
+        jazzcash_manual: {
+          id: 'jazzcash_manual',
+          provider: 'jazzcash_manual',
+          label: 'JazzCash Manual Transfer',
+          enabled: true,
+          accountTitle: 'Spice Kitchen',
+          accountNumber: '03001234567',
+          walletProvider: 'JazzCash',
+        },
+        easypaisa_manual: {
+          id: 'easypaisa_manual',
+          provider: 'easypaisa_manual',
+          label: 'Easypaisa Manual Transfer',
+          enabled: true,
+          accountTitle: '',
+          accountNumber: '03451234567',
+        },
+        bank_transfer: {
+          id: 'bank_transfer',
+          provider: 'bank_transfer',
+          label: 'Bank Transfer',
+          enabled: true,
+          accountTitle: 'Spice Kitchen Pvt Ltd',
+          accountNumber: '0101010101',
+          iban: 'PK00MEZN0000000101010101',
+          bankName: 'Meezan Bank',
+        },
+      },
+    });
+
+    expect(active.map((a) => a.provider)).toEqual(['jazzcash_manual', 'bank_transfer']);
+
+    const copyText = formatManualAccountCopyText(active[1], 2450, 'ORD-1002');
+    expect(copyText).toContain('Bank: Meezan Bank');
+    expect(copyText).toContain('Account Title: Spice Kitchen Pvt Ltd');
+    expect(copyText).toContain('IBAN: PK00MEZN0000000101010101');
+    expect(copyText).toContain('Rs. 2,450');
+    expect(copyText).toContain('ORD-1002');
+  });
+
+  // 31. Receipt file metadata & magic-byte validation
+  it('allows valid JPG/JPEG/PNG/PDF receipts and blocks executables, double extensions, oversized files, and spoofed bytes', () => {
+    expect(
+      validateManualReceiptFileMeta({ name: 'receipt.jpg', type: 'image/jpeg', size: 120_000 }).ok
+    ).toBe(true);
+    expect(
+      validateManualReceiptFileMeta({ name: 'receipt.jpeg', type: 'image/jpg', size: 220_000 }).ok
+    ).toBe(true);
+    expect(
+      validateManualReceiptFileMeta({ name: 'slip.png', type: 'image/png', size: 500_000 }).ok
+    ).toBe(true);
+    expect(
+      validateManualReceiptFileMeta({ name: 'bank-receipt.pdf', type: 'application/pdf', size: 900_000 }).ok
+    ).toBe(true);
+
+    // Blocked executables / double extensions / oversize / MIME mismatch / missing file
+    expect(
+      validateManualReceiptFileMeta({ name: 'malware.exe', type: 'application/octet-stream', size: 5000 }).ok
+    ).toBe(false);
+    expect(
+      validateManualReceiptFileMeta({ name: 'receipt.php.jpg', type: 'image/jpeg', size: 5000 }).ok
+    ).toBe(false);
+    expect(
+      validateManualReceiptFileMeta({ name: 'receipt.html', type: 'text/html', size: 5000 }).ok
+    ).toBe(false);
+    expect(
+      validateManualReceiptFileMeta({ name: 'huge.png', type: 'image/png', size: 6 * 1024 * 1024 }).ok
+    ).toBe(false);
+    expect(
+      validateManualReceiptFileMeta({ name: 'fake.jpg', type: 'application/pdf', size: 5000 }).ok
+    ).toBe(false);
+    expect(
+      validateManualReceiptFileMeta({ name: 'empty.jpg', type: 'image/jpeg', size: 0 }).ok
+    ).toBe(false);
+
+    // Magic byte detection
+    expect(detectReceiptMimeFromBytes(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]))).toBe('image/jpeg');
+    expect(detectReceiptMimeFromBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe('image/png');
+    expect(detectReceiptMimeFromBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e]))).toBe('application/pdf');
+    expect(detectReceiptMimeFromBytes(new TextEncoder().encode('<?php system($_GET["c"]); ?>'))).toBeNull();
+    expect(detectReceiptMimeFromBytes(new TextEncoder().encode('<script>alert(1)</script>'))).toBeNull();
+  });
+
+  // 32. Transaction ID validation
+  it('validates manual payment transaction references strictly', () => {
+    expect(validateManualTransactionId('TID-987654321').ok).toBe(true);
+    expect(validateManualTransactionId('  ab  ').ok).toBe(false);
+    expect(validateManualTransactionId('').ok).toBe(false);
+    expect(validateManualTransactionId('TXN<script>123').ok).toBe(false);
+    expect(validateManualTransactionId('A'.repeat(81)).ok).toBe(false);
+  });
+
+  // 33. Manual payment reporting strictly counts only verified paid orders as collected revenue
+  it('breaks down Cash, JazzCash Manual, Easypaisa Manual, and Bank Transfer while excluding unverified/rejected/refunded orders from revenue', () => {
+    const sampleOrders: RestaurantOrder[] = [
+      makeOrder({ id: 'o1', shopId: 'shop_rep', orderNumber: 'ORD-1', paymentMethod: 'cash', paymentProvider: 'cash', paymentStatus: 'paid', total: 1000 }),
+      makeOrder({ id: 'o2', shopId: 'shop_rep', orderNumber: 'ORD-2', paymentMethod: 'manual', paymentProvider: 'jazzcash_manual', paymentStatus: 'paid', total: 1500 }),
+      makeOrder({ id: 'o3', shopId: 'shop_rep', orderNumber: 'ORD-3', paymentMethod: 'manual', paymentProvider: 'easypaisa_manual', paymentStatus: 'paid', total: 2000 }),
+      makeOrder({ id: 'o4', shopId: 'shop_rep', orderNumber: 'ORD-4', paymentMethod: 'manual', paymentProvider: 'bank_transfer', paymentStatus: 'paid', total: 2500 }),
+      makeOrder({ id: 'o5', shopId: 'shop_rep', orderNumber: 'ORD-5', paymentMethod: 'manual', paymentProvider: 'jazzcash_manual', paymentStatus: 'pending_verification', total: 3000 }),
+      makeOrder({ id: 'o6', shopId: 'shop_rep', orderNumber: 'ORD-6', paymentMethod: 'manual', paymentProvider: 'bank_transfer', paymentStatus: 'rejected', total: 4000 }),
+      makeOrder({ id: 'o7', shopId: 'shop_rep', orderNumber: 'ORD-7', paymentMethod: 'manual', paymentProvider: 'easypaisa_manual', paymentStatus: 'refund_pending', total: 500 }),
+    ];
+
+    const samplePayments: RestaurantPayment[] = [
+      {
+        id: 'p_ref',
+        shopId: 'shop_rep',
+        orderId: 'o8',
+        orderNumber: 'ORD-8',
+        method: 'manual',
+        provider: 'bank_transfer',
+        status: 'refunded',
+        amount: 700,
+        refundedAmount: 700,
+        currency: 'PKR',
+        transactionRef: 'REF-1',
+        createdAt: '2026-06-15T12:00:00.000Z',
+        updatedAt: '2026-06-15T12:10:00.000Z',
+      },
+    ];
+
+    const rep = computeRestaurantReportMetrics({ orders: sampleOrders, payments: samplePayments });
+    expect(rep.collectedRevenue).toBe(7000);
+    expect(rep.cashPaidRevenue).toBe(1000);
+    expect(rep.jazzcashManualCollected).toBe(1500);
+    expect(rep.easypaisaManualCollected).toBe(2000);
+    expect(rep.bankTransferCollected).toBe(2500);
+    expect(rep.manualTotalCollected).toBe(6000);
+    expect(rep.pendingVerificationAmount).toBe(3000);
+    expect(rep.pendingVerificationCount).toBe(1);
+    expect(rep.rejectedPaymentAmount).toBe(4000);
+    expect(rep.rejectedPaymentCount).toBe(1);
+    expect(rep.refundPendingAmount).toBe(500);
+    expect(rep.refundPendingCount).toBe(1);
+    expect(rep.refundedAmount).toBe(700);
+  });
+
+  // 34. WhatsApp summary formats manual transfer status clearly
+  it('formats manual payment method and pending verification status cleanly in WhatsApp order messages', () => {
+    const order = makeOrder({
+      id: 'ord_man',
+      orderNumber: 'ORD-2026-77',
+      tableName: 'Table 4',
+      tableSlug: 'table-4',
+      customerName: 'Usman',
+      total: 1200,
+      paymentMethod: 'manual',
+      paymentProvider: 'jazzcash_manual',
+      paymentStatus: 'pending_verification',
+      paymentReference: 'TID-554433',
+    });
+    const msg = formatRestaurantOrderWhatsAppMessage(order, 'Karachi Grill');
+    expect(msg).toContain('Pending Verification');
+  });
+
+  // 35. Private storage rules, zero public URLs, and resubmission guard checks
+  it('enforces private receipt rules in storage.rules & firestore.rules and avoids getDownloadURL in manual payment code', () => {
+    const storageRules = fs.readFileSync(path.join(WORKSPACE_ROOT, 'storage.rules'), 'utf-8');
+    expect(storageRules).toContain('function isValidRestaurantReceiptUpload(fileName)');
+    expect(storageRules).toContain('match /shops/{shopId}/restaurant_payments/{orderId}/{fileName}');
+    expect(storageRules).toContain('allow read: if isShopMember(shopId);');
+    expect(storageRules).toContain("request.resource.contentType.matches('image/(jpeg|jpg|png)|application/pdf')");
+    expect(storageRules).toContain('allow update: if false;');
+    expect(storageRules).toContain('allow delete: if isSuperAdmin();');
+
+    const fsRules = fs.readFileSync(path.join(WORKSPACE_ROOT, 'firestore.rules'), 'utf-8');
+    expect(fsRules).toContain("'proofStoragePath', 'proofUrl', 'proofDownloadUrl', 'base64Data'");
+    expect(fsRules).toContain("existing().paymentStatus == 'rejected'");
+    expect(fsRules).toContain("incoming().paymentStatus == 'pending_verification'");
+    expect(fsRules).toContain('get(/databases/$(database)/documents/shops/$(shopId)/restaurantOrders/$(incoming().orderId)).data.trackingTokenHash == incoming().trackingTokenHash');
+
+    const paymentsPage = fs.readFileSync(
+      path.join(WORKSPACE_ROOT, 'src/dashboard/restaurant/RestaurantPaymentsPage.tsx'),
+      'utf-8'
+    );
+    expect(paymentsPage).toContain('loadPrivateRestaurantReceiptBlob');
+    expect(paymentsPage).toContain('URL.revokeObjectURL');
+    expect(paymentsPage).toContain('Manual Payment Verification Queue');
+    expect(paymentsPage).toContain('Manual Transfer Accounts');
+    expect(paymentsPage).toContain('Request Replacement Receipt');
+    expect(paymentsPage).not.toContain('getDownloadURL');
+
+    const storageSvc = fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/services/storageService.ts'), 'utf-8');
+    const receiptSection = storageSvc.slice(storageSvc.indexOf('export async function uploadRestaurantPaymentReceipt'));
+    expect(receiptSection).not.toContain('getDownloadURL');
+    expect(receiptSection).toContain('getBlob');
+
+    const storefrontPage = fs.readFileSync(
+      path.join(WORKSPACE_ROOT, 'src/pages/RestaurantPublicStorefrontPage.tsx'),
+      'utf-8'
+    );
+    expect(storefrontPage).toContain('submitManualRestaurantOrder');
+    expect(storefrontPage).toContain('resubmitManualPaymentProof');
+    expect(storefrontPage).toContain('Copy Account Details');
+  });
 });
+
 

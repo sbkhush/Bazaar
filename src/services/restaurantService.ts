@@ -18,8 +18,10 @@ import { auth, db } from '../firebase/config';
 import { OperationType, handleFirestoreError } from '../firebase/errorHandler';
 import { ApiClientError, apiFetch } from '../utils/apiClient';
 import { getAllShopsAdmin } from './platformService';
+import { uploadRestaurantPaymentReceipt } from './storageService';
 import {
   DEFAULT_INITIAL_TABLE_COUNT,
+  RESTAURANT_PROVIDER_LABELS,
   buildDefaultRestaurantSettings,
   buildWhatsAppClickToChatUrl,
   calculateAuthoritativeRestaurantOrder,
@@ -32,10 +34,13 @@ import {
   formatTableNumberName,
   formatTableSlug,
   generateOrderNumber,
+  getActiveManualPaymentAccounts,
   getEffectiveRestaurantAdminConfig,
+  isManualPaymentProvider,
   roundPkr,
   sanitizeRestaurantSlug,
   sanitizeRestaurantText,
+  validateManualTransactionId,
   type RequestedOrderLineInput,
 } from '../utils/restaurantDomain';
 import type { Shop } from '../types';
@@ -43,6 +48,7 @@ import type {
   RestaurantAdminConfig,
   RestaurantCategory,
   RestaurantGatewayStatus,
+  RestaurantManualPaymentProvider,
   RestaurantMenuItem,
   RestaurantModifierGroup,
   RestaurantNotificationLog,
@@ -50,6 +56,7 @@ import type {
   RestaurantOrderStatus,
   RestaurantOrderTrackingPublic,
   RestaurantPayment,
+  RestaurantPaymentAuditEntry,
   RestaurantPaymentMethod,
   RestaurantPaymentProvider,
   RestaurantPrivateIntegrations,
@@ -129,6 +136,12 @@ function buildTrackingDoc(
     paymentMethod: order.paymentMethod,
     paymentProvider: order.paymentProvider,
     paymentStatus: order.paymentStatus,
+    ...(order.paymentReference ? { paymentReference: order.paymentReference } : {}),
+    ...(order.paymentRejectionReason ? { paymentRejectionReason: order.paymentRejectionReason } : {}),
+    ...(order.screenshotRequested !== undefined ? { screenshotRequested: order.screenshotRequested } : {}),
+    ...(order.manualProofSubmittedAt ? { manualProofSubmittedAt: order.manualProofSubmittedAt } : {}),
+    ...(order.paymentVerifiedAt ? { paymentVerifiedAt: order.paymentVerifiedAt } : {}),
+    ...(order.manualPaymentAttemptCount ? { manualPaymentAttemptCount: order.manualPaymentAttemptCount } : {}),
     items: order.items.map((it) => ({
       name: it.name,
       quantity: it.quantity,
@@ -972,15 +985,33 @@ export async function confirmCashPayment(
       orderId: order.id,
       orderNumber: order.orderNumber,
       tableName: order.tableName,
+      customerName: order.customerName,
       method: 'cash',
       provider: 'cash',
       amount: roundPkr(order.total),
+      orderExpectedAmount: roundPkr(order.total),
       currency: 'PKR',
       status: 'paid',
       transactionRef,
       recordedByUid: actorUid,
       recordedByEmail: actorEmail,
+      verifiedByUid: actorUid,
+      verifiedByEmail: actorEmail,
+      verifiedAt: nowIso,
       notes: sanitizeRestaurantText(notes || '', 240) || undefined,
+      auditHistory: [
+        {
+          id: `aud_${Date.now()}_cash`,
+          action: 'cash_confirmed',
+          previousStatus: order.paymentStatus,
+          nextStatus: 'paid',
+          actorUid,
+          actorEmail,
+          actorRole: 'staff',
+          note: sanitizeRestaurantText(notes || 'Cash received at table/counter', 240),
+          at: nowIso,
+        },
+      ],
       paidAt: nowIso,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -991,6 +1022,11 @@ export async function confirmCashPayment(
       paymentProvider: 'cash',
       paymentStatus: 'paid',
       paymentReference: transactionRef,
+      paymentVerifiedByUid: actorUid,
+      paymentVerifiedByEmail: actorEmail,
+      paymentVerifiedAt: nowIso,
+      paymentRejectionReason: undefined,
+      screenshotRequested: false,
       paidAt: nowIso,
       updatedAt: nowIso,
     });
@@ -1004,6 +1040,201 @@ export async function confirmCashPayment(
     await batch.commit();
     return { payment, order: updatedOrder };
   }
+}
+
+export async function approveManualPayment(params: {
+  shopId: string;
+  payment: RestaurantPayment;
+  order: RestaurantOrder;
+  actorUid: string;
+  actorEmail: string;
+  note?: string;
+}): Promise<{ payment: RestaurantPayment; order: RestaurantOrder }> {
+  const { shopId, payment, order, actorUid, actorEmail, note } = params;
+  if (!auth.currentUser) throw new Error('You must be signed in as authorized staff to approve payments.');
+  if (payment.status === 'paid') throw new Error('This payment has already been approved.');
+  if (payment.shopId !== shopId || order.shopId !== shopId || payment.orderId !== order.id) {
+    throw new Error('Order and payment tenant mismatch.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const cleanNote = sanitizeRestaurantText(note || '', 240);
+  const previousStatus = payment.status;
+  const auditEntry: RestaurantPaymentAuditEntry = stripUndefinedDeep({
+    id: `aud_${Date.now()}_${generateSecureQrToken(2)}`,
+    action: 'approved',
+    previousStatus,
+    nextStatus: 'paid',
+    actorUid,
+    actorEmail: actorEmail || undefined,
+    actorRole: 'staff',
+    note: cleanNote || 'Manual transfer receipt verified and approved.',
+    at: nowIso,
+  });
+
+  const updatedPayment: RestaurantPayment = stripUndefinedDeep({
+    ...payment,
+    status: 'paid',
+    verifiedByUid: actorUid,
+    verifiedByEmail: actorEmail || undefined,
+    verifiedAt: nowIso,
+    rejectionReason: undefined,
+    screenshotRequested: false,
+    notes: cleanNote || payment.notes,
+    paidAt: nowIso,
+    auditHistory: [...(payment.auditHistory || []), auditEntry],
+    updatedAt: nowIso,
+  });
+
+  const updatedOrder: RestaurantOrder = stripUndefinedDeep({
+    ...order,
+    paymentMethod: 'manual',
+    paymentProvider: payment.provider,
+    paymentStatus: 'paid',
+    paymentReference: payment.transactionRef,
+    latestPaymentId: payment.id,
+    paymentVerifiedByUid: actorUid,
+    paymentVerifiedByEmail: actorEmail || undefined,
+    paymentVerifiedAt: nowIso,
+    paymentRejectionReason: undefined,
+    screenshotRequested: false,
+    paidAt: nowIso,
+    updatedAt: nowIso,
+  });
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'shops', shopId, 'restaurantPayments', payment.id), updatedPayment);
+  batch.set(doc(db, 'shops', shopId, 'restaurantOrders', order.id), updatedOrder);
+  batch.set(
+    doc(db, 'shops', shopId, 'restaurantOrderTracking', order.trackingId),
+    buildTrackingDoc(updatedOrder)
+  );
+  await batch.commit();
+  return { payment: updatedPayment, order: updatedOrder };
+}
+
+export async function rejectManualPayment(params: {
+  shopId: string;
+  payment: RestaurantPayment;
+  order: RestaurantOrder;
+  actorUid: string;
+  actorEmail: string;
+  reason: string;
+  requestNewScreenshot?: boolean;
+}): Promise<{ payment: RestaurantPayment; order: RestaurantOrder }> {
+  const { shopId, payment, order, actorUid, actorEmail, reason, requestNewScreenshot = false } = params;
+  if (!auth.currentUser) throw new Error('You must be signed in as authorized staff to reject payments.');
+  const cleanReason = sanitizeRestaurantText(reason, 300);
+  if (!cleanReason) {
+    throw new Error(
+      requestNewScreenshot
+        ? 'Please tell the customer why a new screenshot is needed.'
+        : 'Please provide a rejection reason.'
+    );
+  }
+  if (payment.status === 'paid') {
+    throw new Error('Approved payments cannot be rejected. Record a refund instead.');
+  }
+  if (payment.shopId !== shopId || order.shopId !== shopId || payment.orderId !== order.id) {
+    throw new Error('Order and payment tenant mismatch.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const previousStatus = payment.status;
+  const auditEntry: RestaurantPaymentAuditEntry = stripUndefinedDeep({
+    id: `aud_${Date.now()}_${generateSecureQrToken(2)}`,
+    action: requestNewScreenshot ? 'new_screenshot_requested' : 'rejected',
+    previousStatus,
+    nextStatus: 'rejected',
+    actorUid,
+    actorEmail: actorEmail || undefined,
+    actorRole: 'staff',
+    rejectionReason: cleanReason,
+    note: requestNewScreenshot ? 'Requested replacement payment screenshot.' : 'Payment proof rejected.',
+    at: nowIso,
+  });
+
+  const updatedPayment: RestaurantPayment = stripUndefinedDeep({
+    ...payment,
+    status: 'rejected',
+    verifiedByUid: actorUid,
+    verifiedByEmail: actorEmail || undefined,
+    verifiedAt: nowIso,
+    rejectionReason: cleanReason,
+    screenshotRequested: requestNewScreenshot,
+    auditHistory: [...(payment.auditHistory || []), auditEntry],
+    updatedAt: nowIso,
+  });
+
+  const updatedOrder: RestaurantOrder = stripUndefinedDeep({
+    ...order,
+    paymentStatus: 'rejected',
+    paymentRejectionReason: cleanReason,
+    screenshotRequested: requestNewScreenshot,
+    paymentVerifiedByUid: actorUid,
+    paymentVerifiedByEmail: actorEmail || undefined,
+    paymentVerifiedAt: nowIso,
+    updatedAt: nowIso,
+  });
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'shops', shopId, 'restaurantPayments', payment.id), updatedPayment);
+  batch.set(doc(db, 'shops', shopId, 'restaurantOrders', order.id), updatedOrder);
+  batch.set(
+    doc(db, 'shops', shopId, 'restaurantOrderTracking', order.trackingId),
+    buildTrackingDoc(updatedOrder)
+  );
+  await batch.commit();
+  return { payment: updatedPayment, order: updatedOrder };
+}
+
+export async function markPaymentRefundPending(params: {
+  shopId: string;
+  payment: RestaurantPayment;
+  order?: RestaurantOrder;
+  actorUid: string;
+  actorEmail: string;
+  reason: string;
+}): Promise<RestaurantPayment> {
+  const { shopId, payment, order, actorUid, actorEmail, reason } = params;
+  const cleanReason = sanitizeRestaurantText(reason, 300);
+  if (!cleanReason) throw new Error('Please provide a refund reason.');
+  if (payment.status !== 'paid') throw new Error('Only paid transactions can be marked Refund Pending.');
+  const nowIso = new Date().toISOString();
+  const auditEntry: RestaurantPaymentAuditEntry = stripUndefinedDeep({
+    id: `aud_${Date.now()}_${generateSecureQrToken(2)}`,
+    action: 'refund_requested',
+    previousStatus: payment.status,
+    nextStatus: 'refund_pending',
+    actorUid,
+    actorEmail: actorEmail || undefined,
+    actorRole: 'staff',
+    note: cleanReason,
+    at: nowIso,
+  });
+  const updatedPayment: RestaurantPayment = stripUndefinedDeep({
+    ...payment,
+    status: 'refund_pending',
+    refundReason: cleanReason,
+    auditHistory: [...(payment.auditHistory || []), auditEntry],
+    updatedAt: nowIso,
+  });
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'shops', shopId, 'restaurantPayments', payment.id), updatedPayment);
+  if (order) {
+    const updatedOrder: RestaurantOrder = stripUndefinedDeep({
+      ...order,
+      paymentStatus: 'refund_pending',
+      updatedAt: nowIso,
+    });
+    batch.set(doc(db, 'shops', shopId, 'restaurantOrders', order.id), updatedOrder);
+    batch.set(
+      doc(db, 'shops', shopId, 'restaurantOrderTracking', order.trackingId),
+      buildTrackingDoc(updatedOrder)
+    );
+  }
+  await batch.commit();
+  return updatedPayment;
 }
 
 export async function recordPaymentRefund(
@@ -1037,12 +1268,24 @@ export async function recordPaymentRefund(
       throw err;
     }
     const nowIso = new Date().toISOString();
+    const auditEntry: RestaurantPaymentAuditEntry = stripUndefinedDeep({
+      id: `aud_${Date.now()}_${generateSecureQrToken(2)}`,
+      action: 'refunded',
+      previousStatus: payment.status,
+      nextStatus: 'refunded',
+      actorUid: auth.currentUser?.uid || 'merchant',
+      actorEmail: auth.currentUser?.email || undefined,
+      actorRole: 'staff',
+      note: cleanReason,
+      at: nowIso,
+    });
     const updatedPayment: RestaurantPayment = stripUndefinedDeep({
       ...payment,
       status: 'refunded',
       refundedAmount: payment.amount,
       refundReason: cleanReason,
       refundedAt: nowIso,
+      auditHistory: [...(payment.auditHistory || []), auditEntry],
       updatedAt: nowIso,
     });
     const batch = writeBatch(db);
@@ -1444,6 +1687,7 @@ async function resolvePublicRestaurantFromFirestore(
     modifierGroups,
     paymentOptions: {
       cash: settings.cashEnabled !== false,
+      manualMethods: getActiveManualPaymentAccounts(settings),
       onlineProviders: [], // Online gateways strictly require server-side credentials & webhooks
     },
     staticSparkMode: true,
@@ -1469,7 +1713,14 @@ export async function resolvePublicRestaurant(
 
     if (res.ok && isJson) {
       const json = (await res.json()) as RestaurantPublicResolvePayload;
-      return { ...json, staticSparkMode: false };
+      return {
+        ...json,
+        paymentOptions: {
+          ...json.paymentOptions,
+          manualMethods: getActiveManualPaymentAccounts(json.settings),
+        },
+        staticSparkMode: false,
+      };
     }
 
     if (!isJson && (res.status === 404 || res.status === 405 || res.status >= 500)) {
@@ -1758,10 +2009,397 @@ export async function submitPublicRestaurantOrder(params: {
   return { orderId, orderNumber, trackingId, trackingToken, tracking: trackingDoc, whatsappClickToChatUrl };
 }
 
+export async function submitManualRestaurantOrder(params: {
+  shopSlug: string;
+  tableSlug: string;
+  tableToken: string;
+  customerName: string;
+  customerPhone?: string;
+  notes?: string;
+  paymentProvider: RestaurantManualPaymentProvider;
+  transactionId: string;
+  receiptFile: File;
+  items: RequestedOrderLineInput[];
+  idempotencyKey: string;
+  onUploadProgress?: (percent: number) => void;
+}): Promise<{
+  orderId: string;
+  orderNumber: string;
+  trackingId: string;
+  trackingToken: string;
+  tracking: RestaurantOrderTrackingPublic;
+  whatsappClickToChatUrl?: string;
+  duplicate?: boolean;
+}> {
+  if (!isManualPaymentProvider(params.paymentProvider)) {
+    throw new Error('Please select a valid manual payment transfer method.');
+  }
+  const txCheck = validateManualTransactionId(params.transactionId);
+  if (!txCheck.ok) throw new Error(txCheck.error);
+  if (!params.receiptFile) {
+    throw new Error('Please upload your payment receipt screenshot or PDF.');
+  }
+
+  const { shopId, shopPublic } = await resolveShopIdPublicFirestore(params.shopSlug);
+
+  // Idempotency guard: prevent duplicate orders on double-submit or retry
+  const idemHash = await sha256HexBrowser(params.idempotencyKey);
+  const idemDocId = `idem_${idemHash}`;
+  const existingIdem = await getDoc(doc(db, 'shops', shopId, 'restaurantOrderIdempotency', idemDocId));
+  if (existingIdem.exists()) {
+    const idata = existingIdem.data() || {};
+    const trkSnap = await getDoc(
+      doc(db, 'shops', shopId, 'restaurantOrderTracking', String(idata.trackingId))
+    );
+    return {
+      orderId: String(idata.orderId),
+      orderNumber: String(idata.orderNumber),
+      trackingId: String(idata.trackingId),
+      trackingToken: '',
+      tracking: trkSnap.data() as RestaurantOrderTrackingPublic,
+      duplicate: true,
+    };
+  }
+
+  // Verify table QR token hash & status
+  const tokenHash = await sha256HexBrowser(params.tableToken);
+  const tokenSnap = await getDoc(
+    doc(db, 'shops', shopId, 'restaurantTableTokens', formatRestaurantTokenDocId(tokenHash))
+  );
+  if (!tokenSnap.exists()) throw new Error('Invalid or expired table QR code.');
+  const tokenDoc = tokenSnap.data() as RestaurantTablePublicToken;
+  if (params.tableSlug && tokenDoc.tableSlug !== sanitizeRestaurantSlug(params.tableSlug, tokenDoc.tableSlug)) {
+    throw new Error('This QR code does not match the selected table.');
+  }
+  if (tokenDoc.isActive === false) throw new Error(`${tokenDoc.tableName} is currently inactive.`);
+
+  // Load settings & live menu prices authoritatively from Firestore (never trust frontend amounts)
+  const [settingsSnap, menuSnap, modsSnap] = await Promise.all([
+    getDoc(doc(db, 'shops', shopId, 'restaurantSettings', 'general')),
+    getDocs(
+      query(collection(db, 'shops', shopId, 'restaurantMenu'), where('isActive', '==', true), limit(500))
+    ),
+    getDocs(
+      query(
+        collection(db, 'shops', shopId, 'restaurantModifierGroups'),
+        where('isActive', '==', true),
+        limit(200)
+      )
+    ),
+  ]);
+  const settings: RestaurantSettings = settingsSnap.exists()
+    ? (settingsSnap.data() as RestaurantSettings)
+    : buildDefaultRestaurantSettings({ shopId, name: String(shopPublic.name || 'Restaurant') });
+
+  if (settings.isAcceptingOrders === false) {
+    throw new Error('This restaurant is not accepting orders right now.');
+  }
+  const activeAccounts = getActiveManualPaymentAccounts(settings);
+  const chosenAccount = activeAccounts.find((a) => a.provider === params.paymentProvider);
+  if (!chosenAccount) {
+    throw new Error('The selected manual payment method is not currently configured or active.');
+  }
+
+  const menuItemsById = new Map<string, RestaurantMenuItem>();
+  menuSnap.docs.forEach((d) => menuItemsById.set(d.id, { ...(d.data() as RestaurantMenuItem), id: d.id }));
+  const modifierGroupsById = new Map<string, RestaurantModifierGroup>();
+  modsSnap.docs.forEach((d) =>
+    modifierGroupsById.set(d.id, { ...(d.data() as RestaurantModifierGroup), id: d.id })
+  );
+
+  const calculated = calculateAuthoritativeRestaurantOrder({
+    requestedLines: params.items,
+    menuItemsById,
+    modifierGroupsById,
+    settings,
+  });
+
+  const nowIso = new Date().toISOString();
+  const orderId = `ord_${Date.now()}_${generateSecureQrToken(4)}`;
+  const orderNumber = generateOrderNumber('ORD');
+  const trackingToken = generateSecureQrToken(24);
+  const trackingTokenHash = await sha256HexBrowser(trackingToken);
+  const trackingId = formatRestaurantTrackingDocId(trackingTokenHash);
+  const paymentId = `rmpay_${Date.now()}_${generateSecureQrToken(3)}`;
+  const cleanName = sanitizeRestaurantText(params.customerName, 120);
+  const cleanPhone = sanitizeRestaurantText(params.customerPhone || '', 30);
+  const cleanNotes = sanitizeRestaurantText(params.notes || '', 500);
+
+  // Upload receipt privately to Firebase Storage (NO public download URL)
+  const uploadedReceipt = await uploadRestaurantPaymentReceipt({
+    shopId,
+    orderId,
+    trackingTokenHash,
+    file: params.receiptFile,
+    onProgress: params.onUploadProgress,
+  });
+
+  const orderDoc: RestaurantOrder = stripUndefinedDeep({
+    id: orderId,
+    shopId,
+    shopSlug: String(shopPublic.slug || params.shopSlug),
+    orderNumber,
+    idempotencyKey: params.idempotencyKey,
+    trackingId,
+    trackingTokenHash,
+    tableId: tokenDoc.tableId,
+    tableName: tokenDoc.tableName,
+    tableSlug: tokenDoc.tableSlug,
+    customerName: cleanName,
+    customerPhone: cleanPhone || undefined,
+    notes: cleanNotes || undefined,
+    items: calculated.items,
+    subtotal: calculated.subtotal,
+    discountType: calculated.discountType,
+    discountValue: calculated.discountValue,
+    discountAmount: calculated.discountAmount,
+    discountLabel: calculated.discountLabel,
+    taxRatePercent: calculated.taxRatePercent,
+    taxAmount: calculated.taxAmount,
+    serviceChargePercent: calculated.serviceChargePercent,
+    serviceChargeAmount: calculated.serviceChargeAmount,
+    total: calculated.total,
+    currency: 'PKR',
+    status: 'new',
+    paymentMethod: 'manual',
+    paymentProvider: params.paymentProvider,
+    paymentStatus: 'pending_verification',
+    paymentReference: txCheck.value,
+    latestPaymentId: paymentId,
+    manualProofSubmittedAt: nowIso,
+    manualPaymentAttemptCount: 1,
+    screenshotRequested: false,
+    statusHistory: [
+      {
+        status: 'new',
+        at: nowIso,
+        actor: 'customer',
+        note: `Placed from ${tokenDoc.tableName} (${RESTAURANT_PROVIDER_LABELS[params.paymentProvider]} — Pending Verification)`,
+      },
+    ],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+
+  const paymentDoc: RestaurantPayment = stripUndefinedDeep({
+    id: paymentId,
+    shopId,
+    orderId,
+    orderNumber,
+    tableName: tokenDoc.tableName,
+    customerName: cleanName,
+    method: 'manual',
+    provider: params.paymentProvider,
+    amount: calculated.total,
+    orderExpectedAmount: calculated.total,
+    currency: 'PKR',
+    status: 'pending_verification',
+    transactionRef: txCheck.value,
+    proofStoragePath: uploadedReceipt.storagePath,
+    proofStorageBackend: uploadedReceipt.storageBackend,
+    proofDocId: uploadedReceipt.proofDocId,
+    proofFileName: uploadedReceipt.fileName,
+    proofMimeType: uploadedReceipt.mimeType,
+    proofSizeBytes: uploadedReceipt.bytes,
+    proofUploadedAt: nowIso,
+    attemptNumber: 1,
+    trackingTokenHash,
+    isPrivateReceipt: true,
+    auditHistory: [
+      {
+        id: `aud_${Date.now()}_sub1`,
+        action: 'proof_submitted',
+        previousStatus: 'unpaid',
+        nextStatus: 'pending_verification',
+        actorUid: auth.currentUser?.uid || 'guest',
+        actorRole: 'customer',
+        note: `Receipt uploaded for ${RESTAURANT_PROVIDER_LABELS[params.paymentProvider]} (TID: ${txCheck.value})`,
+        at: nowIso,
+      },
+    ],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+
+  const trackingDoc = buildTrackingDoc(orderDoc, settings.estimatedPrepMinutes);
+  const notifId = `ntf_rord_${orderId}`;
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'shops', shopId, 'restaurantOrders', orderId), orderDoc);
+  batch.set(doc(db, 'shops', shopId, 'restaurantPayments', paymentId), paymentDoc);
+  batch.set(doc(db, 'shops', shopId, 'restaurantOrderTracking', trackingId), trackingDoc);
+  batch.set(doc(db, 'shops', shopId, 'notifications', notifId), {
+    id: notifId,
+    title: `Manual Payment Proof — ${orderNumber}`,
+    message: `${tokenDoc.tableName} · ${cleanName} · Rs. ${Math.round(calculated.total).toLocaleString('en-PK')} (${RESTAURANT_PROVIDER_LABELS[params.paymentProvider]})`.slice(
+      0,
+      240
+    ),
+    type: 'order',
+    isRead: false,
+    link: '/dashboard/restaurant/payments',
+    createdAt: nowIso,
+  });
+  batch.set(doc(db, 'shops', shopId, 'restaurantOrderIdempotency', idemDocId), {
+    id: idemDocId,
+    shopId,
+    orderId,
+    orderNumber,
+    trackingId,
+    createdAt: nowIso,
+  });
+  await batch.commit();
+
+  const whatsappClickToChatUrl =
+    settings.whatsappFallbackEnabled && settings.whatsappOrderNumber
+      ? buildWhatsAppClickToChatUrl(
+          settings.whatsappOrderNumber,
+          formatRestaurantOrderWhatsAppMessage(orderDoc, settings.name, 'new')
+        )
+      : undefined;
+
+  return { orderId, orderNumber, trackingId, trackingToken, tracking: trackingDoc, whatsappClickToChatUrl };
+}
+
+/**
+ * Replacement receipt upload for a REJECTED manual payment order.
+ * - Verifies ownership using the customer's secret trackingToken (SHA-256 hash matches trackingId).
+ * - Never creates a duplicate order; attaches a new pending_verification proof to the existing order.
+ * - Never marks payment as Paid.
+ */
+export async function resubmitManualPaymentProof(params: {
+  shopSlug: string;
+  orderId: string;
+  trackingToken: string;
+  transactionId: string;
+  receiptFile: File;
+  onUploadProgress?: (percent: number) => void;
+}): Promise<{ tracking: RestaurantOrderTrackingPublic; paymentId: string }> {
+  const { shopSlug, orderId, trackingToken, transactionId, receiptFile, onUploadProgress } = params;
+  if (!trackingToken || trackingToken.length < 16 || /^rtr_/.test(trackingToken)) {
+    throw new Error('A valid secret order tracking link is required to upload a replacement receipt.');
+  }
+  const txCheck = validateManualTransactionId(transactionId);
+  if (!txCheck.ok) throw new Error(txCheck.error);
+  if (!receiptFile) throw new Error('Please choose a replacement receipt screenshot or PDF.');
+
+  const { shopId } = await resolveShopIdPublicFirestore(shopSlug);
+  const trackingTokenHash = await sha256HexBrowser(trackingToken);
+  const trackingId = formatRestaurantTrackingDocId(trackingTokenHash);
+  const trackingRef = doc(db, 'shops', shopId, 'restaurantOrderTracking', trackingId);
+  const trkSnap = await getDoc(trackingRef);
+  if (!trkSnap.exists()) {
+    throw new Error('Order tracking verification failed. Open the original order link and try again.');
+  }
+  const currentTracking = trkSnap.data() as RestaurantOrderTrackingPublic;
+  if (currentTracking.orderId !== orderId) {
+    throw new Error('This tracking token does not belong to the requested order.');
+  }
+  if (currentTracking.paymentMethod !== 'manual') {
+    throw new Error('Receipt resubmission is only available for manual transfer orders.');
+  }
+  if (currentTracking.paymentStatus !== 'rejected') {
+    throw new Error('A replacement receipt can only be uploaded after a payment proof is rejected.');
+  }
+
+  const uploadedReceipt = await uploadRestaurantPaymentReceipt({
+    shopId,
+    orderId,
+    trackingTokenHash,
+    file: receiptFile,
+    onProgress: onUploadProgress,
+  });
+
+  const nowIso = new Date().toISOString();
+  const nextAttempt = Number(currentTracking.manualPaymentAttemptCount || 1) + 1;
+  const paymentId = `rmpay_${Date.now()}_${generateSecureQrToken(3)}`;
+
+  const paymentDoc: RestaurantPayment = stripUndefinedDeep({
+    id: paymentId,
+    shopId,
+    orderId,
+    orderNumber: currentTracking.orderNumber,
+    tableName: currentTracking.tableName,
+    customerName: currentTracking.customerFirstName,
+    method: 'manual',
+    provider: currentTracking.paymentProvider,
+    amount: roundPkr(currentTracking.total),
+    orderExpectedAmount: roundPkr(currentTracking.total),
+    currency: 'PKR',
+    status: 'pending_verification',
+    transactionRef: txCheck.value,
+    proofStoragePath: uploadedReceipt.storagePath,
+    proofStorageBackend: uploadedReceipt.storageBackend,
+    proofDocId: uploadedReceipt.proofDocId,
+    proofFileName: uploadedReceipt.fileName,
+    proofMimeType: uploadedReceipt.mimeType,
+    proofSizeBytes: uploadedReceipt.bytes,
+    proofUploadedAt: nowIso,
+    attemptNumber: nextAttempt,
+    trackingTokenHash,
+    isPrivateReceipt: true,
+    auditHistory: [
+      {
+        id: `aud_${Date.now()}_resub`,
+        action: 'proof_resubmitted',
+        previousStatus: 'rejected',
+        nextStatus: 'pending_verification',
+        actorUid: auth.currentUser?.uid || 'guest',
+        actorRole: 'customer',
+        note: `Replacement receipt #${nextAttempt} uploaded (TID: ${txCheck.value})`,
+        at: nowIso,
+      },
+    ],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+
+  const notifId = `ntf_rresub_${orderId}_${nextAttempt}`;
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'shops', shopId, 'restaurantPayments', paymentId), paymentDoc);
+  batch.update(doc(db, 'shops', shopId, 'restaurantOrders', orderId), {
+    paymentStatus: 'pending_verification',
+    paymentReference: txCheck.value,
+    latestPaymentId: paymentId,
+    manualProofSubmittedAt: nowIso,
+    manualPaymentAttemptCount: nextAttempt,
+    screenshotRequested: false,
+    updatedAt: nowIso,
+  });
+  batch.update(trackingRef, {
+    paymentStatus: 'pending_verification',
+    paymentReference: txCheck.value,
+    manualProofSubmittedAt: nowIso,
+    manualPaymentAttemptCount: nextAttempt,
+    screenshotRequested: false,
+    updatedAt: nowIso,
+  });
+  batch.set(doc(db, 'shops', shopId, 'notifications', notifId), {
+    id: notifId,
+    title: `Updated Receipt — ${currentTracking.orderNumber}`,
+    message: `${currentTracking.tableName} uploaded replacement receipt #${nextAttempt} (TID: ${txCheck.value})`.slice(0, 240),
+    type: 'order',
+    isRead: false,
+    link: '/dashboard/restaurant/payments',
+    createdAt: nowIso,
+  });
+  await batch.commit();
+
+  const updatedTracking: RestaurantOrderTrackingPublic = {
+    ...currentTracking,
+    paymentStatus: 'pending_verification',
+    paymentReference: txCheck.value,
+    manualProofSubmittedAt: nowIso,
+    manualPaymentAttemptCount: nextAttempt,
+    screenshotRequested: false,
+    updatedAt: nowIso,
+  };
+  return { tracking: updatedTracking, paymentId };
+}
+
 export async function createOnlineSession(params: {
   shopSlug: string;
   trackingToken: string;
-  provider: Exclude<RestaurantPaymentProvider, 'cash'>;
+  provider: Exclude<RestaurantPaymentProvider, 'cash' | RestaurantManualPaymentProvider>;
   returnUrl: string;
   cancelUrl: string;
 }): Promise<{

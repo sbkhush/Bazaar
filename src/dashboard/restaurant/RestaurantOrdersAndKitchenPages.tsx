@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Volume2,
   VolumeX,
@@ -13,6 +14,7 @@ import {
   Clock,
   MessageCircle,
   Banknote,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { useDashboard } from '../DashboardContext';
@@ -29,6 +31,8 @@ import {
 } from '../../services/restaurantService';
 import {
   RESTAURANT_ORDER_STATUS_LABELS,
+  RESTAURANT_PAYMENT_STATUS_LABELS,
+  RESTAURANT_PROVIDER_LABELS,
   buildWhatsAppClickToChatUrl,
   formatElapsedTime,
   formatKarachiDateKey,
@@ -299,8 +303,21 @@ export const RestaurantLiveOrdersPage: React.FC = () => {
                   </div>
                   <div className="text-right">
                     <p className="text-base font-bold text-[#065F46] tabular-nums">{formatPKR(order.total)}</p>
-                    <p className="text-[11px] font-semibold uppercase text-slate-500">
-                      {order.paymentMethod} · {order.paymentStatus}
+                    <p className="text-[11px] font-semibold text-slate-600">
+                      {RESTAURANT_PROVIDER_LABELS[order.paymentProvider] || order.paymentMethod}
+                    </p>
+                    <p
+                      className={`text-[11px] font-semibold ${
+                        order.paymentStatus === 'paid'
+                          ? 'text-emerald-700'
+                          : order.paymentStatus === 'pending_verification'
+                          ? 'text-amber-700'
+                          : order.paymentStatus === 'rejected'
+                          ? 'text-red-700'
+                          : 'text-slate-500'
+                      }`}
+                    >
+                      {RESTAURANT_PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus}
                     </p>
                   </div>
                 </div>
@@ -401,7 +418,19 @@ export const RestaurantLiveOrdersPage: React.FC = () => {
                       Cancel
                     </button>
                   )}
-                  {order.paymentStatus !== 'paid' &&
+                  {order.paymentMethod === 'manual' &&
+                    (order.paymentStatus === 'pending_verification' ||
+                      order.paymentStatus === 'rejected') && (
+                      <Link
+                        to="/dashboard/restaurant/payments"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        Verify Receipt
+                      </Link>
+                    )}
+                  {order.paymentMethod !== 'manual' &&
+                    order.paymentStatus !== 'paid' &&
                     !['cancelled', 'rejected'].includes(order.status) &&
                     canManagePayments && (
                       <button

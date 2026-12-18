@@ -99,6 +99,13 @@ service firebase.storage {
       allow delete: if isShopMember(shopId);
     }
 
+    // Home & Professional Services public provider logo, cover & service images
+    match /shops/{shopId}/service_provider/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isShopMember(shopId) && isValidImageUpload();
+      allow delete: if isShopMember(shopId);
+    }
+
     match /shops/{shopId}/job_cards/{allPaths=**} {
       allow read: if isShopMember(shopId);
       allow create, update: if isShopMember(shopId) && isValidImageUpload();
@@ -127,6 +134,45 @@ service firebase.storage {
         (isShopMember(shopId) || (isSignedIn() ? request.resource.metadata.uploaderUid == request.auth.uid : request.resource.metadata.uploaderUid == 'guest'));
       allow update: if isShopMember(shopId) && isValidImageUpload();
       allow delete: if isShopAdmin(shopId);
+    }
+
+    function isValidRestaurantReceiptUpload(fileName) {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|jpg|png)|application/pdf') &&
+        fileName.matches('^[a-z0-9_-]+\\.(jpg|jpeg|png|pdf)$');
+    }
+
+    // Restaurant Manual Payment Receipts (PRIVATE: strictly merchant staff read, write-once create, no public URLs)
+    match /shops/{shopId}/restaurant_payments/{orderId}/{fileName} {
+      allow read: if isShopMember(shopId);
+      allow create: if isValidRestaurantReceiptUpload(fileName) &&
+        request.resource.metadata != null &&
+        request.resource.metadata.shopId == shopId &&
+        request.resource.metadata.orderId == orderId &&
+        request.resource.metadata.purpose == 'restaurant_manual_payment_proof' &&
+        'trackingTokenHash' in request.resource.metadata &&
+        request.resource.metadata.trackingTokenHash.matches('^[a-f0-9]{64}$') &&
+        (isShopMember(shopId) || (isSignedIn() ? request.resource.metadata.uploaderUid == request.auth.uid : request.resource.metadata.uploaderUid == 'guest'));
+      allow update: if false;
+      allow delete: if isSuperAdmin();
+    }
+
+    // Home & Professional Services Private Payment Proofs & Problem Photos
+    // Strictly merchant/staff read, write-once create, NO public download URLs
+    match /shops/{shopId}/service_proofs/{bookingId}/{fileName} {
+      allow read: if isShopMember(shopId);
+      allow create: if isValidRestaurantReceiptUpload(fileName) &&
+        request.resource.metadata != null &&
+        request.resource.metadata.shopId == shopId &&
+        request.resource.metadata.bookingId == bookingId &&
+        request.resource.metadata.purpose in ['home_service_payment_proof', 'home_service_problem_photo'] &&
+        'trackingTokenHash' in request.resource.metadata &&
+        request.resource.metadata.trackingTokenHash.matches('^[a-f0-9]{64}$') &&
+        (isShopMember(shopId) || (isSignedIn() ? request.resource.metadata.uploaderUid == request.auth.uid : request.resource.metadata.uploaderUid == 'guest'));
+      allow update: if false;
+      allow delete: if isSuperAdmin();
     }
 
     // Tenant Subscription Payment Proofs

@@ -3,6 +3,8 @@ import type {
   RestaurantCartItem,
   RestaurantCategory,
   RestaurantDiscountType,
+  RestaurantManualPaymentAccount,
+  RestaurantManualPaymentProvider,
   RestaurantMenuItem,
   RestaurantModifierGroup,
   RestaurantModifierOption,
@@ -10,6 +12,8 @@ import type {
   RestaurantOrderItemSnapshot,
   RestaurantOrderStatus,
   RestaurantPayment,
+  RestaurantPaymentProvider,
+  RestaurantPaymentStatus,
   RestaurantSettings,
   RestaurantTable,
   SelectedRestaurantModifier,
@@ -652,7 +656,17 @@ export function formatRestaurantOrderWhatsAppMessage(
   }
   lines.push(`*Total: Rs. ${Math.round(order.total).toLocaleString('en-PK')}*`);
   lines.push(
-    `Payment: ${order.paymentMethod === 'cash' ? 'Cash' : 'Online'} (${order.paymentStatus.toUpperCase()})`
+    `Payment: ${
+      order.paymentMethod === 'cash'
+        ? 'Cash'
+        : order.paymentMethod === 'manual'
+        ? 'Manual Transfer'
+        : 'Online'
+    } (${
+      order.paymentStatus === 'pending_verification' || order.paymentStatus === 'refund_pending'
+        ? RESTAURANT_PAYMENT_STATUS_LABELS[order.paymentStatus]
+        : order.paymentStatus.toUpperCase()
+    })`
   );
 
   if (order.notes) {
@@ -730,9 +744,19 @@ export interface RestaurantReportMetrics {
   monthPaidRevenue: number;
   collectedRevenue: number;
   pendingPaymentAmount: number;
+  pendingVerificationAmount: number;
+  pendingVerificationCount: number;
+  rejectedPaymentAmount: number;
+  rejectedPaymentCount: number;
+  refundPendingAmount: number;
+  refundPendingCount: number;
   refundedAmount: number;
   cashPaidRevenue: number;
   onlinePaidRevenue: number;
+  manualTotalCollected: number;
+  jazzcashManualCollected: number;
+  easypaisaManualCollected: number;
+  bankTransferCollected: number;
   averageOrderValue: number;
   bestSellingProducts: Array<{ menuItemId: string; name: string; quantity: number; revenue: number }>;
   categorySales: Array<{ categoryId: string; categoryName: string; quantity: number; revenue: number }>;
@@ -743,6 +767,7 @@ export interface RestaurantReportMetrics {
 /**
  * Computes restaurant analytics strictly from real order & payment records.
  * Collected revenue ONLY counts orders where `paymentStatus === 'paid'`.
+ * Pending verification, rejected, refund pending, and refunded orders NEVER count as collected revenue.
  */
 export function computeRestaurantReportMetrics(params: {
   orders: RestaurantOrder[];
@@ -769,8 +794,17 @@ export function computeRestaurantReportMetrics(params: {
   let monthPaidRevenue = 0;
   let collectedRevenue = 0;
   let pendingPaymentAmount = 0;
+  let pendingVerificationAmount = 0;
+  let pendingVerificationCount = 0;
+  let rejectedPaymentAmount = 0;
+  let rejectedPaymentCount = 0;
+  let refundPendingAmount = 0;
+  let refundPendingCount = 0;
   let cashPaidRevenue = 0;
   let onlinePaidRevenue = 0;
+  let jazzcashManualCollected = 0;
+  let easypaisaManualCollected = 0;
+  let bankTransferCollected = 0;
 
   const productMap = new Map<string, { menuItemId: string; name: string; quantity: number; revenue: number }>();
   const categoryMap = new Map<string, { categoryId: string; categoryName: string; quantity: number; revenue: number }>();
@@ -800,6 +834,12 @@ export function computeRestaurantReportMetrics(params: {
       if (dateKey.startsWith(monthPrefix)) monthPaidRevenue = roundPkr(monthPaidRevenue + amount);
       if (order.paymentMethod === 'cash') {
         cashPaidRevenue = roundPkr(cashPaidRevenue + amount);
+      } else if (order.paymentProvider === 'jazzcash_manual') {
+        jazzcashManualCollected = roundPkr(jazzcashManualCollected + amount);
+      } else if (order.paymentProvider === 'easypaisa_manual') {
+        easypaisaManualCollected = roundPkr(easypaisaManualCollected + amount);
+      } else if (order.paymentProvider === 'bank_transfer') {
+        bankTransferCollected = roundPkr(bankTransferCollected + amount);
       } else {
         onlinePaidRevenue = roundPkr(onlinePaidRevenue + amount);
       }
@@ -839,6 +879,18 @@ export function computeRestaurantReportMetrics(params: {
         cEntry.revenue = roundPkr(cEntry.revenue + rev);
         categoryMap.set(cId, cEntry);
       }
+    } else if (order.paymentStatus === 'pending_verification') {
+      pendingVerificationCount += 1;
+      pendingVerificationAmount = roundPkr(pendingVerificationAmount + amount);
+      if (!isCancelledOrRejected) {
+        pendingPaymentAmount = roundPkr(pendingPaymentAmount + amount);
+      }
+    } else if (order.paymentStatus === 'rejected') {
+      rejectedPaymentCount += 1;
+      rejectedPaymentAmount = roundPkr(rejectedPaymentAmount + amount);
+    } else if (order.paymentStatus === 'refund_pending') {
+      refundPendingCount += 1;
+      refundPendingAmount = roundPkr(refundPendingAmount + amount);
     } else if (!isCancelledOrRejected && (order.paymentStatus === 'unpaid' || order.paymentStatus === 'pending')) {
       pendingPaymentAmount = roundPkr(pendingPaymentAmount + amount);
     }
@@ -853,6 +905,9 @@ export function computeRestaurantReportMetrics(params: {
     }
   }
 
+  const manualTotalCollected = roundPkr(
+    jazzcashManualCollected + easypaisaManualCollected + bankTransferCollected
+  );
   const averageOrderValue = paidOrdersCount > 0 ? roundPkr(collectedRevenue / paidOrdersCount) : 0;
 
   return {
@@ -866,15 +921,316 @@ export function computeRestaurantReportMetrics(params: {
     monthPaidRevenue,
     collectedRevenue,
     pendingPaymentAmount,
+    pendingVerificationAmount,
+    pendingVerificationCount,
+    rejectedPaymentAmount,
+    rejectedPaymentCount,
+    refundPendingAmount,
+    refundPendingCount,
     refundedAmount,
     cashPaidRevenue,
     onlinePaidRevenue,
+    manualTotalCollected,
+    jazzcashManualCollected,
+    easypaisaManualCollected,
+    bankTransferCollected,
     averageOrderValue,
     bestSellingProducts: Array.from(productMap.values()).sort((a, b) => b.revenue - a.revenue),
     categorySales: Array.from(categoryMap.values()).sort((a, b) => b.revenue - a.revenue),
     tableSales: Array.from(tableMap.values()).sort((a, b) => b.revenue - a.revenue),
     dailySeries: Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
   };
+}
+
+// ============================================================================
+// MANUAL PAYMENT TRANSFER CONFIGURATION & RECEIPT VALIDATION
+// ============================================================================
+
+export const MANUAL_PAYMENT_PROVIDER_ORDER: RestaurantManualPaymentProvider[] = [
+  'jazzcash_manual',
+  'easypaisa_manual',
+  'bank_transfer',
+];
+
+export const RESTAURANT_PAYMENT_STATUS_LABELS: Record<RestaurantPaymentStatus, string> = {
+  unpaid: 'Unpaid',
+  pending: 'Pending',
+  pending_verification: 'Pending Verification',
+  paid: 'Paid',
+  rejected: 'Rejected',
+  failed: 'Failed',
+  refund_pending: 'Refund Pending',
+  refunded: 'Refunded',
+};
+
+export const RESTAURANT_PROVIDER_LABELS: Record<RestaurantPaymentProvider, string> = {
+  cash: 'Cash at Table / Counter',
+  safepay: 'Safepay',
+  jazzcash: 'JazzCash Gateway',
+  easypaisa: 'Easypaisa Gateway',
+  jazzcash_manual: 'JazzCash Manual Transfer',
+  easypaisa_manual: 'Easypaisa Manual Transfer',
+  bank_transfer: 'Bank Transfer',
+};
+
+export const DEFAULT_MANUAL_PAYMENT_TEMPLATES: Record<
+  RestaurantManualPaymentProvider,
+  Omit<RestaurantManualPaymentAccount, 'updatedAt'>
+> = {
+  jazzcash_manual: {
+    id: 'jazzcash_manual',
+    provider: 'jazzcash_manual',
+    label: 'JazzCash Manual Transfer',
+    enabled: false,
+    accountTitle: '',
+    accountNumber: '',
+    walletProvider: 'JazzCash',
+    instructions: 'Send the exact payable amount via JazzCash and upload your payment screenshot with the Transaction ID (TID).',
+  },
+  easypaisa_manual: {
+    id: 'easypaisa_manual',
+    provider: 'easypaisa_manual',
+    label: 'Easypaisa Manual Transfer',
+    enabled: false,
+    accountTitle: '',
+    accountNumber: '',
+    walletProvider: 'Easypaisa',
+    instructions: 'Send the exact payable amount via Easypaisa and upload your payment screenshot with the Transaction ID (TID).',
+  },
+  bank_transfer: {
+    id: 'bank_transfer',
+    provider: 'bank_transfer',
+    label: 'Bank Transfer',
+    enabled: false,
+    accountTitle: '',
+    accountNumber: '',
+    iban: '',
+    bankName: '',
+    instructions: 'Transfer the exact payable amount via Raast, IBFT, or Mobile Banking and upload the transfer receipt.',
+  },
+};
+
+export function isManualPaymentProvider(
+  provider?: string | null
+): provider is RestaurantManualPaymentProvider {
+  return (
+    provider === 'jazzcash_manual' ||
+    provider === 'easypaisa_manual' ||
+    provider === 'bank_transfer'
+  );
+}
+
+export function isConfiguredManualPaymentAccount(
+  account?: Partial<RestaurantManualPaymentAccount> | null
+): account is RestaurantManualPaymentAccount {
+  if (!account || !account.enabled || !isManualPaymentProvider(account.provider)) return false;
+  const title = sanitizeRestaurantText(account.accountTitle || '', 120);
+  const accNum = sanitizeRestaurantText(account.accountNumber || '', 64);
+  const iban = sanitizeRestaurantText(account.iban || '', 64);
+  if (!title) return false;
+  if (!accNum && !iban) return false;
+  if (account.provider === 'bank_transfer' && !sanitizeRestaurantText(account.bankName || '', 100)) {
+    return false;
+  }
+  return true;
+}
+
+export function getActiveManualPaymentAccounts(
+  settings?: Pick<RestaurantSettings, 'manualPaymentAccounts'> | null
+): RestaurantManualPaymentAccount[] {
+  const map = settings?.manualPaymentAccounts;
+  if (!map) return [];
+  const active: RestaurantManualPaymentAccount[] = [];
+  for (const key of MANUAL_PAYMENT_PROVIDER_ORDER) {
+    const raw = map[key];
+    if (raw && isConfiguredManualPaymentAccount({ ...raw, id: key, provider: key })) {
+      active.push({
+        ...DEFAULT_MANUAL_PAYMENT_TEMPLATES[key],
+        ...raw,
+        id: key,
+        provider: key,
+        label: sanitizeRestaurantText(raw.label || DEFAULT_MANUAL_PAYMENT_TEMPLATES[key].label, 60),
+        accountTitle: sanitizeRestaurantText(raw.accountTitle, 120),
+        accountNumber: sanitizeRestaurantText(raw.accountNumber, 64),
+        iban: sanitizeRestaurantText(raw.iban || '', 64) || undefined,
+        bankName: sanitizeRestaurantText(raw.bankName || '', 100) || undefined,
+        walletProvider: sanitizeRestaurantText(raw.walletProvider || '', 60) || undefined,
+        instructions: sanitizeRestaurantText(raw.instructions || '', 400) || undefined,
+      });
+    }
+  }
+  return active;
+}
+
+export function formatManualAccountCopyText(
+  account: RestaurantManualPaymentAccount,
+  amountPkr: number,
+  orderNumber?: string
+): string {
+  const lines = [
+    `${account.label}`,
+    ...(account.bankName ? [`Bank: ${account.bankName}`] : []),
+    ...(account.walletProvider && !account.bankName ? [`Provider: ${account.walletProvider}`] : []),
+    `Account Title: ${account.accountTitle}`,
+    ...(account.accountNumber ? [`Account Number: ${account.accountNumber}`] : []),
+    ...(account.iban ? [`IBAN: ${account.iban}`] : []),
+    `Exact Amount: Rs. ${Math.round(amountPkr).toLocaleString('en-PK')}`,
+    ...(orderNumber ? [`Order Reference: ${orderNumber}`] : []),
+  ];
+  return lines.join('\n');
+}
+
+export const ALLOWED_RECEIPT_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf'] as const;
+export const ALLOWED_RECEIPT_MIME_TYPES = [
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'application/pdf',
+] as const;
+export const BLOCKED_EXECUTABLE_EXTENSIONS = [
+  'exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'pif', 'vbs', 'vbe', 'js', 'jse', 'mjs',
+  'cjs', 'ts', 'sh', 'bash', 'zsh', 'ps1', 'php', 'phtml', 'py', 'rb', 'pl', 'jar',
+  'war', 'apk', 'dex', 'dll', 'so', 'dylib', 'elf', 'bin', 'app', 'dmg', 'pkg', 'deb',
+  'rpm', 'html', 'htm', 'xhtml', 'svg', 'xml', 'hta', 'lnk', 'reg', 'swf',
+] as const;
+export const MAX_RECEIPT_BYTES = 5 * 1024 * 1024; // 5 MB
+
+export type VerifiedReceiptMime = 'image/jpeg' | 'image/png' | 'application/pdf';
+
+export function normalizeReceiptMime(raw?: string | null): VerifiedReceiptMime | '' {
+  const clean = String(raw || '').toLowerCase().trim();
+  if (clean === 'image/jpg' || clean === 'image/jpeg') return 'image/jpeg';
+  if (clean === 'image/png') return 'image/png';
+  if (clean === 'application/pdf') return 'application/pdf';
+  return '';
+}
+
+export function getFileExtensionLower(fileName: string): string {
+  const clean = String(fileName || '').trim().toLowerCase();
+  const idx = clean.lastIndexOf('.');
+  if (idx < 0 || idx === clean.length - 1) return '';
+  return clean.slice(idx + 1);
+}
+
+export function validateManualReceiptFileMeta(file: {
+  name: string;
+  type?: string | null;
+  size: number;
+}): { ok: true; ext: string; normalizedMime: VerifiedReceiptMime | '' } | { ok: false; error: string } {
+  const name = String(file?.name || '').trim();
+  if (!name) {
+    return { ok: false, error: 'Please select a valid receipt file.' };
+  }
+  const lower = name.toLowerCase();
+  const ext = getFileExtensionLower(lower);
+
+  if (BLOCKED_EXECUTABLE_EXTENSIONS.includes(ext as any)) {
+    return {
+      ok: false,
+      error: `Files of type .${ext} are not allowed for security reasons. Upload JPG, JPEG, PNG, or PDF only.`,
+    };
+  }
+
+  // Block dangerous double extensions like receipt.php.jpg or proof.exe.png
+  const parts = lower.split('.');
+  if (parts.length > 2) {
+    for (let i = 1; i < parts.length - 1; i++) {
+      if (BLOCKED_EXECUTABLE_EXTENSIONS.includes(parts[i] as any)) {
+        return {
+          ok: false,
+          error: 'Suspicious double file extension rejected. Please upload a clean JPG, JPEG, PNG, or PDF receipt.',
+        };
+      }
+    }
+  }
+
+  if (!ALLOWED_RECEIPT_EXTENSIONS.includes(ext as any)) {
+    return {
+      ok: false,
+      error: 'Unsupported file format. Only JPG, JPEG, PNG, and PDF payment receipts are allowed.',
+    };
+  }
+
+  const rawMime = String(file.type || '').toLowerCase().trim();
+  const normalizedMime = normalizeReceiptMime(rawMime);
+  if (rawMime !== '' && !normalizedMime) {
+    return {
+      ok: false,
+      error: 'Unsupported MIME type. Only JPG, JPEG, PNG, and PDF receipts are allowed.',
+    };
+  }
+
+  // Cross-check MIME vs extension when MIME is supplied
+  if (normalizedMime === 'application/pdf' && ext !== 'pdf') {
+    return { ok: false, error: 'File extension does not match PDF content type.' };
+  }
+  if ((normalizedMime === 'image/jpeg' || normalizedMime === 'image/png') && ext === 'pdf') {
+    return { ok: false, error: 'File extension does not match image content type.' };
+  }
+
+  const size = Number(file.size || 0);
+  if (!Number.isFinite(size) || size <= 0) {
+    return { ok: false, error: 'Selected receipt file is empty.' };
+  }
+  if (size > MAX_RECEIPT_BYTES) {
+    return { ok: false, error: 'Receipt file exceeds the 5 MB maximum limit. Please upload a smaller screenshot or PDF.' };
+  }
+
+  return { ok: true, ext, normalizedMime };
+}
+
+export function detectReceiptMimeFromBytes(bytes: Uint8Array): VerifiedReceiptMime | null {
+  if (!bytes || bytes.byteLength < 4) return null;
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes.byteLength >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  // PDF: %PDF- (25 50 44 46 2D)
+  if (
+    bytes.byteLength >= 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  ) {
+    return 'application/pdf';
+  }
+  return null;
+}
+
+export function validateManualTransactionId(
+  raw: string
+): { ok: true; value: string } | { ok: false; error: string } {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) {
+    return { ok: false, error: 'Transaction ID / Reference Number is required.' };
+  }
+  if (trimmed.length > 80) {
+    return { ok: false, error: 'Transaction ID must be 80 characters or fewer.' };
+  }
+  const cleaned = sanitizeRestaurantText(trimmed, 80);
+  if (cleaned.length < 4) {
+    return { ok: false, error: 'Transaction ID must be at least 4 characters.' };
+  }
+  if (!/^[a-zA-Z0-9\-_/. #]+$/.test(cleaned)) {
+    return { ok: false, error: 'Transaction ID contains invalid characters.' };
+  }
+  return { ok: true, value: cleaned };
 }
 
 export function generateOrderNumber(prefix = 'ORD'): string {
