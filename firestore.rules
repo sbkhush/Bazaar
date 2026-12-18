@@ -209,7 +209,7 @@ service cloud.firestore {
       allow create: if isValidId(inviteId) && request.auth != null && (
         isSuperAdmin() || (
           isShopAdmin(incoming().shopId) &&
-          incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff'] &&
+          incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff'] &&
           (incoming().role != 'shop_admin' || (exists(/databases/$(database)/documents/shops/$(incoming().shopId)) && (
             get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('ownerId', '') == request.auth.uid ||
             get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('ownerUid', '') == request.auth.uid ||
@@ -344,7 +344,7 @@ service cloud.firestore {
             get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerUid', '') == request.auth.uid ||
             get(/databases/$(database)/documents/shops/$(shopId)).data.get('merchantUid', '') == request.auth.uid
           )) ||
-          (isShopAdmin(shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
+          (isShopAdmin(shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff']) ||
           (request.auth.uid == userId && incoming().role == 'shop_owner' && (
             (exists(/databases/$(database)/documents/shops/$(shopId)) && (
               get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid ||
@@ -394,7 +394,7 @@ service cloud.firestore {
               get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('ownerUid', '') == request.auth.uid ||
               get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.get('merchantUid', '') == request.auth.uid
             )) ||
-            (isShopAdmin(incoming().shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
+            (isShopAdmin(incoming().shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff']) ||
             (incoming().uid == request.auth.uid && incoming().role == 'shop_owner' && incoming().status == 'active' && (
               (exists(/databases/$(database)/documents/shops/$(incoming().shopId)) && (
                 get(/databases/$(database)/documents/shops/$(incoming().shopId)).data.ownerId == request.auth.uid ||
@@ -532,6 +532,7 @@ service cloud.firestore {
           (incoming().subscription.planId in ['free-starter', 'free-trial']) &&
           incoming().subscription.status in ['active', 'trial', 'free'] &&
           incoming().subscription.pricePaid == 0 &&
+          !('restaurantConfig' in incoming()) &&
           incoming().cnicHash is string &&
           incoming().cnicHash.matches('^[a-f0-9]{64}$') &&
           incoming().cnicVerified == true &&
@@ -549,7 +550,7 @@ service cloud.firestore {
         isSuperAdmin() || (
           isShopMember(shopId) &&
           !incoming().diff(existing()).affectedKeys().hasAny([
-            'ownerId', 'slug', 'status', 'subscription',
+            'ownerId', 'slug', 'status', 'subscription', 'restaurantConfig',
             'ownerUid', 'merchantUid', 'merchantEmail',
             'shopStatus', 'subscriptionStatus', 'assignmentStatus',
             'cnicHash', 'cnicLast4', 'cnicMasked', 'cnicVerified', 'cnicStatus', 'cnicUpdatedAt'
@@ -597,8 +598,8 @@ service cloud.firestore {
         allow list: if isShopMember(shopId);
         allow create: if isValidId(staffUid) && request.auth != null && (
           isSuperAdmin() ||
-          (isShopOwnerLocal() && incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
-          (isShopAdmin(shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
+          (isShopOwnerLocal() && incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff']) ||
+          (isShopAdmin(shopId) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff']) ||
           (request.auth.uid == staffUid &&
             incoming().role == 'shop_owner' && (
               (exists(/databases/$(database)/documents/shops/$(shopId)) && (
@@ -622,13 +623,13 @@ service cloud.firestore {
             get(/databases/$(database)/documents/shop_invites/$(incoming().inviteId)).data.email.lower() == request.auth.token.email.lower() &&
             get(/databases/$(database)/documents/shop_invites/$(incoming().inviteId)).data.shopId == shopId &&
             incoming().role == get(/databases/$(database)/documents/shop_invites/$(incoming().inviteId)).data.role &&
-            incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff'] &&
+            incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff'] &&
             incoming().permissions == get(/databases/$(database)/documents/shop_invites/$(incoming().inviteId)).data.permissions)
         );
         allow update: if isValidId(staffUid) && (
           isSuperAdmin() ||
-          (isShopOwnerLocal() && existing().role != 'shop_owner' && incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff']) ||
-          (isShopAdmin(shopId) && !(existing().role in ['shop_owner', 'shop_admin']) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'shop_staff'])
+          (isShopOwnerLocal() && existing().role != 'shop_owner' && incoming().role in ['shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff']) ||
+          (isShopAdmin(shopId) && !(existing().role in ['shop_owner', 'shop_admin']) && incoming().role in ['manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff'])
         );
         allow delete: if isValidId(staffUid) && (
           isSuperAdmin() ||
@@ -1248,6 +1249,210 @@ service cloud.firestore {
           incoming().shopId == shopId &&
           incoming().actorId == request.auth.uid;
         allow update, delete: if false;
+      }
+
+      // 10. Restaurant Digital Ordering System (Strictly Tenant-Isolated)
+      match /restaurantSettings/{settingId} {
+        function hasNoSecretFields(data) {
+          return !data.keys().hasAny([
+            'apiKey', 'secretKey', 'accessToken', 'integritySalt',
+            'webhookSecret', 'password', 'privateKey', 'clientSecret'
+          ]);
+        }
+        allow get: if isValidId(settingId) && (settingId == 'general' || isShopMember(shopId));
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(settingId) &&
+          settingId in ['general', 'integrations'] &&
+          hasNoSecretFields(incoming()) &&
+          incoming().shopId == shopId && (
+            hasAnyShopPerm(['restaurant_settings', 'restaurant_whatsapp', 'restaurant_payments', 'settings']) ||
+            (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)) &&
+             get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid)
+          );
+        allow update: if isValidId(settingId) &&
+          settingId in ['general', 'integrations'] &&
+          hasNoSecretFields(incoming()) &&
+          incoming().shopId == shopId &&
+          hasAnyShopPerm(['restaurant_settings', 'restaurant_whatsapp', 'restaurant_payments', 'settings']);
+        allow delete: if isValidId(settingId) && isShopAdmin(shopId);
+      }
+
+      match /restaurantTables/{tableId} {
+        allow get: if isValidId(tableId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create, update: if isValidId(tableId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['restaurant_tables', 'restaurant_qr', 'settings']) &&
+          incoming().shopId == shopId &&
+          incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 80 &&
+          incoming().slug is string && incoming().slug.size() >= 1 && incoming().slug.size() <= 80 &&
+          incoming().qrToken is string && incoming().qrToken.size() >= 16 && incoming().qrToken.size() <= 160 &&
+          incoming().qrTokenHash is string && incoming().qrTokenHash.size() == 64 &&
+          incoming().isActive is bool;
+        allow delete: if isValidId(tableId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['restaurant_tables', 'settings']);
+      }
+
+      // Hashed QR token projection (rtk_<sha256>) — never exposes raw qrToken or PII
+      match /restaurantTableTokens/{tokenDocId} {
+        allow get: if isValidId(tokenDocId) && (
+          isShopMember(shopId) ||
+          tokenDocId.matches('^rtk_[a-f0-9]{64}$')
+        );
+        allow list: if isShopMember(shopId);
+        allow create, update: if isValidId(tokenDocId) &&
+          tokenDocId.matches('^rtk_[a-f0-9]{64}$') &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['restaurant_tables', 'restaurant_qr', 'settings']) &&
+          incoming().shopId == shopId &&
+          !incoming().keys().hasAny(['qrToken']);
+        allow delete: if isValidId(tokenDocId) &&
+          hasAnyShopPerm(['restaurant_tables', 'restaurant_qr', 'settings']);
+      }
+
+      match /restaurantCategories/{categoryId} {
+        allow read: if true;
+        allow create, update, delete: if isValidId(categoryId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['restaurant_menu', 'categories']);
+      }
+
+      match /restaurantMenu/{itemId} {
+        allow get: if isValidId(itemId) && (('isActive' in resource.data && resource.data.isActive == true) || isShopMember(shopId));
+        allow list: if ('isActive' in resource.data && resource.data.isActive == true) || isShopMember(shopId);
+        allow create, update, delete: if isValidId(itemId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['restaurant_menu', 'products']);
+      }
+
+      match /restaurantModifierGroups/{groupId} {
+        allow read: if true;
+        allow create, update, delete: if isValidId(groupId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['restaurant_menu', 'products']);
+      }
+
+      // Strictly NO public read on restaurantOrders (protects customer phone, notes & revenue)
+      match /restaurantOrders/{orderId} {
+        allow get: if isValidId(orderId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(orderId) &&
+          exists(/databases/$(database)/documents/shops_public/$(shopId)) &&
+          get(/databases/$(database)/documents/shops_public/$(shopId)).data.status != 'suspended' &&
+          incoming().keys().hasAll([
+            'id', 'shopId', 'orderNumber', 'tableId', 'tableName', 'tableSlug',
+            'customerName', 'items', 'subtotal', 'total', 'status',
+            'paymentMethod', 'paymentStatus', 'trackingId', 'trackingTokenHash', 'createdAt'
+          ]) &&
+          incoming().id == orderId &&
+          incoming().shopId == shopId &&
+          incoming().orderNumber is string && incoming().orderNumber.size() >= 3 && incoming().orderNumber.size() <= 40 &&
+          incoming().tableId is string && incoming().tableId.size() <= 128 &&
+          incoming().tableName is string && incoming().tableName.size() <= 80 &&
+          incoming().tableSlug is string && incoming().tableSlug.size() <= 80 &&
+          incoming().customerName is string && incoming().customerName.size() >= 1 && incoming().customerName.size() <= 120 &&
+          (!('customerPhone' in incoming()) || (incoming().customerPhone is string && incoming().customerPhone.size() <= 30)) &&
+          (!('notes' in incoming()) || (incoming().notes is string && incoming().notes.size() <= 500)) &&
+          incoming().items is list && incoming().items.size() >= 1 && incoming().items.size() <= 100 &&
+          incoming().subtotal is number && incoming().subtotal >= 0 &&
+          incoming().total is number && incoming().total >= 0 &&
+          incoming().status == 'new' &&
+          incoming().paymentMethod in ['cash', 'online'] &&
+          incoming().paymentStatus in ['unpaid', 'pending'] &&
+          incoming().trackingId is string && incoming().trackingId.matches('^rtr_[a-f0-9]{64}$') &&
+          incoming().trackingTokenHash is string && incoming().trackingTokenHash.size() == 64 &&
+          incoming().createdAt is string && incoming().createdAt.size() <= 50;
+        allow update: if isValidId(orderId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['restaurant_orders', 'restaurant_kitchen', 'restaurant_payments']) &&
+          incoming().shopId == existing().shopId &&
+          incoming().id == existing().id &&
+          incoming().status in ['new', 'accepted', 'rejected', 'preparing', 'ready', 'served', 'cancelled'] &&
+          incoming().paymentStatus in ['unpaid', 'pending', 'paid', 'failed', 'refunded'] &&
+          (incoming().paymentStatus == existing().paymentStatus || hasShopPermission(shopId, 'restaurant_payments'));
+        allow delete: if isValidId(orderId) && isShopAdmin(shopId);
+      }
+
+      // Non-PII tokenized public order tracking projection (rtr_<sha256>)
+      match /restaurantOrderTracking/{trackingId} {
+        allow get: if isValidId(trackingId) && (
+          isShopMember(shopId) ||
+          trackingId.matches('^rtr_[a-f0-9]{64}$')
+        );
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(trackingId) &&
+          trackingId.matches('^rtr_[a-f0-9]{64}$') &&
+          incoming().keys().hasAll([
+            'id', 'shopId', 'orderId', 'orderNumber', 'tableName', 'tableSlug',
+            'status', 'paymentMethod', 'paymentStatus', 'total', 'items', 'createdAt'
+          ]) &&
+          !incoming().keys().hasAny(['customerPhone', 'customerEmail', 'address', 'internalNotes']) &&
+          incoming().id == trackingId &&
+          incoming().shopId == shopId &&
+          incoming().status == 'new' &&
+          incoming().paymentStatus in ['unpaid', 'pending'] &&
+          incoming().items is list && incoming().items.size() >= 1 && incoming().items.size() <= 100;
+        allow update: if isValidId(trackingId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasAnyShopPerm(['restaurant_orders', 'restaurant_kitchen', 'restaurant_payments']) &&
+          !incoming().keys().hasAny(['customerPhone', 'customerEmail', 'address', 'internalNotes']);
+        allow delete: if isValidId(trackingId) && isShopAdmin(shopId);
+      }
+
+      // Hashed idempotency key guard (idem_<sha256>) — blocks duplicate order retries without exposing PII
+      match /restaurantOrderIdempotency/{idemKey} {
+        allow get: if isValidId(idemKey) && (
+          isShopMember(shopId) ||
+          idemKey.matches('^idem_[a-f0-9]{64}$')
+        );
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(idemKey) &&
+          idemKey.matches('^idem_[a-f0-9]{64}$') &&
+          incoming().keys().hasOnly(['id', 'shopId', 'orderId', 'orderNumber', 'trackingId', 'createdAt']) &&
+          incoming().id == idemKey &&
+          incoming().shopId == shopId;
+        allow update: if false;
+        allow delete: if isShopAdmin(shopId);
+      }
+
+      // Restaurant Payment Ledger — clients can NEVER forge 'paid' or 'refunded' status
+      match /restaurantPayments/{paymentId} {
+        allow get: if isValidId(paymentId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(paymentId) &&
+          incoming().shopId == shopId &&
+          incoming().amount is number && incoming().amount >= 0 &&
+          incoming().method in ['cash', 'online'] && (
+            (hasShopPermission(shopId, 'restaurant_payments') && isShopOperationalForWrite(shopId)) ||
+            (incoming().method == 'online' && incoming().status == 'pending' &&
+             exists(/databases/$(database)/documents/shops_public/$(shopId)))
+          );
+        allow update: if isValidId(paymentId) &&
+          isShopOperationalForWrite(shopId) &&
+          hasShopPermission(shopId, 'restaurant_payments') &&
+          incoming().shopId == existing().shopId;
+        allow delete: if isValidId(paymentId) && isSuperAdmin();
+      }
+
+      // Restaurant WhatsApp & Order Notification Logs
+      match /restaurantNotifications/{notifId} {
+        allow get: if isValidId(notifId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId);
+        allow create: if isValidId(notifId) &&
+          incoming().shopId == shopId && (
+            isShopMember(shopId) || (
+              incoming().event == 'new' &&
+              incoming().keys().hasAll(['id', 'shopId', 'orderId', 'event', 'channel', 'status', 'createdAt']) &&
+              incoming().status in ['sent', 'failed', 'not_configured', 'fallback_opened']
+            )
+          );
+        allow update, delete: if isValidId(notifId) && isShopAdmin(shopId);
+      }
+
+      // Server-only webhook replay guard (Admin SDK / Cloud Functions / Super Admin only)
+      match /restaurantWebhookEvents/{eventId} {
+        allow read, write: if isValidId(eventId) && isSuperAdmin();
       }
     }
 

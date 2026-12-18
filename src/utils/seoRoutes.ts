@@ -237,6 +237,23 @@ export function isKnownAppRoute(rawPath: string): boolean {
   if (['product', 'order-success', 'r'].includes(first) && segments.length === 2 && Boolean(segments[1])) {
     return true;
   }
+  if (first === 'r' && Boolean(segments[1])) {
+    if (segments.length === 3 && segments[2].toLowerCase() === 'menu') {
+      return true;
+    }
+    if (segments.length === 4 && segments[2].toLowerCase() === 't' && Boolean(segments[3])) {
+      return true;
+    }
+    if (
+      segments.length === 6 &&
+      segments[2].toLowerCase() === 't' &&
+      Boolean(segments[3]) &&
+      segments[4].toLowerCase() === 'order' &&
+      Boolean(segments[5])
+    ) {
+      return true;
+    }
+  }
 
   // Super Admin, Dashboard, Sales & Referral portals
   if (['super-admin', 'admin', 'dashboard', 'salesman', 'sales-manager', 'referral'].includes(first)) {

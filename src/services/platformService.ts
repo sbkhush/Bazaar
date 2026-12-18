@@ -34,6 +34,14 @@ import {
 } from '../utils/cnic';
 import { prioritizeShopLookupResults } from './roleGuard';
 import {
+  DEFAULT_INITIAL_TABLE_COUNT,
+  buildDefaultRestaurantSettings,
+  formatRestaurantTokenDocId,
+  formatTableNumberName,
+  formatTableSlug,
+  getEffectiveRestaurantAdminConfig,
+} from '../utils/restaurantDomain';
+import {
   Shop,
   ShopPublic,
   ShopStatus,
@@ -1242,6 +1250,75 @@ export async function registerNewShop(input: {
 
   // Refresh Firebase Auth custom claims so the new owner immediately receives shopRoles claims
   await currentUser.getIdToken(true).catch(() => {});
+
+  // Idempotently ensure Table 01..Table 10 and default restaurant settings exist for new restaurant shops
+  if (businessType === 'restaurant') {
+    try {
+      const existingTables = await getDocs(
+        query(collection(db, 'shops', registeredShop.id, 'restaurantTables'), limit(1))
+      );
+      if (existingTables.empty) {
+        const cfg = getEffectiveRestaurantAdminConfig(registeredShop.restaurantConfig);
+        const count = Math.min(DEFAULT_INITIAL_TABLE_COUNT, cfg.maxTables);
+        const initNow = new Date().toISOString();
+        const rBatch = writeBatch(db);
+        const settingsRef = doc(db, 'shops', registeredShop.id, 'restaurantSettings', 'general');
+        const settingsSnap = await getDoc(settingsRef);
+        if (!settingsSnap.exists()) {
+          rBatch.set(
+            settingsRef,
+            buildDefaultRestaurantSettings({
+              shopId: registeredShop.id,
+              name: registeredShop.name,
+              contactPhone: input.ownerPhone,
+              contactEmail: input.ownerEmail,
+              address: input.address,
+              city: input.city,
+              nowIso: initNow,
+            })
+          );
+        }
+        const encoder = new TextEncoder();
+        for (let i = 1; i <= count; i++) {
+          const bytes = new Uint8Array(24);
+          crypto.getRandomValues(bytes);
+          const qrToken = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+          const hashBuf = await crypto.subtle.digest('SHA-256', encoder.encode(qrToken));
+          const qrTokenHash = Array.from(new Uint8Array(hashBuf), (b) => b.toString(16).padStart(2, '0')).join('');
+          const slug = formatTableSlug(i);
+          const name = formatTableNumberName(i);
+          const tableId = `tbl_${slug}`;
+          rBatch.set(doc(db, 'shops', registeredShop.id, 'restaurantTables', tableId), {
+            id: tableId,
+            shopId: registeredShop.id,
+            name,
+            slug,
+            qrToken,
+            qrTokenHash,
+            isActive: true,
+            capacity: 4,
+            sortOrder: i,
+            createdAt: initNow,
+            updatedAt: initNow,
+          });
+          const tokenDocId = formatRestaurantTokenDocId(qrTokenHash);
+          rBatch.set(doc(db, 'shops', registeredShop.id, 'restaurantTableTokens', tokenDocId), {
+            id: tokenDocId,
+            shopId: registeredShop.id,
+            tableId,
+            tableName: name,
+            tableSlug: slug,
+            isActive: true,
+            capacity: 4,
+            updatedAt: initNow,
+          });
+        }
+        await rBatch.commit();
+      }
+    } catch (initErr) {
+      console.warn('Restaurant table auto-initialization note:', initErr);
+    }
+  }
 
   if (requestedPlan.monthlyPrice > 0 && input.paymentProof) {
     const amount = input.billingCycle === 'yearly' ? requestedPlan.yearlyPrice : requestedPlan.monthlyPrice;

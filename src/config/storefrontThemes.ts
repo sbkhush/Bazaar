@@ -869,6 +869,49 @@ export const STOREFRONT_THEMES: Record<BusinessType, StorefrontThemeProfile> = {
     footerTagline: (_siteName, city) =>
       `Precision smartphone & laptop repair lab in ${city} with tracked IMEI job cards and transparent repair quotes.`,
   },
+
+  restaurant: {
+    id: 'restaurant',
+    themeName: 'Artisan Culinary Dining',
+    taglineLabel: 'Digital Menu & QR Table Ordering',
+    isDarkSurface: false,
+    pageBgClass: 'bg-[#F8FAFC] text-slate-900',
+    surfaceClass: 'bg-white',
+    surfaceMutedClass: 'bg-slate-50',
+    borderClass: 'border-slate-200',
+    headingTextClass: 'text-slate-950',
+    mutedTextClass: 'text-slate-600',
+    headingFontClass: 'font-display font-extrabold tracking-tight',
+    bodyFontClass: '',
+    defaultPrimary: '#115E59',
+    defaultAccent: '#D97706',
+    heroLayout: 'atelier_warm',
+    cardAspectClass: 'aspect-[4/3]',
+    cardRadiusClass: 'rounded-xl',
+    categoryTileShape: 'square',
+    heroEyebrow: 'Scan, Browse & Order at Your Table',
+    categoriesEyebrow: 'Fresh From Our Kitchen',
+    categoriesTitle: 'Explore Menu Categories',
+    trendingEyebrow: 'Guest Favorites',
+    trendingTitle: 'Signature Dishes & Specials',
+    promoEyebrow: 'Instant QR Table Service',
+    promoBgClass: 'bg-gradient-to-r from-slate-950 via-teal-950 to-emerald-950 text-white',
+    promoButtonClass: 'bg-white hover:bg-slate-100 text-slate-950',
+    promoHeadline: (siteName) => `Freshly Prepared Dining at ${siteName}`,
+    promoDescription: (city) =>
+      `Order directly from your table in ${city} with instant kitchen tickets, transparent PKR pricing, and live order tracking.`,
+    promoButtonText: 'Browse Full Menu',
+    bestSellersEyebrow: 'Dining Standards',
+    bestSellersTitle: 'Why Guests Love Ordering Here',
+    trustItems: [
+      { title: 'Instant QR Ordering', subtitle: 'No app download or login required' },
+      { title: 'Direct to Kitchen', subtitle: 'Real-time order updates from prep to table' },
+      { title: 'Custom Modifiers', subtitle: 'Pick sizes, add-ons & spice instructions' },
+      { title: 'Flexible Checkout', subtitle: 'Pay cash at table or enabled online gateway' },
+    ],
+    footerTagline: (_siteName, city) =>
+      `Seamless QR table ordering and digital menu dining experience in ${city}.`,
+  },
 };
 
 export function getStorefrontTheme(businessType?: BusinessType | string | null): StorefrontThemeProfile {

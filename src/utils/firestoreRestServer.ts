@@ -166,7 +166,7 @@ export async function restListCollection<T = Record<string, any>>(
 export async function restQueryWhereEqual<T = Record<string, any>>(
   collectionId: string,
   fieldPath: string,
-  value: string,
+  value: string | boolean | number,
   idToken?: string,
   options?: { parentSegments?: string[]; limitCount?: number }
 ): Promise<(T & { id: string })[]> {

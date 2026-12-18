@@ -88,8 +88,12 @@ interface AuthContextType {
   workspaceResolutionState: WorkspaceResolutionState;
   workspaceError: string | null;
   activeShopId: string | null;
-  setActiveShopId: (shopId: string) => void;
-  refreshMemberships: () => Promise<ShopMembership[]>;
+  setActiveShopId: (shopId: string, uidOverride?: string) => void;
+  refreshMemberships: (opts?: {
+    expectedShopId?: string;
+    uidOverride?: string;
+    fallbackShop?: Shop;
+  }) => Promise<ShopMembership[]>;
   retryWorkspaceResolution: () => Promise<ShopMembership[]>;
   claimMerchantInvite: (inviteId?: string) => Promise<{ claimedCount: number; shopIds: string[] }>;
   handleMerchantLogin: (userOverride?: FirebaseUser | null) => MerchantLoginResolution;
@@ -128,6 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     useState<WorkspaceResolutionState>('loading');
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const syncedLastLoginShopsRef = useRef<Set<string>>(new Set());
+  const membershipLoadSeqRef = useRef(0);
 
   const [activeShopId, setActiveShopIdState] = useState<string | null>(() => {
     try {
@@ -163,9 +168,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const setActiveShopId = useCallback(
-    (shopId: string) => {
+    (shopId: string, uidOverride?: string) => {
+      const effectiveUid = uidOverride || auth.currentUser?.uid || currentUser?.uid;
       setActiveShopIdState(shopId);
-      persistActiveShopId(shopId, currentUser?.uid);
+      persistActiveShopId(shopId, effectiveUid);
     },
     [currentUser?.uid, persistActiveShopId]
   );
@@ -390,8 +396,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (
       uid: string,
       email?: string | null,
-      _emailVerified?: boolean
+      _emailVerified?: boolean,
+      opts?: {
+        expectedShopId?: string;
+        fallbackShop?: Shop;
+      }
     ): Promise<ShopMembership[]> => {
+      const seq = ++membershipLoadSeqRef.current;
+
       if (!uid) {
         setShopMemberships([]);
         setAssignedShops([]);
@@ -454,16 +466,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         shopMembersRes,
       ].every((r) => r.status === 'rejected');
 
-      if (allPrimaryFailed || (shopsQueriesFailed && userMembershipsRes.status === 'fulfilled' && userMembershipsRes.value.empty)) {
-        const firstRejected = primaryShopQueries.find(
-          (r): r is PromiseRejectedResult => r.status === 'rejected'
-        );
-        const msg =
-          mapFirebaseErrorMessage(firstRejected?.reason) ||
-          'Unable to connect to store database to verify your workspace.';
-        setWorkspaceResolutionState('error');
-        setWorkspaceError(msg);
+      if (seq !== membershipLoadSeqRef.current) {
         return [];
+      }
+
+      if (allPrimaryFailed || (shopsQueriesFailed && userMembershipsRes.status === 'fulfilled' && userMembershipsRes.value.empty)) {
+        if (!opts?.expectedShopId) {
+          const firstRejected = primaryShopQueries.find(
+            (r): r is PromiseRejectedResult => r.status === 'rejected'
+          );
+          const msg =
+            mapFirebaseErrorMessage(firstRejected?.reason) ||
+            'Unable to connect to store database to verify your workspace.';
+          setWorkspaceResolutionState('error');
+          setWorkspaceError(msg);
+          return [];
+        }
       }
 
       const nowIso = new Date().toISOString();
@@ -628,6 +646,58 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
+      // Direct verification for a newly registered shop whose list query index may briefly lag
+      if (opts?.expectedShopId && (!shopMap.has(opts.expectedShopId) || !membershipMap.has(opts.expectedShopId))) {
+        const targetId = opts.expectedShopId;
+        let verifiedShop: Shop | null = null;
+        try {
+          const directSnap = await getDoc(doc(db, 'shops', targetId));
+          if (directSnap.exists()) {
+            const candidate = { ...(directSnap.data() as Shop), id: directSnap.id };
+            const isUidOwner =
+              candidate.ownerUid === uid ||
+              candidate.merchantUid === uid ||
+              candidate.ownerId === uid;
+            if (isUidOwner) {
+              verifiedShop = candidate;
+            } else {
+              const staffSnap = await getDoc(doc(db, 'shops', targetId, 'staff', uid)).catch(() => null);
+              if (staffSnap?.exists() && staffSnap.data()?.status === 'active') {
+                verifiedShop = candidate;
+              }
+            }
+          }
+        } catch (verifyErr) {
+          console.warn('[Auth] Direct expectedShopId verification note:', targetId, verifyErr);
+        }
+
+        if (!verifiedShop && opts.fallbackShop && opts.fallbackShop.id === targetId) {
+          const fb = opts.fallbackShop;
+          if (fb.ownerUid === uid || fb.merchantUid === uid || fb.ownerId === uid) {
+            verifiedShop = fb;
+          }
+        }
+
+        if (verifiedShop) {
+          shopMap.set(targetId, verifiedShop);
+          if (!membershipMap.has(targetId)) {
+            membershipMap.set(targetId, {
+              shopId: targetId,
+              shopName: verifiedShop.name || targetId,
+              shopSlug: verifiedShop.slug || targetId,
+              role: 'shop_owner',
+              permissions: [...FULL_SHOP_OWNER_PERMISSIONS],
+              joinedAt: verifiedShop.createdAt || nowIso,
+            });
+          }
+        }
+      }
+
+      // Guard against stale async fetch (e.g., onAuthStateChanged started before shop creation finished)
+      if (seq !== membershipLoadSeqRef.current) {
+        return Array.from(membershipMap.values());
+      }
+
       const list = Array.from(membershipMap.values());
       const resolvedShops = Array.from(shopMap.values());
 
@@ -638,11 +708,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setWorkspaceError(null);
 
       if (list.length > 0) {
-        setActiveShopIdState((prev) => {
-          const next = prev && list.some((m) => m.shopId === prev) ? prev : list[0].shopId;
-          persistActiveShopId(next, uid);
-          return next;
-        });
+        const preferredId =
+          opts?.expectedShopId && list.some((m) => m.shopId === opts.expectedShopId)
+            ? opts.expectedShopId
+            : null;
+        if (preferredId) {
+          setActiveShopIdState(preferredId);
+          persistActiveShopId(preferredId, uid);
+        } else {
+          setActiveShopIdState((prev) => {
+            const next = prev && list.some((m) => m.shopId === prev) ? prev : list[0].shopId;
+            persistActiveShopId(next, uid);
+            return next;
+          });
+        }
       } else {
         setActiveShopIdState(null);
         clearStoredActiveShopId();
@@ -653,10 +732,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [clearStoredActiveShopId, persistActiveShopId]
   );
 
-  const refreshMemberships = useCallback(async (): Promise<ShopMembership[]> => {
-    if (!currentUser?.uid) return [];
-    return loadUserMemberships(currentUser.uid, currentUser.email, currentUser.emailVerified);
-  }, [currentUser?.uid, currentUser?.email, currentUser?.emailVerified, loadUserMemberships]);
+  const refreshMemberships = useCallback(
+    async (opts?: {
+      expectedShopId?: string;
+      uidOverride?: string;
+      fallbackShop?: Shop;
+    }): Promise<ShopMembership[]> => {
+      const u = auth.currentUser || currentUser;
+      const uid = opts?.uidOverride || u?.uid;
+      if (!uid || (u?.uid && uid !== u.uid)) return [];
+
+      const expectedShopId = opts?.expectedShopId;
+      if (!expectedShopId) {
+        return loadUserMemberships(uid, u?.email, u?.emailVerified);
+      }
+
+      // Bounded exponential backoff retry (max 4 attempts) while Firestore propagates new shop/membership
+      const backoffMs = [0, 150, 350, 750];
+      let lastList: ShopMembership[] = [];
+      for (let attempt = 0; attempt < backoffMs.length; attempt++) {
+        if (backoffMs[attempt] > 0) {
+          await new Promise((resolve) => setTimeout(resolve, backoffMs[attempt]));
+        }
+        const verifiedUser = auth.currentUser || currentUser;
+        if (!verifiedUser || verifiedUser.uid !== uid) {
+          return [];
+        }
+        lastList = await loadUserMemberships(uid, verifiedUser.email, verifiedUser.emailVerified, {
+          expectedShopId,
+          fallbackShop: attempt === backoffMs.length - 1 ? opts?.fallbackShop : undefined,
+        });
+        if (lastList.some((m) => m.shopId === expectedShopId)) {
+          setActiveShopIdState(expectedShopId);
+          persistActiveShopId(expectedShopId, uid);
+          return lastList;
+        }
+      }
+
+      return lastList;
+    },
+    [currentUser, loadUserMemberships, persistActiveShopId]
+  );
 
   const retryWorkspaceResolution = useCallback(async (): Promise<ShopMembership[]> => {
     const u = auth.currentUser || currentUser;
@@ -809,10 +925,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         await checkSuperAdminPrivilege(user);
         await claimPendingInvites(user);
-        await loadUserMemberships(user.uid, user.email, user.emailVerified);
+        const seqBefore = membershipLoadSeqRef.current;
+        if (seqBefore === membershipLoadSeqRef.current) {
+          await loadUserMemberships(user.uid, user.email, user.emailVerified);
+        }
         const sm = await linkSalesMemberOnLogin(user.uid, user.email).catch(() => null);
-        setSalesMember(sm);
+        if (auth.currentUser?.uid === user.uid) {
+          setSalesMember(sm);
+        }
       } else {
+        membershipLoadSeqRef.current += 1;
         setUserProfile(null);
         setIsSuperAdminVerified(false);
         setAuthDiagnostics({

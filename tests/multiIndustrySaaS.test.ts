@@ -50,7 +50,7 @@ function readWorkspaceFile(relPath: string): string {
 }
 
 describe('SB Khush Multi-Industry SaaS Expansion', () => {
-  it('supports all 19 national business categories consistently across seed options, industry config, and blueprint', () => {
+  it('supports all 20 national business categories consistently across seed options, industry config, and blueprint', () => {
     const expectedIds: BusinessType[] = [
       'general_store',
       'clothing',
@@ -71,6 +71,7 @@ describe('SB Khush Multi-Industry SaaS Expansion', () => {
       'service_provider',
       'repair_service',
       'mobile_repair',
+      'restaurant',
     ];
 
     expect(BUSINESS_TYPE_OPTIONS.map((o) => o.value)).toEqual(expectedIds);
@@ -390,8 +391,8 @@ describe('SB Khush Multi-Industry SaaS Expansion', () => {
 
     // Immutable auditLogs & industry roles
     expect(firestoreRules).toContain('match /auditLogs/{logId}');
-    expect(firestoreRules).toContain("'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff'");
-    expect(storageRules).toContain("'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff'");
+    expect(firestoreRules).toContain("'manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff'");
+    expect(storageRules).toContain("'manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff'");
     expect(storageRules).toContain('match /shops/{shopId}/vehicles/{allPaths=**}');
     expect(storageRules).toContain('match /shops/{shopId}/receipts/{allPaths=**}');
     expect(storageRules).toContain('allow read: if isShopMember(shopId);');

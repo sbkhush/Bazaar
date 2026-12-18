@@ -49,6 +49,10 @@ import {
   FileSpreadsheet,
   Zap,
   Layers,
+  UtensilsCrossed,
+  ChefHat,
+  SlidersHorizontal,
+  LayoutGrid,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { DashboardProvider, useDashboard } from './DashboardContext';
@@ -105,6 +109,12 @@ const NAV_ICONS: Record<NavIconKey, any> = {
   quotations: FileSpreadsheet,
   quick_sale: Zap,
   service_jobs: Wrench,
+  restaurant_tables: LayoutGrid,
+  restaurant_qr: QrCode,
+  restaurant_menu: UtensilsCrossed,
+  restaurant_modifiers: SlidersHorizontal,
+  restaurant_kitchen: ChefHat,
+  restaurant_whatsapp: MessageCircle,
 };
 
 const DashboardShell: React.FC = () => {
@@ -274,17 +284,24 @@ const DashboardShell: React.FC = () => {
           <p className="text-xs text-slate-600">
             The selected store could not be loaded or your access has been removed.
           </p>
-          <div className="flex gap-2.5 pt-2">
+          <div className="flex flex-wrap gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => retryWorkspaceResolution().then(() => refreshDashboard())}
+              className="flex-1 py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Retry
+            </button>
             {isSuperAdmin ? (
-              <Link to="/super-admin/shops" className="flex-1 py-2.5 bg-[#065F46] text-white rounded-xl text-xs font-bold">
+              <Link to="/super-admin/shops" className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-800">
                 Super Admin Shops
               </Link>
             ) : (
-              <Link to="/register" className="flex-1 py-2.5 bg-[#065F46] text-white rounded-xl text-xs font-bold">
+              <Link to="/register" className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-800">
                 Create New Store
               </Link>
             )}
-            <Link to="/" className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold">
+            <Link to="/" className="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-800">
               Platform Home
             </Link>
           </div>

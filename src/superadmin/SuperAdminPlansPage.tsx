@@ -36,6 +36,7 @@ const EMPTY_FEATURES: PlanFeatures = {
   dealerModule: true,
   barberModule: true,
   milkModule: true,
+  restaurantModule: true,
   qrAttendance: true,
   automatedReminders: true,
 };
@@ -109,6 +110,7 @@ export const SuperAdminPlansPage: React.FC = () => {
           dealerModule: normalized.allowCategoryFeatures,
           barberModule: normalized.allowCategoryFeatures,
           milkModule: normalized.allowCategoryFeatures,
+          restaurantModule: normalized.allowCategoryFeatures,
         },
       });
       setTrialNotice('Free Trial configuration and plan limits saved.');

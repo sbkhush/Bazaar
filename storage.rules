@@ -27,7 +27,7 @@ service firebase.storage {
         ('shops' in request.auth.token &&
          request.auth.token.shops != null &&
          shopId in request.auth.token.shops &&
-         request.auth.token.shops[shopId] in ['shop_owner', 'shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'shop_staff'])
+         request.auth.token.shops[shopId] in ['shop_owner', 'shop_admin', 'manager', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier', 'shop_staff'])
       );
     }
 
@@ -88,6 +88,12 @@ service firebase.storage {
     }
 
     match /shops/{shopId}/service/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isShopMember(shopId) && isValidImageUpload();
+      allow delete: if isShopMember(shopId);
+    }
+
+    match /shops/{shopId}/restaurant/{allPaths=**} {
       allow read: if true;
       allow create, update: if isShopMember(shopId) && isValidImageUpload();
       allow delete: if isShopMember(shopId);

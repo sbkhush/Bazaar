@@ -40,6 +40,7 @@ import { WholesaleOverviewPage } from './industries/WholesaleDashboardPages';
 import { MicroVendorOverviewPage } from './industries/MicroVendorDashboardPage';
 import { HomeSellerOverviewPage } from './industries/HomeSellerPages';
 import { ServiceOverviewPage } from './industries/ServiceRepairPages';
+import { RestaurantOverviewPage } from './restaurant/RestaurantOverviewPage';
 
 export const ShopOverviewPage: React.FC = () => {
   const { industryGroup } = useDashboard();
@@ -53,6 +54,7 @@ export const ShopOverviewPage: React.FC = () => {
   if (industryGroup === 'micro_vendor') return <MicroVendorOverviewPage />;
   if (industryGroup === 'home_seller') return <HomeSellerOverviewPage />;
   if (industryGroup === 'service_provider') return <ServiceOverviewPage />;
+  if (industryGroup === 'restaurant') return <RestaurantOverviewPage />;
   return <RetailOverviewContent />;
 };
 

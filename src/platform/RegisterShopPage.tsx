@@ -28,7 +28,7 @@ import {
   getIndustryPublicPrefix,
   isKnownBusinessType,
 } from '../config/industryConfig';
-import { BillingCycle, BusinessType, PlatformSettings, SubscriptionPlan } from '../types';
+import { BillingCycle, BusinessType, PlatformSettings, Shop, SubscriptionPlan } from '../types';
 import {
   checkSlugAvailability,
   getPlatformSettings,
@@ -153,6 +153,7 @@ export const RegisterShopPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingSyncShop, setPendingSyncShop] = useState<{ shop: Shop; uid: string } | null>(null);
 
   useEffect(() => {
     getSubscriptionPlans(true).then(setPlans).catch(() => {});
@@ -392,16 +393,58 @@ export const RegisterShopPage: React.FC = () => {
 
       clearStoredReferralContext();
       trackSignUp({
-        method: currentUser ? 'google' : 'email',
+        method: auth.currentUser?.providerData?.some((p) => p.providerId === 'google.com')
+          ? 'google'
+          : 'email',
         businessType,
         planId: selectedPlanId,
       });
 
-      await refreshMemberships();
-      setActiveShopId(newShop.id);
-      navigate('/dashboard');
+      setPendingSyncShop({ shop: newShop, uid });
+      const synced = await refreshMemberships({
+        expectedShopId: newShop.id,
+        uidOverride: uid,
+        fallbackShop: newShop,
+      });
+      if (!synced.some((m) => m.shopId === newShop.id)) {
+        setError(
+          `Your store "${newShop.name}" was created successfully, but your dashboard session is still syncing. Click "Retry Opening Dashboard" below (no duplicate store will be created).`
+        );
+        return;
+      }
+
+      setActiveShopId(newShop.id, uid);
+      setPendingSyncShop(null);
+      navigate('/dashboard', { replace: true });
     } catch (err: any) {
       setError(err?.message || 'Registration failed. Please review your details.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleRetryDashboardSync = async () => {
+    if (!pendingSyncShop) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const uid = auth.currentUser?.uid || pendingSyncShop.uid;
+      const synced = await refreshMemberships({
+        expectedShopId: pendingSyncShop.shop.id,
+        uidOverride: uid,
+        fallbackShop: pendingSyncShop.shop,
+      });
+      if (!synced.some((m) => m.shopId === pendingSyncShop.shop.id)) {
+        setError(
+          'Your store membership is still syncing. Please check your internet connection and retry opening your dashboard.'
+        );
+        return;
+      }
+      setActiveShopId(pendingSyncShop.shop.id, uid);
+      setPendingSyncShop(null);
+      navigate('/dashboard', { replace: true });
+    } catch (err: any) {
+      setError(err?.message || 'Could not sync your dashboard yet. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -520,9 +563,22 @@ export const RegisterShopPage: React.FC = () => {
           )}
 
           {error && (
-            <div className="mb-5 p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
+            <div className="mb-5 p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+              {pendingSyncShop && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleRetryDashboardSync}
+                  className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#065F46] hover:bg-emerald-900 text-white text-xs font-bold disabled:opacity-60"
+                >
+                  {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Retry Opening Dashboard
+                </button>
+              )}
             </div>
           )}
 

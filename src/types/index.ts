@@ -11,6 +11,8 @@ export type UserRole =
 
 export * from './sales';
 export * from './industries';
+export * from './restaurant';
+import type { RestaurantAdminConfig } from './restaurant';
 
 export type StaffRole =
   | 'shop_owner'
@@ -20,7 +22,10 @@ export type StaffRole =
   | 'doctor'
   | 'trainer'
   | 'salesperson'
-  | 'technician';
+  | 'technician'
+  | 'chef'
+  | 'waiter'
+  | 'cashier';
 
 export type BusinessType =
   | 'general_store'
@@ -41,7 +46,8 @@ export type BusinessType =
   | 'home_seller'
   | 'service_provider'
   | 'repair_service'
-  | 'mobile_repair';
+  | 'mobile_repair'
+  | 'restaurant';
 
 export type StaffPermission =
   | 'overview'
@@ -92,7 +98,16 @@ export type StaffPermission =
   | 'home_catalog'
   | 'service_catalog'
   | 'service_jobs'
-  | 'service_quotations';
+  | 'service_quotations'
+  | 'restaurant_tables'
+  | 'restaurant_qr'
+  | 'restaurant_menu'
+  | 'restaurant_orders'
+  | 'restaurant_kitchen'
+  | 'restaurant_payments'
+  | 'restaurant_whatsapp'
+  | 'restaurant_reports'
+  | 'restaurant_settings';
 
 export interface UserAddress {
   id: string;
@@ -161,6 +176,7 @@ export interface PlanFeatures {
   serviceJobsModule?: boolean;
   microVendorModule?: boolean;
   homeSellerModule?: boolean;
+  restaurantModule?: boolean;
   qrAttendance?: boolean;
   automatedReminders?: boolean;
 }
@@ -278,6 +294,7 @@ export interface Shop {
   subscription: ShopSubscription;
   usage: ShopUsage;
   theme?: ShopTheme;
+  restaurantConfig?: RestaurantAdminConfig;
   adminNotes?: string;
   onboardingChecklist?: Record<string, boolean>;
   defaultBranchId?: string;

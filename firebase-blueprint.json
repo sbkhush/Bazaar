@@ -161,7 +161,8 @@
             "home_seller",
             "service_provider",
             "repair_service",
-            "mobile_repair"
+            "mobile_repair",
+            "restaurant"
           ]
         },
         "ownerId": { "type": "string" },
@@ -184,6 +185,7 @@
         "usage": { "type": "object" },
         "theme": { "type": "object" },
         "onboardingChecklist": { "type": "object" },
+        "restaurantConfig": { "type": "object" },
         "adminNotes": { "type": "string" },
         "cnicHash": { "type": "string" },
         "cnicLast4": { "type": "string" },
@@ -211,7 +213,7 @@
         "shopSlug": { "type": "string" },
         "uid": { "type": "string" },
         "email": { "type": "string" },
-        "role": { "type": "string", "enum": ["shop_owner", "shop_admin", "manager", "doctor", "trainer", "salesperson", "shop_staff"] },
+        "role": { "type": "string", "enum": ["shop_owner", "shop_admin", "manager", "doctor", "trainer", "salesperson", "technician", "chef", "waiter", "cashier", "shop_staff"] },
         "permissions": { "type": "array" },
         "status": { "type": "string", "enum": ["active", "invited", "inactive", "revoked"] },
         "joinedAt": { "type": "string" },
@@ -303,7 +305,8 @@
             "home_seller",
             "service_provider",
             "repair_service",
-            "mobile_repair"
+            "mobile_repair",
+            "restaurant"
           ]
         },
         "logoUrl": { "type": "string" },
@@ -350,7 +353,7 @@
         "shopSlug": { "type": "string" },
         "email": { "type": "string" },
         "name": { "type": "string" },
-        "role": { "type": "string", "enum": ["shop_admin", "manager", "doctor", "trainer", "salesperson", "shop_staff"] },
+        "role": { "type": "string", "enum": ["shop_admin", "manager", "doctor", "trainer", "salesperson", "technician", "chef", "waiter", "cashier", "shop_staff"] },
         "permissions": { "type": "array" },
         "status": { "type": "string", "enum": ["pending", "accepted"] },
         "createdAt": { "type": "string" }
@@ -664,6 +667,172 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["id", "title", "channelType", "provinceScope", "targetUrl", "status", "createdAt", "updatedAt"]
+    },
+    "RestaurantSettings": {
+      "title": "Restaurant Settings",
+      "description": "Public restaurant profile, tax/service charge/discount rules, hours, and ordering preferences",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "bannerUrl": { "type": "string" },
+        "isAcceptingOrders": { "type": "boolean" },
+        "cashEnabled": { "type": "boolean" },
+        "taxRatePercent": { "type": "number" },
+        "serviceChargePercent": { "type": "number" },
+        "discountType": { "type": "string", "enum": ["none", "percentage", "fixed"] },
+        "discountValue": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "shopId", "name", "isAcceptingOrders"]
+    },
+    "RestaurantTable": {
+      "title": "Restaurant Table",
+      "description": "Private dine-in table record holding unique QR token and SHA-256 hash",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "number": { "type": "number" },
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "capacity": { "type": "number" },
+        "zone": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "qrToken": { "type": "string" },
+        "qrTokenHash": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "shopId", "name", "slug", "isActive", "qrToken", "qrTokenHash"]
+    },
+    "RestaurantCategory": {
+      "title": "Restaurant Menu Category",
+      "description": "Public restaurant menu category for grouping dishes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "name": { "type": "string" },
+        "slug": { "type": "string" },
+        "description": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "sortOrder": { "type": "number" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "shopId", "name", "isActive"]
+    },
+    "RestaurantModifierGroup": {
+      "title": "Restaurant Modifier Group",
+      "description": "Reusable variant (size) or add-on (extra toppings) selection group",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["variant", "addon"] },
+        "required": { "type": "boolean" },
+        "minSelect": { "type": "number" },
+        "maxSelect": { "type": "number" },
+        "options": { "type": "array" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "shopId", "name", "options"]
+    },
+    "RestaurantMenuItem": {
+      "title": "Restaurant Menu Item",
+      "description": "Food or beverage item with base PKR price, availability, and linked/inline modifiers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "imageUrl": { "type": "string" },
+        "isActive": { "type": "boolean" },
+        "isAvailable": { "type": "boolean" },
+        "prepTimeMinutes": { "type": "number" }
+      },
+      "required": ["id", "shopId", "categoryId", "name", "price", "isActive", "isAvailable"]
+    },
+    "RestaurantOrder": {
+      "title": "Restaurant Dine-In Order",
+      "description": "Private dine-in table order with immutable item price snapshots and strict status lifecycle",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "tableId": { "type": "string" },
+        "tableName": { "type": "string" },
+        "tableSlug": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["new", "accepted", "rejected", "preparing", "ready", "served", "cancelled"] },
+        "paymentMethod": { "type": "string", "enum": ["cash", "online"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "pending", "paid", "failed", "refunded"] },
+        "trackingId": { "type": "string" },
+        "trackingTokenHash": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "shopId", "orderNumber", "tableId", "tableName", "customerName", "items", "subtotal", "total", "status", "paymentMethod", "paymentStatus", "trackingId", "trackingTokenHash", "createdAt"]
+    },
+    "RestaurantOrderTracking": {
+      "title": "Restaurant Order Tracking View",
+      "description": "Non-PII tokenized public order tracking document keyed by rtr_<sha256>",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "tableName": { "type": "string" },
+        "status": { "type": "string" },
+        "paymentStatus": { "type": "string" },
+        "total": { "type": "number" },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "shopId", "orderId", "orderNumber", "tableName", "status", "paymentStatus", "total", "items", "createdAt"]
+    },
+    "RestaurantPayment": {
+      "title": "Restaurant Payment Ledger Record",
+      "description": "Cash confirmation or verified online gateway payment/refund ledger entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "method": { "type": "string", "enum": ["cash", "online"] },
+        "provider": { "type": "string", "enum": ["cash", "safepay", "jazzcash", "easypaisa"] },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["unpaid", "pending", "paid", "failed", "refunded"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "shopId", "orderId", "method", "amount", "status", "createdAt"]
+    },
+    "RestaurantNotificationLog": {
+      "title": "Restaurant WhatsApp Notification Log",
+      "description": "Real delivery audit log for WhatsApp Cloud API messages and click-to-chat fallbacks",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "shopId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "event": { "type": "string" },
+        "channel": { "type": "string" },
+        "status": { "type": "string", "enum": ["sent", "failed", "not_configured", "fallback_opened"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "shopId", "orderId", "event", "channel", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -916,6 +1085,51 @@
     },
     "/shops/{shopId}/auditLogs/{logId}": {
       "description": "Immutable tenant audit log trail for sensitive patient/visit-note access and operations"
+    },
+    "/shops/{shopId}/restaurantSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/RestaurantSettings" },
+      "description": "Restaurant public general settings (general) and private non-secret integration toggles (integrations)"
+    },
+    "/shops/{shopId}/restaurantTables/{tableId}": {
+      "schema": { "$ref": "#/entities/RestaurantTable" },
+      "description": "Private tenant dine-in tables with unique QR tokens"
+    },
+    "/shops/{shopId}/restaurantTableTokens/{tokenDocId}": {
+      "description": "Hashed QR token lookup projection keyed by rtk_<sha256> exposing non-PII table metadata only"
+    },
+    "/shops/{shopId}/restaurantCategories/{categoryId}": {
+      "schema": { "$ref": "#/entities/RestaurantCategory" },
+      "description": "Public restaurant menu categories"
+    },
+    "/shops/{shopId}/restaurantMenu/{itemId}": {
+      "schema": { "$ref": "#/entities/RestaurantMenuItem" },
+      "description": "Restaurant food & beverage items (active items publicly readable)"
+    },
+    "/shops/{shopId}/restaurantModifierGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/RestaurantModifierGroup" },
+      "description": "Reusable variant and add-on modifier groups"
+    },
+    "/shops/{shopId}/restaurantOrders/{orderId}": {
+      "schema": { "$ref": "#/entities/RestaurantOrder" },
+      "description": "Private dine-in restaurant orders (strictly merchant/staff/super-admin read)"
+    },
+    "/shops/{shopId}/restaurantOrderTracking/{trackingId}": {
+      "schema": { "$ref": "#/entities/RestaurantOrderTracking" },
+      "description": "Non-PII tokenized public order tracking documents keyed by rtr_<sha256>"
+    },
+    "/shops/{shopId}/restaurantOrderIdempotency/{idemKey}": {
+      "description": "Hashed duplicate-order-submission guard keyed by idem_<sha256>"
+    },
+    "/shops/{shopId}/restaurantPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/RestaurantPayment" },
+      "description": "Private restaurant cash and online payment ledger"
+    },
+    "/shops/{shopId}/restaurantNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/RestaurantNotificationLog" },
+      "description": "WhatsApp and order notification delivery audit logs"
+    },
+    "/shops/{shopId}/restaurantWebhookEvents/{eventId}": {
+      "description": "Server-only payment gateway webhook replay protection records"
     },
     "/support_tickets/{ticketId}": {
       "schema": { "$ref": "#/entities/SupportTicket" },

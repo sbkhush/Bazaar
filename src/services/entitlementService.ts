@@ -31,6 +31,7 @@ export function resolveEffectivePlanFeatures(
       serviceJobsModule: base.serviceJobsModule ?? true,
       microVendorModule: base.microVendorModule ?? true,
       homeSellerModule: base.homeSellerModule ?? true,
+      restaurantModule: base.restaurantModule ?? true,
     };
   }
 
@@ -49,6 +50,7 @@ export function resolveEffectivePlanFeatures(
     serviceJobsModule: freeTrialConfig.allowCategoryFeatures,
     microVendorModule: true,
     homeSellerModule: true,
+    restaurantModule: freeTrialConfig.allowCategoryFeatures,
   };
 }
 
@@ -82,12 +84,22 @@ export function checkFeatureEntitlement(
     return { allowed: true };
   }
 
+  if (featureKey === 'restaurantModule' && ctx.shop?.restaurantConfig?.enabled === false) {
+    return {
+      allowed: false,
+      reason: 'plan_locked',
+      message: 'The Restaurant module is currently disabled for this workspace by Super Admin.',
+      requiredPlanHint: 'Contact SB Khush Support',
+    };
+  }
+
   // Backward compatibility: optional vertical module keys default to true unless explicitly disabled
   if (
     (featureKey === 'wholesaleModule' ||
       featureKey === 'serviceJobsModule' ||
       featureKey === 'microVendorModule' ||
-      featureKey === 'homeSellerModule') &&
+      featureKey === 'homeSellerModule' ||
+      featureKey === 'restaurantModule') &&
     features[featureKey] === undefined
   ) {
     return { allowed: true };

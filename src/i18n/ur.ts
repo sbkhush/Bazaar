@@ -322,5 +322,6 @@ export const ur: TranslationDictionary = {
     service_provider: 'سروس فراہم کنندہ',
     repair_service: 'مرمت اور دیکھ بھال',
     mobile_repair: 'موبائل اور کمپیوٹر مرمت',
+    restaurant: 'ریستوران اور کیفے',
   },
 };

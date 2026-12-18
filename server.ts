@@ -41,6 +41,11 @@ import {
   restSetDoc,
 } from './src/utils/firestoreRestServer';
 import {
+  buildRestaurantBootstrapOps,
+  registerRestaurantRoutes,
+} from './src/server/restaurantRoutes';
+import { ALL_RESTAURANT_PERMISSIONS } from './src/utils/restaurantDomain';
+import {
   DEFAULT_SUBSCRIPTION_PLANS,
   INITIAL_SETTINGS,
   getDefaultCategoriesForBusinessType,
@@ -504,7 +509,15 @@ async function startServer() {
     return next();
   });
 
-  app.use(express.json({ limit: '2mb' }));
+  app.use(
+    express.json({
+      limit: '2mb',
+      verify: (req: any, _res, buf) => {
+        req.rawBody = buf.toString('utf8');
+      },
+    })
+  );
+  app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
   const apiKey = process.env.GEMINI_API_KEY;
   let ai: GoogleGenAI | null = null;
@@ -3042,6 +3055,7 @@ Format cleanly in markdown with:
         'service_provider',
         'repair_service',
         'mobile_repair',
+        'restaurant',
       ]);
       const businessType = allowedServerBusinessTypes.has(String(body.businessType || ''))
         ? body.businessType
@@ -3231,6 +3245,7 @@ Format cleanly in markdown with:
           'service_jobs',
           'service_quotations',
           'service_catalog',
+          ...ALL_RESTAURANT_PERMISSIONS,
         ],
         status: 'active',
         createdAt: nowIso,
@@ -3407,6 +3422,19 @@ Format cleanly in markdown with:
               createdAt: nowIso,
             },
           });
+        }
+        if (businessType === 'restaurant') {
+          step2Ops.push(
+            ...buildRestaurantBootstrapOps({
+              shopId,
+              name: shopName,
+              contactPhone: ownerPhone,
+              contactEmail: ownerEmail,
+              address,
+              city,
+              nowIso,
+            })
+          );
         }
         await restCommitWrites(step2Ops, verifiedUser.idToken);
       } catch (commitErr: any) {
@@ -3740,6 +3768,7 @@ Format cleanly in markdown with:
     'wholesale_pricing', 'wholesale_quotations', 'wholesale_orders', 'wholesale_private_costs',
     'quick_sale', 'quick_udhaar', 'quick_expense',
     'service_jobs', 'service_quotations', 'service_catalog',
+    ...ALL_RESTAURANT_PERMISSIONS,
   ];
 
   async function findUserByEmailViaFirestore(emailLower: string, idToken: string) {
@@ -4610,6 +4639,13 @@ Format cleanly in markdown with:
     } catch (err: any) {
       return res.status(err?.status || 500).json({ error: err?.message || 'Failed to purge platform data.' });
     }
+  });
+
+  registerRestaurantRoutes(app, {
+    verifyFirebaseIdToken,
+    isAuthorizedSuperAdmin,
+    checkRateLimit,
+    stripUndefined,
   });
 
   const applySeoHtmlMutations = (

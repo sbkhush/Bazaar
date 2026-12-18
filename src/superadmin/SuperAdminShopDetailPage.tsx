@@ -11,6 +11,7 @@ import {
   UserCheck,
   MailCheck,
   RefreshCw,
+  UtensilsCrossed,
 } from 'lucide-react';
 import {
   getShopById,
@@ -33,6 +34,7 @@ import {
   revokeMerchantInvitationAdmin,
 } from '../services/platformService';
 import { buildIndustryPublicPath } from '../config/industryConfig';
+import { getEffectiveRestaurantAdminConfig } from '../utils/restaurantDomain';
 import {
   getShopProductsAdmin,
   getAllShopOrdersAdmin,
@@ -304,6 +306,51 @@ export const SuperAdminShopDetailPage: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {(shop.businessType === 'restaurant' || Boolean(shop.restaurantConfig)) && (() => {
+              const rCfg = getEffectiveRestaurantAdminConfig(shop.restaurantConfig);
+              return (
+                <div className="pt-5 border-t border-slate-200">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                        <UtensilsCrossed className="w-4 h-4 text-[#065F46]" />
+                        Restaurant Digital Ordering Module
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                        <span>
+                          Status:{' '}
+                          <strong className={rCfg.enabled ? 'text-[#065F46]' : 'text-slate-700'}>
+                            {rCfg.enabled ? 'Enabled' : 'Paused'}
+                          </strong>
+                        </span>
+                        <span className="tabular-nums">
+                          Max Tables: <strong className="text-slate-900">{rCfg.maxTables}</strong>
+                        </span>
+                        <span>
+                          Online Payments:{' '}
+                          <strong className="text-slate-900">
+                            {rCfg.onlinePaymentsEnabled ? 'Allowed' : 'Disabled'}
+                          </strong>
+                        </span>
+                        <span>
+                          WhatsApp:{' '}
+                          <strong className="text-slate-900">
+                            {rCfg.whatsappEnabled ? 'Allowed' : 'Disabled'}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                    <Link
+                      to="/super-admin/restaurants"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                    >
+                      Manage Restaurant Settings
+                    </Link>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Merchant Ownership & Access Management */}
             <div className="pt-5 border-t border-slate-200 space-y-4">

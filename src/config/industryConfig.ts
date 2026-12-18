@@ -14,7 +14,8 @@ export type IndustryPublicPrefix =
   | '/dealer'
   | '/barber'
   | '/dairy'
-  | '/service';
+  | '/service'
+  | '/r';
 
 export type DashboardLayoutMode =
   | 'standard'
@@ -36,7 +37,8 @@ export type OnboardingFieldKey =
   | 'carwash_bays'
   | 'dealer_margin_privacy'
   | 'barber_chair_slots'
-  | 'dairy_delivery_shifts';
+  | 'dairy_delivery_shifts'
+  | 'restaurant_tables_setup';
 
 export interface IndustryMetadata {
   id: BusinessType;
@@ -52,7 +54,7 @@ export interface IndustryMetadata {
   enabledModules: string[];
   defaultQuickActions: string[];
   dashboardMetrics: string[];
-  publicStorefrontType: 'retail_catalog' | 'b2b_catalog' | 'whatsapp_catalog' | 'service_booking' | 'vertical_portal';
+  publicStorefrontType: 'retail_catalog' | 'b2b_catalog' | 'whatsapp_catalog' | 'service_booking' | 'vertical_portal' | 'restaurant_menu';
   relevantReports: string[];
   onboardingFields: OnboardingFieldKey[];
 }
@@ -403,6 +405,34 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     relevantReports: ['service_jobs', 'revenue', 'parts_cost'],
     onboardingFields: ['service_warranty_tech'],
   },
+  {
+    id: 'restaurant',
+    label: 'Restaurant / Cafe & Dine-In',
+    shortLabel: 'Restaurant & Cafe',
+    group: 'restaurant',
+    publicPrefix: '/r',
+    description: 'QR table ordering, digital menu with variants & add-ons, live orders, kitchen display (KDS), cash & online payments, and WhatsApp alerts.',
+    recordNoun: 'Menu Item / Order',
+    recordPluralNoun: 'Menu Items & Orders',
+    isServiceIndustry: false,
+    dashboardLayout: 'vertical',
+    enabledModules: [
+      'restaurant_tables',
+      'restaurant_qr',
+      'restaurant_menu',
+      'restaurant_orders',
+      'restaurant_kitchen',
+      'restaurant_payments',
+      'restaurant_whatsapp',
+      'restaurant_reports',
+      'restaurant_settings',
+    ],
+    defaultQuickActions: ['restaurant_orders', 'restaurant_kitchen', 'restaurant_tables', 'restaurant_menu'],
+    dashboardMetrics: ['today_orders', 'today_revenue', 'active_orders', 'active_tables'],
+    publicStorefrontType: 'restaurant_menu',
+    relevantReports: ['restaurant_sales', 'best_sellers', 'table_sales', 'payments'],
+    onboardingFields: ['restaurant_tables_setup'],
+  },
 ];
 
 const INDUSTRY_MAP: Record<BusinessType, IndustryMetadata> = ALL_INDUSTRY_META.reduce(
@@ -442,6 +472,9 @@ export function buildIndustryPublicPath(
   const cleanSlug = (shopSlug || '').trim().toLowerCase() || 'store';
   const prefix = getIndustryPublicPrefix(businessType);
   const cleanSub = subpath ? (subpath.startsWith('/') ? subpath : `/${subpath}`) : '';
+  if (prefix === '/r' && !cleanSub) {
+    return `/r/${cleanSlug}/menu`;
+  }
   return `${prefix}/${cleanSlug}${cleanSub}`;
 }
 
@@ -465,6 +498,8 @@ export function getRequiredPlanFeatureForIndustry(
       return 'wholesaleModule';
     case 'service_provider':
       return 'serviceJobsModule';
+    case 'restaurant':
+      return 'restaurantModule';
     default:
       return null;
   }
@@ -506,6 +541,26 @@ export function getRoleOptionsForIndustry(
       label: 'Repair Technician',
       description: 'Diagnoses devices/appliances, updates repair job cards & logs spare parts',
     });
+  } else if (group === 'restaurant') {
+    base.splice(
+      2,
+      0,
+      {
+        value: 'chef',
+        label: 'Chef / Kitchen Staff',
+        description: 'Operates Kitchen Display (KDS), updates preparing & ready order statuses',
+      },
+      {
+        value: 'waiter',
+        label: 'Waiter / Floor Staff',
+        description: 'Monitors live table orders, marks ready dishes served & views table QR codes',
+      },
+      {
+        value: 'cashier',
+        label: 'Cashier / Billing',
+        description: 'Manages live orders, confirms cash payments, views payment logs & receipts',
+      }
+    );
   }
   return base;
 }
@@ -656,6 +711,22 @@ export function getPermissionsForIndustry(
     ];
   }
 
+  if (group === 'restaurant') {
+    return [
+      { key: 'overview', label: 'Restaurant Overview' },
+      { key: 'restaurant_tables', label: 'Table Management' },
+      { key: 'restaurant_qr', label: 'QR Code Management & Printing' },
+      { key: 'restaurant_menu', label: 'Digital Menu, Categories & Modifiers' },
+      { key: 'restaurant_orders', label: 'Live Orders & Receipts' },
+      { key: 'restaurant_kitchen', label: 'Kitchen Display System (KDS)' },
+      { key: 'restaurant_payments', label: 'Cash & Online Payments' },
+      { key: 'restaurant_whatsapp', label: 'WhatsApp Notifications' },
+      { key: 'restaurant_reports', label: 'Restaurant Reports & Analytics' },
+      { key: 'restaurant_settings', label: 'Restaurant Settings & Tax' },
+      ...sharedTail,
+    ];
+  }
+
   return [
     { key: 'overview', label: 'Dashboard Overview' },
     { key: 'pos', label: 'POS & Counter Billing' },
@@ -715,7 +786,13 @@ export type NavIconKey =
   | 'wholesale'
   | 'quotations'
   | 'quick_sale'
-  | 'service_jobs';
+  | 'service_jobs'
+  | 'restaurant_tables'
+  | 'restaurant_qr'
+  | 'restaurant_menu'
+  | 'restaurant_modifiers'
+  | 'restaurant_kitchen'
+  | 'restaurant_whatsapp';
 
 export interface IndustryNavItem {
   to: string;
@@ -908,6 +985,27 @@ export function getSidebarNavForIndustry(
     ];
   }
 
+  if (group === 'restaurant') {
+    return [
+      { to: '/dashboard', label: 'Restaurant Overview', iconKey: 'overview', perm: 'overview', end: true, feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/tables', label: 'Table Management', iconKey: 'restaurant_tables', perm: 'restaurant_tables', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/qr-codes', label: 'QR Code Management', iconKey: 'restaurant_qr', perm: 'restaurant_qr', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/menu', label: 'Digital Menu', iconKey: 'restaurant_menu', perm: 'restaurant_menu', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/categories', label: 'Menu Categories', iconKey: 'categories', perm: 'restaurant_menu', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/products', label: 'Food Products', iconKey: 'products', perm: 'restaurant_menu', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/modifiers', label: 'Add-ons & Variants', iconKey: 'restaurant_modifiers', perm: 'restaurant_menu', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/orders', label: 'Live Orders', iconKey: 'orders', perm: 'restaurant_orders', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/kitchen', label: 'Kitchen Display', iconKey: 'restaurant_kitchen', perm: 'restaurant_kitchen', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/payments', label: 'Payments', iconKey: 'payments', perm: 'restaurant_payments', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/whatsapp', label: 'WhatsApp Settings', iconKey: 'restaurant_whatsapp', perm: 'restaurant_whatsapp', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/reports', label: 'Restaurant Reports', iconKey: 'reports', perm: 'restaurant_reports', feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/settings', label: 'Restaurant Settings', iconKey: 'settings', perm: 'restaurant_settings', feature: 'restaurantModule' },
+      { to: '/dashboard/staff', label: 'Staff & Roles', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
+    ];
+  }
+
   return [
     { to: '/dashboard', label: 'Overview', labelKey: 'nav.overview', iconKey: 'overview', perm: 'overview', end: true },
     { to: '/dashboard/pos', label: 'POS & Billing', labelKey: 'nav.pos', iconKey: 'pos', perm: 'pos', feature: 'pos' },
@@ -959,6 +1057,15 @@ export function getDefaultPermissionsForRole(
   if (role === 'technician') {
     return ['overview', 'service_jobs', 'service_quotations', 'service_catalog', 'payments_record'];
   }
+  if (role === 'chef') {
+    return ['overview', 'restaurant_kitchen', 'restaurant_orders'];
+  }
+  if (role === 'waiter') {
+    return ['overview', 'restaurant_orders', 'restaurant_tables', 'restaurant_qr'];
+  }
+  if (role === 'cashier') {
+    return ['overview', 'restaurant_orders', 'restaurant_payments', 'restaurant_reports'];
+  }
 
   const group = getIndustryGroup(businessType);
   if (group === 'gym') return ['overview', 'gym_members', 'gym_attendance', 'payments_record'];
@@ -971,5 +1078,6 @@ export function getDefaultPermissionsForRole(
   if (group === 'micro_vendor') return ['overview', 'vendor_quick_sale', 'products', 'khata'];
   if (group === 'home_seller') return ['overview', 'home_catalog', 'products', 'orders'];
   if (group === 'service_provider') return ['overview', 'service_jobs', 'service_quotations', 'service_catalog', 'payments_record'];
+  if (group === 'restaurant') return ['overview', 'restaurant_orders', 'restaurant_tables', 'restaurant_kitchen'];
   return ['overview', 'orders', 'products'];
 }

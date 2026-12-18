@@ -120,13 +120,18 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [userRole, setUserRole] = useState<StaffRole>('shop_owner');
   const [permissions, setPermissions] = useState<StaffPermission[]>([]);
   const [loading, setLoading] = useState(true);
+  const [settledShopId, setSettledShopId] = useState<string>('');
   const [loadError, setLoadError] = useState<string | null>(null);
   const syncedTrialShopRef = useRef<string | null>(null);
+  const workspaceLoadSeqRef = useRef(0);
 
   const loadWorkspace = useCallback(async () => {
     if (authLoading || (Boolean(currentUser) && workspaceResolutionState === 'loading')) return;
+    const seq = ++workspaceLoadSeqRef.current;
+
     if (!resolvedShopId || !currentUser) {
       setShop(null);
+      setSettledShopId('');
       setLoadError(null);
       setLoading(false);
       return;
@@ -136,10 +141,33 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setLoadError(null);
     try {
       const s = await getShopById(resolvedShopId);
+      if (seq !== workspaceLoadSeqRef.current) return;
       if (!s) {
         setShop(null);
         setLoading(false);
         return;
+      }
+
+      const isUidOwner =
+        s?.ownerUid === currentUser?.uid ||
+        s?.merchantUid === currentUser?.uid ||
+        s?.ownerId === currentUser?.uid;
+      let staffData: { role?: StaffRole; permissions?: StaffPermission[]; status?: string } | null = null;
+      if (!isInspecting && !isSuperAdmin && !isUidOwner) {
+        const staffSnap = await getDoc(doc(db, 'shops', resolvedShopId, 'staff', currentUser.uid)).catch(() => null);
+        if (seq !== workspaceLoadSeqRef.current) return;
+        if (staffSnap && staffSnap.exists()) {
+          staffData = staffSnap.data() as { role?: StaffRole; permissions?: StaffPermission[]; status?: string };
+        }
+        const hasActiveMembership = shopMemberships.some(
+          (m) => m.shopId === resolvedShopId
+        );
+        if ((!staffData || staffData.status !== 'active') && !hasActiveMembership) {
+          setShop(null);
+          setLoadError('You do not have active access to this store workspace.');
+          setLoading(false);
+          return;
+        }
       }
 
       const [stg, plans, platformCfg] = await Promise.all([
@@ -147,6 +175,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         getSubscriptionPlans(),
         getPlatformSettings().catch(() => null),
       ]);
+      if (seq !== workspaceLoadSeqRef.current) return;
 
       setShop(s);
       setSettings(stg);
@@ -192,29 +221,25 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         syncShopTrialNotifications(s).catch(() => {});
       }
 
-      const isUidOwner =
-        s?.ownerUid === currentUser?.uid ||
-        s?.merchantUid === currentUser?.uid ||
-        s?.ownerId === currentUser?.uid;
       if (isInspecting || isSuperAdmin || isUidOwner) {
         setUserRole('shop_owner');
         setPermissions([]);
-      } else if (currentUser?.uid) {
-        const staffSnap = await getDoc(doc(db, 'shops', resolvedShopId, 'staff', currentUser.uid)).catch(() => null);
-        if (staffSnap && staffSnap.exists()) {
-          const data = staffSnap.data();
-          setUserRole((data.role as StaffRole) || 'shop_staff');
-          setPermissions((data.permissions as StaffPermission[]) || ['overview']);
-        }
+      } else if (staffData) {
+        setUserRole((staffData.role as StaffRole) || 'shop_staff');
+        setPermissions((staffData.permissions as StaffPermission[]) || ['overview']);
       }
     } catch (err: any) {
+      if (seq !== workspaceLoadSeqRef.current) return;
       console.warn('Dashboard workspace load note:', err);
       setLoadError(err?.message || 'Unable to load store workspace from database.');
       setShop(null);
     } finally {
-      setLoading(false);
+      if (seq === workspaceLoadSeqRef.current) {
+        setSettledShopId(resolvedShopId);
+        setLoading(false);
+      }
     }
-  }, [authLoading, workspaceResolutionState, resolvedShopId, isInspecting, isSuperAdmin, currentUser]);
+  }, [authLoading, workspaceResolutionState, resolvedShopId, isInspecting, isSuperAdmin, currentUser, shopMemberships]);
 
   useEffect(() => {
     loadWorkspace();
@@ -257,6 +282,13 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const dashboardLayout: DashboardLayoutMode = getDashboardLayoutMode(businessType);
   const publicStorePath = buildIndustryPublicPath(shop?.slug || resolvedShopId || 'store', businessType);
 
+  const isTransitioningShop =
+    Boolean(currentUser) &&
+    Boolean(resolvedShopId) &&
+    settledShopId !== resolvedShopId &&
+    !loadError;
+  const effectiveLoading = loading || isTransitioningShop;
+
   return (
     <DashboardContext.Provider
       value={{
@@ -271,7 +303,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         freeTrialConfig,
         trialInfo,
         platformWhatsapp,
-        loading,
+        loading: effectiveLoading,
         loadError,
         isReadOnly: isInspecting,
         userRole,

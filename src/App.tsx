@@ -148,6 +148,7 @@ const SuperAdminSupportPage = lazyNamed(() => import('./superadmin/SuperAdminSup
 const SuperAdminAuditLogsPage = lazyNamed(() => import('./superadmin/SuperAdminAuditLogsPage'), 'SuperAdminAuditLogsPage');
 const SuperAdminSettingsPage = lazyNamed(() => import('./superadmin/SuperAdminSettingsPage'), 'SuperAdminSettingsPage');
 const SuperAdminSeoLocationsPage = lazyNamed(() => import('./superadmin/SuperAdminSeoLocationsPage'), 'SuperAdminSeoLocationsPage');
+const SuperAdminRestaurantsPage = lazyNamed(() => import('./superadmin/SuperAdminRestaurantsPage'), 'SuperAdminRestaurantsPage');
 const SalesOverviewPage = lazyNamed(() => import('./superadmin/sales/SalesOverviewPage'), 'SalesOverviewPage');
 const SalesPortalAccessPage = lazyNamed(() => import('./superadmin/sales/SalesPortalAccessPage'), 'SalesPortalAccessPage');
 const SalesMembersPage = lazyNamed<React.ComponentType<{ defaultCreateOpen?: boolean }>>(
@@ -218,6 +219,22 @@ const BarberServicesPage = lazyNamed(() => import('./dashboard/industries/Barber
 const BarberStaffPage = lazyNamed(() => import('./dashboard/industries/BarberStaffPage'), 'BarberStaffPage');
 const BarberCustomersPage = lazyNamed(() => import('./dashboard/industries/BarberCustomersPage'), 'BarberCustomersPage');
 const MilkDeliveriesPage = lazyNamed(() => import('./dashboard/industries/MilkDeliveriesPage'), 'MilkDeliveriesPage');
+
+// Layer 3C: Restaurant Digital Ordering Dashboard & Public QR Storefront
+const RestaurantOverviewPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantOverviewPage'), 'RestaurantOverviewPage');
+const RestaurantTablesPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantTablesAndQrPages'), 'RestaurantTablesPage');
+const RestaurantQrCodesPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantTablesAndQrPages'), 'RestaurantQrCodesPage');
+const RestaurantDigitalMenuPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantMenuPages'), 'RestaurantDigitalMenuPage');
+const RestaurantCategoriesPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantMenuPages'), 'RestaurantCategoriesPage');
+const RestaurantFoodProductsPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantMenuPages'), 'RestaurantFoodProductsPage');
+const RestaurantModifiersPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantMenuPages'), 'RestaurantModifiersPage');
+const RestaurantLiveOrdersPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantOrdersAndKitchenPages'), 'RestaurantLiveOrdersPage');
+const RestaurantKitchenDisplayPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantOrdersAndKitchenPages'), 'RestaurantKitchenDisplayPage');
+const RestaurantPaymentsPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantPaymentsPage'), 'RestaurantPaymentsPage');
+const RestaurantWhatsappPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantWhatsappPage'), 'RestaurantWhatsappPage');
+const RestaurantReportsPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantReportsPage'), 'RestaurantReportsPage');
+const RestaurantSettingsPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantSettingsPage'), 'RestaurantSettingsPage');
+const RestaurantPublicStorefrontPage = lazyNamed(() => import('./pages/RestaurantPublicStorefrontPage'), 'RestaurantPublicStorefrontPage');
 const MilkSubscriptionsPage = lazyNamed(() => import('./dashboard/industries/MilkSubscriptionsPage'), 'MilkSubscriptionsPage');
 const MilkLedgerPage = lazyNamed(() => import('./dashboard/industries/MilkLedgerPage'), 'MilkLedgerPage');
 const IndustryPaymentsPage = lazyNamed(() => import('./dashboard/industries/IndustryPaymentsPage'), 'IndustryPaymentsPage');
@@ -564,6 +581,9 @@ export default function App() {
               <Route path="/privacy-policy" element={<PlatformLegalPage type="privacy" />} />
               <Route path="/terms-and-conditions" element={<PlatformLegalPage type="terms" />} />
               <Route path="/r/:refCode" element={<ReferralRedirectPage />} />
+              <Route path="/r/:restaurantSlug/menu" element={<RestaurantPublicStorefrontPage />} />
+              <Route path="/r/:restaurantSlug/t/:tableSlug" element={<RestaurantPublicStorefrontPage />} />
+              <Route path="/r/:restaurantSlug/t/:tableSlug/order/:orderId" element={<RestaurantPublicStorefrontPage />} />
 
               {/* Layer 2B: Individual Salesman Portal (Strict Role Guard) */}
               <Route path="/salesman/login" element={<SalesmanLoginPage />} />
@@ -615,6 +635,7 @@ export default function App() {
                   <Route path="support" element={<SuperAdminSupportPage />} />
                   <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />
                   <Route path="seo-locations" element={<SuperAdminSeoLocationsPage />} />
+                  <Route path="restaurants" element={<SuperAdminRestaurantsPage />} />
                   <Route path="settings" element={<SuperAdminSettingsPage />} />
                   <Route path="sales" element={<SalesOverviewPage />} />
                   <Route path="sales/portal" element={<SalesPortalAccessPage />} />
@@ -684,6 +705,20 @@ export default function App() {
                 <Route path="service/catalog" element={<ServiceCatalogPage />} />
                 <Route path="payments" element={<IndustryPaymentsPage />} />
                 <Route path="industry-reports" element={<IndustryReportsPage />} />
+                <Route path="restaurant" element={<RestaurantOverviewPage />} />
+                <Route path="restaurant/overview" element={<RestaurantOverviewPage />} />
+                <Route path="restaurant/tables" element={<RestaurantTablesPage />} />
+                <Route path="restaurant/qr-codes" element={<RestaurantQrCodesPage />} />
+                <Route path="restaurant/menu" element={<RestaurantDigitalMenuPage />} />
+                <Route path="restaurant/categories" element={<RestaurantCategoriesPage />} />
+                <Route path="restaurant/products" element={<RestaurantFoodProductsPage />} />
+                <Route path="restaurant/modifiers" element={<RestaurantModifiersPage />} />
+                <Route path="restaurant/orders" element={<RestaurantLiveOrdersPage />} />
+                <Route path="restaurant/kitchen" element={<RestaurantKitchenDisplayPage />} />
+                <Route path="restaurant/payments" element={<RestaurantPaymentsPage />} />
+                <Route path="restaurant/whatsapp" element={<RestaurantWhatsappPage />} />
+                <Route path="restaurant/reports" element={<RestaurantReportsPage />} />
+                <Route path="restaurant/settings" element={<RestaurantSettingsPage />} />
               </Route>
 
               {/* Layer 4: Multi-Tenant Public Storefronts (/s/:shopSlug, /shop/:shopSlug, /dairy/:shopSlug) */}

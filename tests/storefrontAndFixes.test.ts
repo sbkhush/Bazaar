@@ -47,11 +47,11 @@ describe('Category Slug Normalization', () => {
   });
 });
 
-describe('19 Distinct Industry-Specific Public Store Themes', () => {
-  it('covers all 19 BusinessType IDs with unique theme profiles, typography, trust items, and taglines', () => {
+describe('20 Distinct Industry-Specific Public Store Themes', () => {
+  it('covers all 20 BusinessType IDs with unique theme profiles, typography, trust items, and taglines', () => {
     const allIds = ALL_INDUSTRY_META.map((m) => m.id);
-    expect(allIds).toHaveLength(19);
-    expect(Object.keys(STOREFRONT_THEMES)).toHaveLength(19);
+    expect(allIds).toHaveLength(20);
+    expect(Object.keys(STOREFRONT_THEMES)).toHaveLength(20);
 
     const themeNames = new Set<string>();
     const defaultPrimaries = new Set<string>();
@@ -69,8 +69,8 @@ describe('19 Distinct Industry-Specific Public Store Themes', () => {
       defaultPrimaries.add(profile.defaultPrimary);
     }
 
-    expect(themeNames.size).toBe(19);
-    expect(defaultPrimaries.size).toBe(19);
+    expect(themeNames.size).toBe(20);
+    expect(defaultPrimaries.size).toBe(20);
   });
 
   it('applies industry signature primary colors when store still uses starter #065f46 and respects custom colors', () => {

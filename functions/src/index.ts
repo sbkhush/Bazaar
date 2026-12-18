@@ -9,6 +9,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { CALLABLE_CORS_OPTIONS, withCallableCors } from './cors';
+import { buildInitialRestaurantDocsAdmin } from './restaurant';
 
 setGlobalOptions({ region: 'us-central1' });
 
@@ -98,6 +99,7 @@ const ALLOWED_BUSINESS_TYPES = new Set([
   'service_provider',
   'repair_service',
   'mobile_repair',
+  'restaurant',
 ]);
 
 function getDefaultCategoriesForBusinessTypeServer(businessType: string) {
@@ -159,6 +161,7 @@ function getDefaultCategoriesForBusinessTypeServer(businessType: string) {
     case 'service_provider':
     case 'repair_service':
     case 'mobile_repair':
+    case 'restaurant':
       return [];
     case 'other_retail':
       return [
@@ -245,6 +248,9 @@ const ALL_OWNER_PERMISSIONS = [
   'wholesale_pricing', 'wholesale_quotations', 'wholesale_orders', 'wholesale_private_costs',
   'quick_sale', 'quick_udhaar', 'quick_expense',
   'service_jobs', 'service_quotations', 'service_catalog',
+  'restaurant_tables', 'restaurant_qr', 'restaurant_menu', 'restaurant_orders',
+  'restaurant_kitchen', 'restaurant_payments', 'restaurant_whatsapp',
+  'restaurant_reports', 'restaurant_settings',
 ];
 
 async function assertSuperAdmin(uid?: string, email?: string, emailVerified?: boolean, tokenClaims?: Record<string, any>) {
@@ -290,7 +296,7 @@ async function rebuildCustomClaimsForUser(
     const data = docSnap.data();
     if (
       data?.role &&
-      ['shop_owner', 'shop_admin', 'manager', 'shop_staff', 'doctor', 'trainer', 'salesperson'].includes(
+      ['shop_owner', 'shop_admin', 'manager', 'shop_staff', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier'].includes(
         data.role
       )
     ) {
@@ -302,7 +308,7 @@ async function rebuildCustomClaimsForUser(
     if (
       data?.shopId &&
       data?.role &&
-      ['shop_owner', 'shop_admin', 'manager', 'shop_staff', 'doctor', 'trainer', 'salesperson'].includes(
+      ['shop_owner', 'shop_admin', 'manager', 'shop_staff', 'doctor', 'trainer', 'salesperson', 'technician', 'chef', 'waiter', 'cashier'].includes(
         data.role
       )
     ) {
@@ -1172,6 +1178,24 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
         ...cat,
         id: catId,
         shopId,
+      });
+    }
+
+    if (businessType === 'restaurant') {
+      const { settings, tables, tokenDocs } = buildInitialRestaurantDocsAdmin({
+        shopId,
+        name: shopName,
+        contactPhone: ownerPhone,
+        contactEmail: ownerEmail,
+        address,
+        city,
+        count: 10,
+        nowIso,
+      });
+      tx.set(shopRef.collection('restaurantSettings').doc('general'), settings);
+      tables.forEach((tbl, idx) => {
+        tx.set(shopRef.collection('restaurantTables').doc(tbl.id), tbl);
+        tx.set(shopRef.collection('restaurantTableTokens').doc(tokenDocs[idx].id), tokenDocs[idx]);
       });
     }
 
@@ -3085,3 +3109,9 @@ export const onContactMessageWritten = onDocumentWritten(
     }
   }
 );
+
+export {
+  initializeRestaurantTables,
+  onRestaurantOrderCreated,
+  restaurantPaymentWebhook,
+} from './restaurant';

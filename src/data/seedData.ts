@@ -136,6 +136,12 @@ export const BUSINESS_TYPE_OPTIONS: {
     description: 'Device model/IMEI repair tickets, fault notes, spare parts cost & warranty receipts',
     group: 'Service & Vertical SaaS',
   },
+  {
+    value: 'restaurant',
+    label: 'Restaurant, Cafe & Dine-In',
+    description: 'Table QR ordering, digital menu, variants & add-ons, live orders, kitchen display (KDS) & cash/online payments',
+    group: 'Service & Vertical SaaS',
+  },
 ];
 
 export const PRODUCT_UNITS: ProductUnit[] = [
@@ -199,6 +205,7 @@ export function getDefaultCategoriesForBusinessType(
     case 'service_provider':
     case 'repair_service':
     case 'mobile_repair':
+    case 'restaurant':
       return [];
     case 'wholesaler':
     case 'distributor':
@@ -283,6 +290,15 @@ export const ALL_STAFF_PERMISSIONS: { key: StaffPermission; label: string }[] = 
   { key: 'service_catalog', label: 'Service Catalog & Base Rates' },
   { key: 'service_jobs', label: 'Service & Repair Job Cards' },
   { key: 'service_quotations', label: 'Service & Repair Quotations' },
+  { key: 'restaurant_tables', label: 'Restaurant Tables & Floor Setup' },
+  { key: 'restaurant_qr', label: 'Restaurant QR Codes & Printing' },
+  { key: 'restaurant_menu', label: 'Restaurant Digital Menu & Modifiers' },
+  { key: 'restaurant_orders', label: 'Restaurant Live Orders & Receipts' },
+  { key: 'restaurant_kitchen', label: 'Restaurant Kitchen Display (KDS)' },
+  { key: 'restaurant_payments', label: 'Restaurant Payments & Refunds' },
+  { key: 'restaurant_whatsapp', label: 'Restaurant WhatsApp Alerts' },
+  { key: 'restaurant_reports', label: 'Restaurant Sales Reports' },
+  { key: 'restaurant_settings', label: 'Restaurant Settings & Tax' },
 ];
 
 export const FALLBACK_PRODUCT_IMAGE =
@@ -601,6 +617,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       serviceJobsModule: true,
       microVendorModule: true,
       homeSellerModule: true,
+      restaurantModule: true,
       qrAttendance: true,
       automatedReminders: true,
     },
@@ -646,6 +663,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       serviceJobsModule: true,
       microVendorModule: true,
       homeSellerModule: true,
+      restaurantModule: true,
       qrAttendance: false,
       automatedReminders: false,
     },
@@ -691,6 +709,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       serviceJobsModule: true,
       microVendorModule: true,
       homeSellerModule: true,
+      restaurantModule: true,
       qrAttendance: true,
       automatedReminders: false,
     },
@@ -736,6 +755,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       serviceJobsModule: true,
       microVendorModule: true,
       homeSellerModule: true,
+      restaurantModule: true,
       qrAttendance: true,
       automatedReminders: true,
     },
@@ -781,6 +801,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
       serviceJobsModule: true,
       microVendorModule: true,
       homeSellerModule: true,
+      restaurantModule: true,
       qrAttendance: true,
       automatedReminders: true,
     },
