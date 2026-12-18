@@ -373,7 +373,10 @@ export function registerRestaurantRoutes(app: Express, deps: RestaurantRoutesDep
           console.warn('[restaurant/resolve] settings missing/unreadable:', shopId, err?.message || err);
           return null;
         }),
-        restListCollection<RestaurantCategory>(['shops', shopId, 'restaurantCategories']).catch((err) => {
+        restQueryWhereEqual<RestaurantCategory>('restaurantCategories', 'isActive', true, undefined, {
+          parentSegments: ['shops', shopId],
+          limitCount: 200,
+        }).catch((err) => {
           console.warn('[restaurant/resolve] categories read failed:', shopId, err?.message || err);
           return [];
         }),
@@ -384,7 +387,10 @@ export function registerRestaurantRoutes(app: Express, deps: RestaurantRoutesDep
           console.warn('[restaurant/resolve] menu read failed:', shopId, err?.message || err);
           return [];
         }),
-        restListCollection<RestaurantModifierGroup>(['shops', shopId, 'restaurantModifierGroups']).catch((err) => {
+        restQueryWhereEqual<RestaurantModifierGroup>('restaurantModifierGroups', 'isActive', true, undefined, {
+          parentSegments: ['shops', shopId],
+          limitCount: 200,
+        }).catch((err) => {
           console.warn('[restaurant/resolve] modifierGroups read failed:', shopId, err?.message || err);
           return [];
         }),
@@ -567,7 +573,10 @@ export function registerRestaurantRoutes(app: Express, deps: RestaurantRoutesDep
           parentSegments: ['shops', shopId],
           limitCount: 500,
         }),
-        restListCollection<RestaurantModifierGroup>(['shops', shopId, 'restaurantModifierGroups']).catch(() => []),
+        restQueryWhereEqual<RestaurantModifierGroup>('restaurantModifierGroups', 'isActive', true, undefined, {
+          parentSegments: ['shops', shopId],
+          limitCount: 200,
+        }).catch(() => []),
       ]);
 
       const settings: RestaurantSettings =

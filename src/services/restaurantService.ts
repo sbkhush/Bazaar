@@ -176,6 +176,18 @@ export function subscribeRestaurantTables(
   );
 }
 
+export async function getRestaurantTables(shopId: string): Promise<RestaurantTable[]> {
+  const path = `shops/${shopId}/restaurantTables`;
+  try {
+    const snap = await getDocs(query(collection(db, path), limit(500)));
+    return snap.docs
+      .map((d) => ({ ...(d.data() as RestaurantTable), id: d.id }))
+      .sort((a, b) => Number(a.sortOrder ?? 999) - Number(b.sortOrder ?? 999) || a.name.localeCompare(b.name));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
 export function subscribeRestaurantCategories(
   shopId: string,
   onData: (categories: RestaurantCategory[]) => void,
@@ -873,11 +885,20 @@ export async function updateRestaurantOrderStatus(
       headers: await getBearerHeaders(),
       body: JSON.stringify({ shopId, status: nextStatus, reason }),
     });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || 'Failed to update order status.');
-    return json.order as RestaurantOrder;
+    const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+    const isJson = contentType.includes('application/json');
+    if (res.ok && isJson) {
+      const json = await res.json();
+      return json.order as RestaurantOrder;
+    }
+    if (!isJson && (res.status === 404 || res.status === 405 || res.status >= 500)) {
+      throw new ApiClientError(`Non-JSON status ${res.status}`, res.status, true);
+    }
+    const json = isJson ? await res.json().catch(() => ({})) : {};
+    if (!res.ok) throw new Error((json as any)?.error || 'Failed to update order status.');
+    return (json as any).order as RestaurantOrder;
   } catch (err) {
-    if (!(err instanceof ApiClientError && err.isUnconfiguredBackend)) {
+    if (!((err instanceof ApiClientError && err.isUnconfiguredBackend) || err instanceof TypeError)) {
       throw err;
     }
     const nowIso = new Date().toISOString();
@@ -925,11 +946,20 @@ export async function confirmCashPayment(
       headers: await getBearerHeaders(),
       body: JSON.stringify({ shopId, notes }),
     });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || 'Failed to confirm cash payment.');
-    return { payment: json.payment as RestaurantPayment, order: json.order as RestaurantOrder };
+    const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+    const isJson = contentType.includes('application/json');
+    if (res.ok && isJson) {
+      const json = await res.json();
+      return { payment: json.payment as RestaurantPayment, order: json.order as RestaurantOrder };
+    }
+    if (!isJson && (res.status === 404 || res.status === 405 || res.status >= 500)) {
+      throw new ApiClientError(`Non-JSON status ${res.status}`, res.status, true);
+    }
+    const json = isJson ? await res.json().catch(() => ({})) : {};
+    if (!res.ok) throw new Error((json as any)?.error || 'Failed to confirm cash payment.');
+    return { payment: (json as any).payment as RestaurantPayment, order: (json as any).order as RestaurantOrder };
   } catch (err) {
-    if (!(err instanceof ApiClientError && err.isUnconfiguredBackend)) {
+    if (!((err instanceof ApiClientError && err.isUnconfiguredBackend) || err instanceof TypeError)) {
       throw err;
     }
     if (order.paymentStatus === 'paid') throw new Error('Order is already paid.');
@@ -990,11 +1020,20 @@ export async function recordPaymentRefund(
       headers: await getBearerHeaders(),
       body: JSON.stringify({ shopId, reason: cleanReason }),
     });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || 'Failed to record refund.');
-    return json.payment as RestaurantPayment;
+    const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+    const isJson = contentType.includes('application/json');
+    if (res.ok && isJson) {
+      const json = await res.json();
+      return json.payment as RestaurantPayment;
+    }
+    if (!isJson && (res.status === 404 || res.status === 405 || res.status >= 500)) {
+      throw new ApiClientError(`Non-JSON status ${res.status}`, res.status, true);
+    }
+    const json = isJson ? await res.json().catch(() => ({})) : {};
+    if (!res.ok) throw new Error((json as any)?.error || 'Failed to record refund.');
+    return (json as any).payment as RestaurantPayment;
   } catch (err) {
-    if (!(err instanceof ApiClientError && err.isUnconfiguredBackend)) {
+    if (!((err instanceof ApiClientError && err.isUnconfiguredBackend) || err instanceof TypeError)) {
       throw err;
     }
     const nowIso = new Date().toISOString();
@@ -1314,11 +1353,19 @@ async function resolvePublicRestaurantFromFirestore(
 
   const [settingsRes, catsRes, menuRes, modsRes] = await Promise.allSettled([
     getDoc(doc(db, 'shops', shopId, 'restaurantSettings', 'general')),
-    getDocs(query(collection(db, 'shops', shopId, 'restaurantCategories'), limit(200))),
+    getDocs(
+      query(collection(db, 'shops', shopId, 'restaurantCategories'), where('isActive', '==', true), limit(200))
+    ),
     getDocs(
       query(collection(db, 'shops', shopId, 'restaurantMenu'), where('isActive', '==', true), limit(500))
     ),
-    getDocs(query(collection(db, 'shops', shopId, 'restaurantModifierGroups'), limit(200))),
+    getDocs(
+      query(
+        collection(db, 'shops', shopId, 'restaurantModifierGroups'),
+        where('isActive', '==', true),
+        limit(200)
+      )
+    ),
   ]);
 
   if (settingsRes.status === 'rejected') {
@@ -1511,157 +1558,204 @@ export async function submitPublicRestaurantOrder(params: {
   whatsappClickToChatUrl?: string;
   duplicate?: boolean;
 }> {
+  let shouldFallbackToFirestore = false;
+  let apiErrorDetail: unknown = null;
+
   try {
     const res = await apiFetch('/api/restaurant/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
     });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || 'Could not place order.');
-    return json;
+    const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+    const isJson = contentType.includes('application/json');
+
+    if (res.ok && isJson) {
+      return await res.json();
+    }
+
+    if (!isJson && (res.status === 404 || res.status === 405 || res.status >= 500)) {
+      shouldFallbackToFirestore = true;
+      apiErrorDetail = new Error(`Non-JSON response (${res.status}) from restaurant orders API`);
+    } else if (isJson) {
+      const json = await res.json().catch(() => ({}));
+      const msg = String((json as any)?.error || 'Could not place order.');
+      // Do NOT mask genuine validation/conflict/auth/rate-limit JSON errors from a live backend
+      if (res.status >= 500 && !msg) {
+        shouldFallbackToFirestore = true;
+        apiErrorDetail = new Error(`Orders API server error (${res.status})`);
+      } else {
+        throw new Error(msg);
+      }
+    } else {
+      shouldFallbackToFirestore = true;
+      apiErrorDetail = new Error(`Unexpected orders API response (${res.status})`);
+    }
   } catch (err) {
-    if (!(err instanceof ApiClientError && err.isUnconfiguredBackend)) {
+    if (
+      (err instanceof ApiClientError && err.isUnconfiguredBackend) ||
+      err instanceof TypeError
+    ) {
+      shouldFallbackToFirestore = true;
+      apiErrorDetail = err;
+    } else {
       throw err;
     }
-    if (params.paymentMethod === 'online') {
-      throw new Error('Online payments require a connected server backend. Please pay by Cash.');
-    }
-    const { shopId, shopPublic } = await resolveShopIdPublicFirestore(params.shopSlug);
-    const idemHash = await sha256HexBrowser(params.idempotencyKey);
-    const idemDocId = `idem_${idemHash}`;
-    const existingIdem = await getDoc(doc(db, 'shops', shopId, 'restaurantOrderIdempotency', idemDocId));
-    if (existingIdem.exists()) {
-      const idata = existingIdem.data() || {};
-      const trkSnap = await getDoc(
-        doc(db, 'shops', shopId, 'restaurantOrderTracking', String(idata.trackingId))
-      );
-      return {
-        orderId: String(idata.orderId),
-        orderNumber: String(idata.orderNumber),
-        trackingId: String(idata.trackingId),
-        tracking: trkSnap.data() as RestaurantOrderTrackingPublic,
-        duplicate: true,
-      };
-    }
-
-    const tokenHash = await sha256HexBrowser(params.tableToken);
-    const tokenSnap = await getDoc(
-      doc(db, 'shops', shopId, 'restaurantTableTokens', formatRestaurantTokenDocId(tokenHash))
-    );
-    if (!tokenSnap.exists()) throw new Error('Invalid or expired table QR code.');
-    const tokenDoc = tokenSnap.data() as RestaurantTablePublicToken;
-    if (tokenDoc.isActive === false) throw new Error(`${tokenDoc.tableName} is inactive.`);
-
-    const [settingsSnap, menuSnap, modsSnap] = await Promise.all([
-      getDoc(doc(db, 'shops', shopId, 'restaurantSettings', 'general')),
-      getDocs(
-        query(collection(db, 'shops', shopId, 'restaurantMenu'), where('isActive', '==', true), limit(500))
-      ),
-      getDocs(query(collection(db, 'shops', shopId, 'restaurantModifierGroups'), limit(200))),
-    ]);
-    const settings: RestaurantSettings = settingsSnap.exists()
-      ? (settingsSnap.data() as RestaurantSettings)
-      : buildDefaultRestaurantSettings({ shopId, name: String(shopPublic.name || 'Restaurant') });
-    if (settings.isAcceptingOrders === false) {
-      throw new Error('This restaurant is not accepting orders right now.');
-    }
-
-    const menuItemsById = new Map<string, RestaurantMenuItem>();
-    menuSnap.docs.forEach((d) => menuItemsById.set(d.id, { ...(d.data() as RestaurantMenuItem), id: d.id }));
-    const modifierGroupsById = new Map<string, RestaurantModifierGroup>();
-    modsSnap.docs.forEach((d) =>
-      modifierGroupsById.set(d.id, { ...(d.data() as RestaurantModifierGroup), id: d.id })
-    );
-
-    const calculated = calculateAuthoritativeRestaurantOrder({
-      requestedLines: params.items,
-      menuItemsById,
-      modifierGroupsById,
-      settings,
-    });
-
-    const nowIso = new Date().toISOString();
-    const orderId = `ord_${Date.now()}_${generateSecureQrToken(4)}`;
-    const orderNumber = generateOrderNumber('ORD');
-    const trackingToken = generateSecureQrToken(24);
-    const trackingTokenHash = await sha256HexBrowser(trackingToken);
-    const trackingId = formatRestaurantTrackingDocId(trackingTokenHash);
-    const cleanName = sanitizeRestaurantText(params.customerName, 120);
-    const cleanPhone = sanitizeRestaurantText(params.customerPhone || '', 30);
-    const cleanNotes = sanitizeRestaurantText(params.notes || '', 500);
-
-    const orderDoc: RestaurantOrder = stripUndefinedDeep({
-      id: orderId,
-      shopId,
-      shopSlug: String(shopPublic.slug || params.shopSlug),
-      orderNumber,
-      idempotencyKey: params.idempotencyKey,
-      trackingId,
-      trackingTokenHash,
-      tableId: tokenDoc.tableId,
-      tableName: tokenDoc.tableName,
-      tableSlug: tokenDoc.tableSlug,
-      customerName: cleanName,
-      customerPhone: cleanPhone || undefined,
-      notes: cleanNotes || undefined,
-      items: calculated.items,
-      subtotal: calculated.subtotal,
-      discountType: calculated.discountType,
-      discountValue: calculated.discountValue,
-      discountAmount: calculated.discountAmount,
-      discountLabel: calculated.discountLabel,
-      taxRatePercent: calculated.taxRatePercent,
-      taxAmount: calculated.taxAmount,
-      serviceChargePercent: calculated.serviceChargePercent,
-      serviceChargeAmount: calculated.serviceChargeAmount,
-      total: calculated.total,
-      currency: 'PKR',
-      status: 'new',
-      paymentMethod: 'cash',
-      paymentProvider: 'cash',
-      paymentStatus: 'unpaid',
-      statusHistory: [{ status: 'new', at: nowIso, actor: 'customer', note: `Placed from ${tokenDoc.tableName}` }],
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    });
-    const trackingDoc = buildTrackingDoc(orderDoc, settings.estimatedPrepMinutes);
-    const notifId = `ntf_rord_${orderId}`;
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'shops', shopId, 'restaurantOrders', orderId), orderDoc);
-    batch.set(doc(db, 'shops', shopId, 'restaurantOrderTracking', trackingId), trackingDoc);
-    batch.set(doc(db, 'shops', shopId, 'notifications', notifId), {
-      id: notifId,
-      title: `New Table Order ${orderNumber}`,
-      message: `${tokenDoc.tableName} · ${cleanName} · Rs. ${Math.round(calculated.total).toLocaleString('en-PK')}`.slice(
-        0,
-        240
-      ),
-      type: 'order',
-      isRead: false,
-      link: '/dashboard/restaurant/orders',
-      createdAt: nowIso,
-    });
-    batch.set(doc(db, 'shops', shopId, 'restaurantOrderIdempotency', idemDocId), {
-      id: idemDocId,
-      shopId,
-      orderId,
-      orderNumber,
-      trackingId,
-      createdAt: nowIso,
-    });
-    await batch.commit();
-
-    const whatsappClickToChatUrl =
-      settings.whatsappFallbackEnabled && settings.whatsappOrderNumber
-        ? buildWhatsAppClickToChatUrl(
-            settings.whatsappOrderNumber,
-            formatRestaurantOrderWhatsAppMessage(orderDoc, settings.name, 'new')
-          )
-        : undefined;
-
-    return { orderId, orderNumber, trackingId, trackingToken, tracking: trackingDoc, whatsappClickToChatUrl };
   }
+
+  if (!shouldFallbackToFirestore) {
+    throw new Error('Could not place order. Please try again.');
+  }
+
+  console.warn('[RestaurantOrder] Falling back to authorized Firestore order placement:', apiErrorDetail);
+
+  if (params.paymentMethod === 'online') {
+    throw new Error('Online payments require a connected server backend. Please pay by Cash.');
+  }
+
+  const { shopId, shopPublic } = await resolveShopIdPublicFirestore(params.shopSlug);
+  const idemHash = await sha256HexBrowser(params.idempotencyKey);
+  const idemDocId = `idem_${idemHash}`;
+  const existingIdem = await getDoc(doc(db, 'shops', shopId, 'restaurantOrderIdempotency', idemDocId));
+  if (existingIdem.exists()) {
+    const idata = existingIdem.data() || {};
+    const trkSnap = await getDoc(
+      doc(db, 'shops', shopId, 'restaurantOrderTracking', String(idata.trackingId))
+    );
+    return {
+      orderId: String(idata.orderId),
+      orderNumber: String(idata.orderNumber),
+      trackingId: String(idata.trackingId),
+      tracking: trkSnap.data() as RestaurantOrderTrackingPublic,
+      duplicate: true,
+    };
+  }
+
+  const tokenHash = await sha256HexBrowser(params.tableToken);
+  const tokenSnap = await getDoc(
+    doc(db, 'shops', shopId, 'restaurantTableTokens', formatRestaurantTokenDocId(tokenHash))
+  );
+  if (!tokenSnap.exists()) throw new Error('Invalid or expired table QR code.');
+  const tokenDoc = tokenSnap.data() as RestaurantTablePublicToken;
+  if (params.tableSlug && tokenDoc.tableSlug !== sanitizeRestaurantSlug(params.tableSlug, tokenDoc.tableSlug)) {
+    throw new Error('This QR code does not match the selected table.');
+  }
+  if (tokenDoc.isActive === false) throw new Error(`${tokenDoc.tableName} is currently inactive.`);
+
+  const [settingsSnap, menuSnap, modsSnap] = await Promise.all([
+    getDoc(doc(db, 'shops', shopId, 'restaurantSettings', 'general')),
+    getDocs(
+      query(collection(db, 'shops', shopId, 'restaurantMenu'), where('isActive', '==', true), limit(500))
+    ),
+    getDocs(
+      query(
+        collection(db, 'shops', shopId, 'restaurantModifierGroups'),
+        where('isActive', '==', true),
+        limit(200)
+      )
+    ),
+  ]);
+  const settings: RestaurantSettings = settingsSnap.exists()
+    ? (settingsSnap.data() as RestaurantSettings)
+    : buildDefaultRestaurantSettings({ shopId, name: String(shopPublic.name || 'Restaurant') });
+  if (settings.isAcceptingOrders === false) {
+    throw new Error('This restaurant is not accepting orders right now.');
+  }
+
+  const menuItemsById = new Map<string, RestaurantMenuItem>();
+  menuSnap.docs.forEach((d) => menuItemsById.set(d.id, { ...(d.data() as RestaurantMenuItem), id: d.id }));
+  const modifierGroupsById = new Map<string, RestaurantModifierGroup>();
+  modsSnap.docs.forEach((d) =>
+    modifierGroupsById.set(d.id, { ...(d.data() as RestaurantModifierGroup), id: d.id })
+  );
+
+  const calculated = calculateAuthoritativeRestaurantOrder({
+    requestedLines: params.items,
+    menuItemsById,
+    modifierGroupsById,
+    settings,
+  });
+
+  const nowIso = new Date().toISOString();
+  const orderId = `ord_${Date.now()}_${generateSecureQrToken(4)}`;
+  const orderNumber = generateOrderNumber('ORD');
+  const trackingToken = generateSecureQrToken(24);
+  const trackingTokenHash = await sha256HexBrowser(trackingToken);
+  const trackingId = formatRestaurantTrackingDocId(trackingTokenHash);
+  const cleanName = sanitizeRestaurantText(params.customerName, 120);
+  const cleanPhone = sanitizeRestaurantText(params.customerPhone || '', 30);
+  const cleanNotes = sanitizeRestaurantText(params.notes || '', 500);
+
+  const orderDoc: RestaurantOrder = stripUndefinedDeep({
+    id: orderId,
+    shopId,
+    shopSlug: String(shopPublic.slug || params.shopSlug),
+    orderNumber,
+    idempotencyKey: params.idempotencyKey,
+    trackingId,
+    trackingTokenHash,
+    tableId: tokenDoc.tableId,
+    tableName: tokenDoc.tableName,
+    tableSlug: tokenDoc.tableSlug,
+    customerName: cleanName,
+    customerPhone: cleanPhone || undefined,
+    notes: cleanNotes || undefined,
+    items: calculated.items,
+    subtotal: calculated.subtotal,
+    discountType: calculated.discountType,
+    discountValue: calculated.discountValue,
+    discountAmount: calculated.discountAmount,
+    discountLabel: calculated.discountLabel,
+    taxRatePercent: calculated.taxRatePercent,
+    taxAmount: calculated.taxAmount,
+    serviceChargePercent: calculated.serviceChargePercent,
+    serviceChargeAmount: calculated.serviceChargeAmount,
+    total: calculated.total,
+    currency: 'PKR',
+    status: 'new',
+    paymentMethod: 'cash',
+    paymentProvider: 'cash',
+    paymentStatus: 'unpaid',
+    statusHistory: [{ status: 'new', at: nowIso, actor: 'customer', note: `Placed from ${tokenDoc.tableName}` }],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+  const trackingDoc = buildTrackingDoc(orderDoc, settings.estimatedPrepMinutes);
+  const notifId = `ntf_rord_${orderId}`;
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'shops', shopId, 'restaurantOrders', orderId), orderDoc);
+  batch.set(doc(db, 'shops', shopId, 'restaurantOrderTracking', trackingId), trackingDoc);
+  batch.set(doc(db, 'shops', shopId, 'notifications', notifId), {
+    id: notifId,
+    title: `New Table Order ${orderNumber}`,
+    message: `${tokenDoc.tableName} · ${cleanName} · Rs. ${Math.round(calculated.total).toLocaleString('en-PK')}`.slice(
+      0,
+      240
+    ),
+    type: 'order',
+    isRead: false,
+    link: '/dashboard/restaurant/orders',
+    createdAt: nowIso,
+  });
+  batch.set(doc(db, 'shops', shopId, 'restaurantOrderIdempotency', idemDocId), {
+    id: idemDocId,
+    shopId,
+    orderId,
+    orderNumber,
+    trackingId,
+    createdAt: nowIso,
+  });
+  await batch.commit();
+
+  const whatsappClickToChatUrl =
+    settings.whatsappFallbackEnabled && settings.whatsappOrderNumber
+      ? buildWhatsAppClickToChatUrl(
+          settings.whatsappOrderNumber,
+          formatRestaurantOrderWhatsAppMessage(orderDoc, settings.name, 'new')
+        )
+      : undefined;
+
+  return { orderId, orderNumber, trackingId, trackingToken, tracking: trackingDoc, whatsappClickToChatUrl };
 }
 
 export async function createOnlineSession(params: {
@@ -1696,25 +1790,48 @@ export async function trackPublicRestaurantOrder(
   const qs = new URLSearchParams({ shopSlug, orderId });
   if (isTrackingId) qs.set('trackingId', tokenOrTrackingId);
   else qs.set('token', tokenOrTrackingId);
+
+  let shouldFallbackToFirestore = false;
   try {
     const res = await apiFetch(`/api/restaurant/orders/track?${qs.toString()}`);
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json?.error || 'Order not found.');
-    return json.tracking as RestaurantOrderTrackingPublic;
+    const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+    const isJson = contentType.includes('application/json');
+    if (res.ok && isJson) {
+      const json = await res.json();
+      return json.tracking as RestaurantOrderTrackingPublic;
+    }
+    if (!isJson && (res.status === 404 || res.status === 405 || res.status >= 500)) {
+      shouldFallbackToFirestore = true;
+    } else if (isJson) {
+      const json = await res.json().catch(() => ({}));
+      throw new Error(json?.error || 'Order not found.');
+    } else {
+      shouldFallbackToFirestore = true;
+    }
   } catch (err) {
-    if (!(err instanceof ApiClientError && err.isUnconfiguredBackend)) {
+    if (
+      (err instanceof ApiClientError && err.isUnconfiguredBackend) ||
+      err instanceof TypeError
+    ) {
+      shouldFallbackToFirestore = true;
+    } else {
       throw err;
     }
-    const { shopId } = await resolveShopIdPublicFirestore(shopSlug);
-    const trackingId = isTrackingId
-      ? tokenOrTrackingId
-      : formatRestaurantTrackingDocId(await sha256HexBrowser(tokenOrTrackingId));
-    const snap = await getDoc(doc(db, 'shops', shopId, 'restaurantOrderTracking', trackingId));
-    if (!snap.exists()) throw new Error('Order tracking record not found.');
-    const data = snap.data() as RestaurantOrderTrackingPublic;
-    if (orderId && data.orderId !== orderId) throw new Error('Order tracking token does not match this order.');
-    return data;
   }
+
+  if (!shouldFallbackToFirestore) {
+    throw new Error('Order tracking record not found.');
+  }
+
+  const { shopId } = await resolveShopIdPublicFirestore(shopSlug);
+  const trackingId = isTrackingId
+    ? tokenOrTrackingId
+    : formatRestaurantTrackingDocId(await sha256HexBrowser(tokenOrTrackingId));
+  const snap = await getDoc(doc(db, 'shops', shopId, 'restaurantOrderTracking', trackingId));
+  if (!snap.exists()) throw new Error('Order tracking record not found.');
+  const data = snap.data() as RestaurantOrderTrackingPublic;
+  if (orderId && data.orderId !== orderId) throw new Error('Order tracking token does not match this order.');
+  return data;
 }
 
 // ============================================================================

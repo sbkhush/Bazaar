@@ -5,8 +5,17 @@ import { describe, expect, it } from 'vitest';
 import { ALL_INDUSTRY_META, getIndustryPublicPrefix } from '../src/config/industryConfig';
 import { BUSINESS_TYPE_OPTIONS, DEFAULT_SUBSCRIPTION_PLANS, getDefaultCategoriesForBusinessType } from '../src/data/seedData';
 import { checkFeatureEntitlement } from '../src/services/entitlementService';
+import { buildApiUrl, parseValidApiBaseUrl } from '../src/utils/apiClient';
+import {
+  RESTAURANT_THEMES,
+  RESTAURANT_THEME_ORDER,
+  pickReadableTextColor,
+  resolveRestaurantTheme,
+} from '../src/config/restaurantThemes';
 import {
   ALL_RESTAURANT_PERMISSIONS,
+  DEFAULT_INITIAL_TABLE_COUNT,
+  DEFAULT_RESTAURANT_MAX_TABLES,
   buildDefaultRestaurantSettings,
   buildInitialRestaurantTables,
   buildRestaurantMenuUrl,
@@ -593,16 +602,18 @@ describe('SB Khush — Restaurant Digital Ordering Module', () => {
     expect(url.startsWith('https://wa.me/923001234567?text=')).toBe(true);
   });
 
-  // 19. Super Admin config & entitlement checks
-  it('clamps maxTables between 1 and 500 and honors Super Admin enabled toggle in entitlements', () => {
+  // 19. Super Admin config & entitlement checks (no hardcoded 10-table permanent lock)
+  it('defaults maxTables to 500 dynamically while honoring explicit Super Admin limits and enabled toggle', () => {
+    expect(DEFAULT_INITIAL_TABLE_COUNT).toBe(10);
+    expect(DEFAULT_RESTAURANT_MAX_TABLES).toBe(500);
     expect(getEffectiveRestaurantAdminConfig(null)).toMatchObject({
       enabled: true,
-      maxTables: 10,
+      maxTables: 500,
       onlinePaymentsEnabled: false,
       whatsappEnabled: true,
     });
     expect(getEffectiveRestaurantAdminConfig({ maxTables: 9999 }).maxTables).toBe(500);
-    expect(getEffectiveRestaurantAdminConfig({ maxTables: 0 }).maxTables).toBe(10);
+    expect(getEffectiveRestaurantAdminConfig({ maxTables: 0 }).maxTables).toBe(500);
     expect(getEffectiveRestaurantAdminConfig({ maxTables: 25, onlinePaymentsEnabled: true })).toMatchObject({
       maxTables: 25,
       onlinePaymentsEnabled: true,
@@ -738,6 +749,143 @@ describe('SB Khush — Restaurant Digital Ordering Module', () => {
     expect(dashCtx).toContain('settledShopId');
     expect(dashCtx).toContain('workspaceLoadSeqRef');
     expect(dashCtx).toContain('isTransitioningShop');
+  });
+
+  // 25. API base URL validation rejects CLI commands and malformed strings
+  it('rejects CLI commands and malformed VITE_API_BASE_URL values so relative routes are never broken', () => {
+    const cli = parseValidApiBaseUrl('firebase functions:secrets:set CNIC_HMAC_SECRET --project primeval-objective-t8chg');
+    expect(cli.url).toBe('');
+    expect(cli.warning).toBeTruthy();
+
+    expect(parseValidApiBaseUrl('').url).toBe('');
+    expect(parseValidApiBaseUrl('api.sbkhush.com').url).toBe('');
+    expect(parseValidApiBaseUrl('/relative/api').url).toBe('');
+    expect(parseValidApiBaseUrl('javascript:alert(1)').url).toBe('');
+    expect(parseValidApiBaseUrl('https://api.sbkhush.com/').url).toBe('https://api.sbkhush.com');
+    expect(parseValidApiBaseUrl('http://localhost:3000').url).toBe('http://localhost:3000');
+
+    expect(
+      buildApiUrl('/api/restaurant/orders', 'firebase functions:secrets:set CNIC_HMAC_SECRET --project primeval-objective-t8chg')
+    ).toBe('/api/restaurant/orders');
+    expect(buildApiUrl('/api/restaurant/orders', 'https://api.sbkhush.com/')).toBe(
+      'https://api.sbkhush.com/api/restaurant/orders'
+    );
+  });
+
+  // 26. Dynamic table scaling beyond 10 (10 -> 11 -> 12 -> 20)
+  it('supports creating 11th, 12th, and 20th+ tables with unique IDs, slugs, and QR tokens', () => {
+    const initial10 = buildInitialRestaurantTables({
+      shopId: 'rest_scale',
+      count: 10,
+      generateToken: (i) => `tok_${i}_${'a'.repeat(24)}`,
+      hashToken: (tok) => sha256(tok),
+    });
+    expect(initial10.length).toBe(10);
+
+    const existingSlugs = new Set(initial10.map((t) => t.slug));
+    const expanded20 = buildInitialRestaurantTables({
+      shopId: 'rest_scale',
+      count: 20,
+      existingSlugs,
+      generateToken: (i) => `tok_${i}_${'b'.repeat(24)}`,
+      hashToken: (tok) => sha256(tok),
+    });
+    expect(expanded20.length).toBe(10);
+    expect(expanded20[0].name).toBe('Table 11');
+    expect(expanded20[1].name).toBe('Table 12');
+    expect(expanded20[9].name).toBe('Table 20');
+
+    const combined = [...initial10, ...expanded20];
+    expect(new Set(combined.map((t) => t.id)).size).toBe(20);
+    expect(new Set(combined.map((t) => t.slug)).size).toBe(20);
+    expect(new Set(combined.map((t) => t.qrToken)).size).toBe(20);
+    expect(new Set(combined.map((t) => t.qrTokenHash)).size).toBe(20);
+
+    const tablesPage = fs.readFileSync(
+      path.join(WORKSPACE_ROOT, 'src/dashboard/restaurant/RestaurantTablesAndQrPages.tsx'),
+      'utf-8'
+    );
+    expect(tablesPage).toContain('handleRefresh');
+    expect(tablesPage).toContain('setQrPreviewTarget');
+    expect(tablesPage).toContain('setHistoryTarget');
+    expect(tablesPage).toContain('statusFilter');
+    expect(tablesPage).toContain('searchTerm');
+  });
+
+  // 27. All 8 restaurant storefront themes resolve independently with accessible contrast
+  it('resolves all 8 restaurant public themes independently with readable contrast and custom overrides', () => {
+    expect(RESTAURANT_THEME_ORDER).toEqual([
+      'pakistani',
+      'fast_food',
+      'bbq',
+      'chinese',
+      'cafe',
+      'fine_dining',
+      'bakery_desserts',
+      'custom',
+    ]);
+
+    for (const id of RESTAURANT_THEME_ORDER) {
+      const resolved = resolveRestaurantTheme({ themeId: id });
+      expect(resolved.id).toBe(id);
+      expect(resolved.name.length).toBeGreaterThan(2);
+      expect(resolved.primaryColor).toMatch(/^#[0-9A-F]{6}$/);
+      expect(RESTAURANT_THEMES[id].displayFont.length).toBeGreaterThan(2);
+    }
+
+    const bbq = resolveRestaurantTheme({ themeId: 'bbq' });
+    expect(bbq.isDark).toBe(true);
+    expect(bbq.textPrimary.toUpperCase()).not.toBe(bbq.pageBg.toUpperCase());
+
+    const custom = resolveRestaurantTheme({
+      themeId: 'custom',
+      primaryColor: '#ffdd00',
+      themeAccentColor: '#1e3a8a',
+      themeLayout: 'compact',
+      themeTagline: 'Hand-spun desserts nightly',
+    });
+    expect(custom.primaryColor).toBe('#FFDD00');
+    expect(custom.primaryTextColor).toBe('#0F172A');
+    expect(pickReadableTextColor('#065F46')).toBe('#FFFFFF');
+    expect(custom.layout).toBe('compact');
+    expect(custom.tagline).toBe('Hand-spun desserts nightly');
+
+    // Unknown themeId falls back safely to pakistani
+    expect(resolveRestaurantTheme({ themeId: 'nonexistent' as any }).id).toBe('pakistani');
+
+    const settingsPage = fs.readFileSync(
+      path.join(WORKSPACE_ROOT, 'src/dashboard/restaurant/RestaurantSettingsPage.tsx'),
+      'utf-8'
+    );
+    expect(settingsPage).toContain('Public Storefront Theme');
+    expect(settingsPage).toContain('Live Preview (before saving)');
+  });
+
+  // 28. Order submission fallback, table-slug match & retry error UI
+  it('enforces resilient Firestore order fallback, tableSlug matching, and inline checkout error retry UI', () => {
+    const svc = fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/services/restaurantService.ts'), 'utf-8');
+    expect(svc).toContain('This QR code does not match the selected table.');
+    expect(svc).toContain('[RestaurantOrder] Falling back to authorized Firestore order placement:');
+    expect(svc).toContain('err instanceof TypeError');
+
+    const page = fs.readFileSync(
+      path.join(WORKSPACE_ROOT, 'src/pages/RestaurantPublicStorefrontPage.tsx'),
+      'utf-8'
+    );
+    expect(page).toContain('orderSubmitError');
+    expect(page).toContain('Retry Placing Order');
+    expect(page).toContain('resolveRestaurantTheme');
+  });
+
+  // 29. App Check optional key guard & invitation reachability fallback
+  it('guards optional App Check initialization and preserves invitation CORS fallthrough', () => {
+    const fbCfg = fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/firebase/config.ts'), 'utf-8');
+    expect(fbCfg).toContain('isValidRecaptchaSiteKey');
+    expect(fbCfg).toContain('Firebase App Check is optional and was skipped');
+
+    const platSvc = fs.readFileSync(path.join(WORKSPACE_ROOT, 'src/services/platformService.ts'), 'utf-8');
+    expect(platSvc).toContain('isCloudFunctionReachabilityError');
+    expect(platSvc).toContain('/fetch|cors|network|failed to fetch/i');
   });
 });
 

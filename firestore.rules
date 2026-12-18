@@ -1312,7 +1312,8 @@ service cloud.firestore {
       }
 
       match /restaurantCategories/{categoryId} {
-        allow read: if true;
+        allow get: if isValidId(categoryId) && (('isActive' in resource.data && resource.data.isActive == true) || isShopMember(shopId));
+        allow list: if ('isActive' in resource.data && resource.data.isActive == true) || isShopMember(shopId);
         allow create, update, delete: if isValidId(categoryId) &&
           isShopOperationalForWrite(shopId) &&
           hasAnyShopPerm(['restaurant_menu', 'categories']);
@@ -1327,7 +1328,8 @@ service cloud.firestore {
       }
 
       match /restaurantModifierGroups/{groupId} {
-        allow read: if true;
+        allow get: if isValidId(groupId) && (('isActive' in resource.data && resource.data.isActive == true) || isShopMember(shopId));
+        allow list: if ('isActive' in resource.data && resource.data.isActive == true) || isShopMember(shopId);
         allow create, update, delete: if isValidId(groupId) &&
           isShopOperationalForWrite(shopId) &&
           hasAnyShopPerm(['restaurant_menu', 'products']);

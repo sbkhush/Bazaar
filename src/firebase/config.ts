@@ -48,14 +48,19 @@ export function markCloudFunctionsUnavailable(): void {
   cloudFunctionsUnavailable = true;
 }
 
+let appCheckWarningLogged = false;
+
 function initOptionalAppCheck() {
   if (appCheckInitialized || typeof window === 'undefined') return;
   const siteKey = String(import.meta.env?.VITE_FIREBASE_APP_CHECK_SITE_KEY || '').trim();
   if (!siteKey) return;
   if (!isValidRecaptchaSiteKey(siteKey)) {
-    console.warn(
-      'Skipping Firebase App Check initialization: VITE_FIREBASE_APP_CHECK_SITE_KEY is not a valid reCAPTCHA v3 site key.'
-    );
+    if (!appCheckWarningLogged) {
+      appCheckWarningLogged = true;
+      console.warn(
+        'Firebase App Check is optional and was skipped because VITE_FIREBASE_APP_CHECK_SITE_KEY is not a valid reCAPTCHA v3 site key (expected a key starting with "6L"). Core Auth and Firestore remain active.'
+      );
+    }
     return;
   }
 

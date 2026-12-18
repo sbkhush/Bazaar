@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Loader2, Save, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Loader2, Save, ShieldCheck, AlertTriangle, Palette, Check } from 'lucide-react';
 import { useDashboard } from '../DashboardContext';
 import { useToast } from '../../components/common/Toast';
 import { ImageUploader } from '../../components/common/ImageUploader';
@@ -10,7 +10,18 @@ import {
   computeRestaurantSummaryTotals,
   getEffectiveRestaurantAdminConfig,
 } from '../../utils/restaurantDomain';
-import type { RestaurantDiscountType, RestaurantSettings } from '../../types/restaurant';
+import {
+  RESTAURANT_THEMES,
+  RESTAURANT_THEME_ORDER,
+  resolveRestaurantTheme,
+} from '../../config/restaurantThemes';
+import { RESTAURANT_THEME_DEFAULT_BANNERS } from '../../config/restaurantThemeBanners';
+import type {
+  RestaurantDiscountType,
+  RestaurantSettings,
+  RestaurantThemeId,
+  RestaurantThemeLayout,
+} from '../../types/restaurant';
 
 export const RestaurantSettingsPage: React.FC = () => {
   const { shopId, shop, isReadOnly, hasPermission } = useDashboard();
@@ -68,6 +79,10 @@ export const RestaurantSettingsPage: React.FC = () => {
       serviceChargePercent: form.serviceChargePercent,
     });
   }, [form]);
+
+  const previewTheme = useMemo(() => resolveRestaurantTheme(form), [form]);
+  const previewBanner =
+    form?.bannerUrl || RESTAURANT_THEME_DEFAULT_BANNERS[previewTheme.id] || '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -222,6 +237,269 @@ export const RestaurantSettingsPage: React.FC = () => {
               placeholder="Thank you for dining with us!"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#065F46]/20 focus:border-[#065F46]"
             />
+          </div>
+        </div>
+      </section>
+
+      {/* Storefront Theme & Appearance */}
+      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+              <Palette className="w-4 h-4 text-[#065F46]" />
+              Public Storefront Theme
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Applies only to your customer QR menu &amp; storefront. Your merchant dashboard stays unchanged.
+            </p>
+          </div>
+          <span className="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1">
+            Active: {previewTheme.name}
+          </span>
+        </div>
+
+        {/* 8 Theme Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {RESTAURANT_THEME_ORDER.map((id) => {
+            const themeDef = RESTAURANT_THEMES[id];
+            const selected = (form.themeId || 'pakistani') === id;
+            const thumb = RESTAURANT_THEME_DEFAULT_BANNERS[id];
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={!canManage}
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    themeId: id as RestaurantThemeId,
+                    themeLayout: form.themeLayout || themeDef.defaultLayout,
+                    primaryColor:
+                      id === 'custom' ? form.primaryColor || '#065F46' : themeDef.primaryColor,
+                    themeAccentColor:
+                      id === 'custom'
+                        ? form.themeAccentColor || '#0F766E'
+                        : themeDef.accentColor,
+                  })
+                }
+                className={`group text-left rounded-xl border transition overflow-hidden flex flex-col disabled:opacity-60 ${
+                  selected
+                    ? 'border-[#065F46] ring-2 ring-[#065F46]/25 bg-emerald-50/30'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
+                }`}
+              >
+                <div
+                  className="h-16 w-full relative overflow-hidden"
+                  style={{ backgroundColor: themeDef.headerBg }}
+                >
+                  {thumb && (
+                    <img
+                      src={thumb}
+                      alt={themeDef.name}
+                      className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
+                    />
+                  )}
+                  <div
+                    className="absolute inset-0"
+                    style={{ background: themeDef.headerOverlayGradient }}
+                  />
+                  {selected && (
+                    <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-white text-[#065F46] flex items-center justify-center shadow">
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                  )}
+                  <div className="absolute bottom-1.5 left-2.5 flex items-center gap-1">
+                    {themeDef.previewSwatches.map((hex, i) => (
+                      <span
+                        key={i}
+                        className="w-3 h-3 rounded-full border border-white/60"
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div className="p-2.5 space-y-0.5 flex-1">
+                  <p className="text-xs font-bold text-slate-900">{themeDef.name}</p>
+                  <p className="text-[11px] text-slate-500 leading-snug">{themeDef.subtitle}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Layout, Tagline & Custom Brand Colors */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">Menu Layout Style</label>
+            <select
+              disabled={!canManage}
+              value={form.themeLayout || previewTheme.defaultLayout}
+              onChange={(e) =>
+                setForm({ ...form, themeLayout: e.target.value as RestaurantThemeLayout })
+              }
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white disabled:bg-slate-50"
+            >
+              <option value="grid">Modern Cards Grid</option>
+              <option value="editorial">Editorial Menu List</option>
+              <option value="compact">Compact Fast Browse</option>
+            </select>
+          </div>
+          <div className="sm:col-span-1 lg:col-span-2">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Storefront Tagline (optional)
+            </label>
+            <input
+              type="text"
+              maxLength={120}
+              disabled={!canManage}
+              value={form.themeTagline || ''}
+              onChange={(e) => setForm({ ...form, themeTagline: e.target.value })}
+              placeholder={previewTheme.defaultTagline}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-50"
+            />
+          </div>
+        </div>
+
+        {(form.themeId || 'pakistani') === 'custom' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Primary Color</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  disabled={!canManage}
+                  value={form.primaryColor || '#065F46'}
+                  onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                  className="w-10 h-9 rounded border border-slate-300 cursor-pointer bg-white"
+                />
+                <input
+                  type="text"
+                  maxLength={7}
+                  disabled={!canManage}
+                  value={form.primaryColor || '#065F46'}
+                  onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
+                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono bg-white"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Accent Color</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  disabled={!canManage}
+                  value={form.themeAccentColor || '#0F766E'}
+                  onChange={(e) => setForm({ ...form, themeAccentColor: e.target.value })}
+                  className="w-10 h-9 rounded border border-slate-300 cursor-pointer bg-white"
+                />
+                <input
+                  type="text"
+                  maxLength={7}
+                  disabled={!canManage}
+                  value={form.themeAccentColor || '#0F766E'}
+                  onChange={(e) => setForm({ ...form, themeAccentColor: e.target.value })}
+                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono bg-white"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Live Storefront Mini Preview */}
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-slate-600">Live Preview (before saving)</p>
+          <div
+            className="rounded-xl overflow-hidden border"
+            style={{
+              backgroundColor: previewTheme.pageBg,
+              borderColor: previewTheme.borderColor,
+              fontFamily: previewTheme.bodyFont,
+            }}
+          >
+            <div
+              className="relative h-28 px-4 pb-3 flex items-end overflow-hidden"
+              style={{ backgroundColor: previewTheme.headerBg }}
+            >
+              {previewBanner && (
+                <img
+                  src={previewBanner}
+                  alt="Theme preview cover"
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+              )}
+              <div
+                className="absolute inset-0"
+                style={{ background: previewTheme.headerOverlayGradient }}
+              />
+              <div className="relative flex items-center gap-3 min-w-0">
+                {form.logoUrl && (
+                  <img
+                    src={form.logoUrl}
+                    alt={form.name}
+                    className="w-10 h-10 rounded-lg object-cover bg-white border border-white/30 shrink-0"
+                  />
+                )}
+                <div className="min-w-0">
+                  <p
+                    className="text-[11px] font-semibold"
+                    style={{ color: previewTheme.headerSubtextColor }}
+                  >
+                    Dining at Table 01
+                  </p>
+                  <p
+                    className="text-lg font-bold leading-tight truncate"
+                    style={{
+                      color: previewTheme.headerTextColor,
+                      fontFamily: previewTheme.displayFont,
+                    }}
+                  >
+                    {form.name || 'Your Restaurant Name'}
+                  </p>
+                  <p className="text-[11px] text-white/85 truncate">{previewTheme.tagline}</p>
+                </div>
+              </div>
+            </div>
+            <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {[
+                { title: 'Signature House Special', price: 'Rs. 1,450' },
+                { title: 'Chef Tasting Platter', price: 'Rs. 2,200' },
+              ].map((dish) => (
+                <div
+                  key={dish.title}
+                  className="p-3 border flex items-center justify-between gap-3"
+                  style={{
+                    backgroundColor: previewTheme.surfaceBg,
+                    borderColor: previewTheme.borderColor,
+                    borderRadius: previewTheme.cardRadius,
+                  }}
+                >
+                  <div className="min-w-0">
+                    <p
+                      className="text-xs font-bold truncate"
+                      style={{ color: previewTheme.textPrimary }}
+                    >
+                      {dish.title}
+                    </p>
+                    <p
+                      className="text-xs font-bold mt-1 tabular-nums"
+                      style={{ color: previewTheme.priceColor }}
+                    >
+                      {dish.price}
+                    </p>
+                  </div>
+                  <span
+                    className="px-2.5 py-1 text-[11px] font-semibold shrink-0"
+                    style={{
+                      backgroundColor: previewTheme.primaryColor,
+                      color: previewTheme.primaryTextColor,
+                      borderRadius: previewTheme.buttonRadius,
+                    }}
+                  >
+                    Add
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>

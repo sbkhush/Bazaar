@@ -24,6 +24,18 @@ export interface RestaurantAdminConfig {
   updatedBy?: string;
 }
 
+export type RestaurantThemeId =
+  | 'pakistani'
+  | 'fast_food'
+  | 'bbq'
+  | 'chinese'
+  | 'cafe'
+  | 'fine_dining'
+  | 'bakery_desserts'
+  | 'custom';
+
+export type RestaurantThemeLayout = 'grid' | 'editorial' | 'compact';
+
 export interface RestaurantSettings {
   id: 'general';
   shopId: string;
@@ -52,6 +64,10 @@ export interface RestaurantSettings {
   estimatedPrepMinutes?: number;
   receiptFooterNote?: string;
   primaryColor?: string;
+  themeId?: RestaurantThemeId;
+  themeAccentColor?: string;
+  themeLayout?: RestaurantThemeLayout;
+  themeTagline?: string;
   updatedAt: string;
 }
 

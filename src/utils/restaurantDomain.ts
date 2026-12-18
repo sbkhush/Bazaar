@@ -15,7 +15,7 @@ import type {
   SelectedRestaurantModifier,
 } from '../types/restaurant';
 
-export const DEFAULT_RESTAURANT_MAX_TABLES = 10;
+export const DEFAULT_RESTAURANT_MAX_TABLES = 500;
 export const MAX_ALLOWED_RESTAURANT_TABLES = 500;
 export const DEFAULT_INITIAL_TABLE_COUNT = 10;
 
