@@ -324,5 +324,6 @@ export const ur: TranslationDictionary = {
     mobile_repair: 'موبائل اور کمپیوٹر مرمت',
     restaurant: 'ریستوران اور کیفے',
     home_services: 'ہوم اور پروفیشنل سروسز',
+    real_estate: 'ریئل اسٹیٹ اور پراپرٹی ایجنسی',
   },
 };

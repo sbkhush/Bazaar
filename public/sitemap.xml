@@ -2,22 +2,26 @@
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap>
     <loc>https://sbkhush.com/sitemap-core.xml</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-19</lastmod>
   </sitemap>
   <sitemap>
     <loc>https://sbkhush.com/sitemap-industries.xml</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-19</lastmod>
+  </sitemap>
+  <sitemap>
+    <loc>https://sbkhush.com/sitemap-services.xml</loc>
+    <lastmod>2026-12-19</lastmod>
   </sitemap>
   <sitemap>
     <loc>https://sbkhush.com/sitemap-locations.xml</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-19</lastmod>
   </sitemap>
   <sitemap>
     <loc>https://sbkhush.com/sitemap-guides.xml</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-19</lastmod>
   </sitemap>
   <sitemap>
     <loc>https://sbkhush.com/sitemap-multilingual.xml</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-19</lastmod>
   </sitemap>
 </sitemapindex>

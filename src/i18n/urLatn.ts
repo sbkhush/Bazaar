@@ -324,5 +324,6 @@ export const urLatn: TranslationDictionary = {
     mobile_repair: 'Mobile aur Computer Repair',
     restaurant: 'Restaurant aur Cafe',
     home_services: 'Home aur Professional Services',
+    real_estate: 'Real Estate aur Property Agency',
   },
 };

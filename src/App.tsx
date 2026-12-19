@@ -254,7 +254,12 @@ const HomeServicesMarketplacePage = lazyNamed(() => import('./pages/HomeServices
 const ServiceProviderStorefrontPage = lazyNamed<
   React.ComponentType<{ mode?: 'profile' | 'book' | 'service' | 'track' }>
 >(() => import('./pages/ServiceProviderStorefrontPage'), 'ServiceProviderStorefrontPage');
-const ServiceProviderRegisterPage = lazyNamed(() => import('./pages/ServiceProviderRegisterPage'), 'ServiceProviderRegisterPage');
+const ServiceRegisterRedirect: React.FC = () => {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  params.set('accountType', 'service_provider');
+  return <Navigate to={`/register?${params.toString()}`} replace />;
+};
 const HomeServicesCatalogPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesCatalogPage'), 'HomeServicesCatalogPage');
 const HomeServicesBookingsPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesBookingsAndCalendarPages'), 'HomeServicesBookingsPage');
 const HomeServicesCalendarPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesBookingsAndCalendarPages'), 'HomeServicesCalendarPage');
@@ -267,6 +272,16 @@ const HomeServicesPaymentsPage = lazyNamed(() => import('./dashboard/homeService
 const HomeServicesReportsPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesPaymentsReportsProfileSettingsPages'), 'HomeServicesReportsPage');
 const HomeServicesProfilePage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesPaymentsReportsProfileSettingsPages'), 'HomeServicesProfilePage');
 const HomeServicesSettingsPage = lazyNamed(() => import('./dashboard/homeServices/HomeServicesPaymentsReportsProfileSettingsPages'), 'HomeServicesSettingsPage');
+
+// Layer 3E: Real Estate & Property Management Module
+const RealEstateMarketplacePage = lazyNamed(() => import('./pages/RealEstateMarketplacePage'), 'RealEstateMarketplacePage');
+const RealEstateDetailPage = lazyNamed(() => import('./pages/RealEstateDetailPage'), 'RealEstateDetailPage');
+const RealEstateAgencyStorefrontPage = lazyNamed(() => import('./pages/RealEstateAgencyStorefrontPage'), 'RealEstateAgencyStorefrontPage');
+const SuperAdminRealEstatePage = lazyNamed(() => import('./superadmin/SuperAdminRealEstatePage'), 'SuperAdminRealEstatePage');
+const RealEstatePropertiesPage = lazyNamed(() => import('./dashboard/realEstate/RealEstatePropertiesPage'), 'RealEstatePropertiesPage');
+const RealEstateLeadsPage = lazyNamed(() => import('./dashboard/realEstate/RealEstateLeadsPage'), 'RealEstateLeadsPage');
+const RealEstateDealsPage = lazyNamed(() => import('./dashboard/realEstate/RealEstateDealsPage'), 'RealEstateDealsPage');
+const RealEstateSettingsPage = lazyNamed(() => import('./dashboard/realEstate/RealEstateSettingsPage'), 'RealEstateSettingsPage');
 
 // Layer 4 (Secondary): Storefront Interior Pages & Service Industry Public Page
 const IndustryPublicPage = lazyNamed(() => import('./pages/IndustryPublicPage'), 'IndustryPublicPage');
@@ -606,12 +621,16 @@ export default function App() {
               <Route path="/r/:restaurantSlug/t/:tableSlug/order/:orderId" element={<RestaurantPublicStorefrontPage />} />
               {/* Home & Professional Services Marketplace (Public) */}
               <Route path="/services" element={<HomeServicesMarketplacePage />} />
-              <Route path="/services/register" element={<ServiceProviderRegisterPage />} />
+              <Route path="/services/register" element={<ServiceRegisterRedirect />} />
               <Route path="/services/:categorySlug" element={<HomeServicesMarketplacePage />} />
               <Route path="/service-provider/:providerSlug" element={<ServiceProviderStorefrontPage mode="profile" />} />
               <Route path="/service-provider/:providerSlug/book" element={<ServiceProviderStorefrontPage mode="book" />} />
               <Route path="/service-provider/:providerSlug/service/:serviceId" element={<ServiceProviderStorefrontPage mode="service" />} />
               <Route path="/service-provider/:providerSlug/track" element={<ServiceProviderStorefrontPage mode="track" />} />
+              {/* Real Estate & Property Marketplace (Public) */}
+              <Route path="/properties" element={<RealEstateMarketplacePage />} />
+              <Route path="/property/:propertyId" element={<RealEstateDetailPage />} />
+              <Route path="/agency/:agencySlug" element={<RealEstateAgencyStorefrontPage />} />
 
               {/* Layer 2B: Individual Salesman Portal (Strict Role Guard) */}
               <Route path="/salesman/login" element={<SalesmanLoginPage />} />
@@ -665,6 +684,7 @@ export default function App() {
                   <Route path="seo-locations" element={<SuperAdminSeoLocationsPage />} />
                   <Route path="restaurants" element={<SuperAdminRestaurantsPage />} />
                   <Route path="home-services" element={<SuperAdminHomeServicesPage />} />
+                  <Route path="real-estate" element={<SuperAdminRealEstatePage />} />
                   <Route path="settings" element={<SuperAdminSettingsPage />} />
                   <Route path="sales" element={<SalesOverviewPage />} />
                   <Route path="sales/portal" element={<SalesPortalAccessPage />} />
@@ -760,6 +780,10 @@ export default function App() {
                 <Route path="home-services/reports" element={<HomeServicesReportsPage />} />
                 <Route path="home-services/profile" element={<HomeServicesProfilePage />} />
                 <Route path="home-services/settings" element={<HomeServicesSettingsPage />} />
+                <Route path="real-estate/properties" element={<RealEstatePropertiesPage />} />
+                <Route path="real-estate/leads" element={<RealEstateLeadsPage />} />
+                <Route path="real-estate/deals" element={<RealEstateDealsPage />} />
+                <Route path="real-estate/settings" element={<RealEstateSettingsPage />} />
               </Route>
 
               {/* Layer 4: Multi-Tenant Public Storefronts (/s/:shopSlug, /shop/:shopSlug, /dairy/:shopSlug) */}

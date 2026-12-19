@@ -955,6 +955,49 @@ export const STOREFRONT_THEMES: Record<BusinessType, StorefrontThemeProfile> = {
     footerTagline: (_siteName, city) =>
       `Trusted home & professional services provider in ${city} with verified customer reviews and live booking tracking.`,
   },
+
+  real_estate: {
+    id: 'real_estate',
+    themeName: 'EstatePrime Property Portal',
+    taglineLabel: 'Verified Property Agency & Listings',
+    isDarkSurface: false,
+    pageBgClass: 'bg-[#F8FAFC] text-slate-900',
+    surfaceClass: 'bg-white',
+    surfaceMutedClass: 'bg-emerald-50/60',
+    borderClass: 'border-slate-200',
+    headingTextClass: 'text-slate-950',
+    mutedTextClass: 'text-slate-600',
+    headingFontClass: 'font-display font-extrabold tracking-tight',
+    bodyFontClass: '',
+    defaultPrimary: '#14532D',
+    defaultAccent: '#CA8A04',
+    heroLayout: 'tech_grid',
+    cardAspectClass: 'aspect-[4/3]',
+    cardRadiusClass: 'rounded-2xl',
+    categoryTileShape: 'square',
+    heroEyebrow: 'Approved & Published Property Listings',
+    categoriesEyebrow: 'Property Types',
+    categoriesTitle: 'Explore Residential & Commercial Listings',
+    trendingEyebrow: 'Featured Properties',
+    trendingTitle: 'Latest Approved Listings',
+    promoEyebrow: 'Direct Agency Inquiries & Site Visits',
+    promoBgClass: 'bg-gradient-to-r from-[#064E3B] via-[#065F46] to-[#0F172A] text-white',
+    promoButtonClass: 'bg-white hover:bg-emerald-50 text-slate-950',
+    promoHeadline: (siteName) => `Find Your Next Property with ${siteName}`,
+    promoDescription: (city) =>
+      `Browse approved houses, plots, flats, offices, and rentals in ${city} and schedule site visits directly with our agents.`,
+    promoButtonText: 'Schedule Site Visit',
+    bestSellersEyebrow: 'Agency Standards',
+    bestSellersTitle: 'Transparent Property Brokerage',
+    trustItems: [
+      { title: 'Admin-Reviewed Listings', subtitle: 'Only approved properties appear publicly' },
+      { title: 'Direct Site Visits', subtitle: 'Schedule viewings with assigned agents' },
+      { title: 'Sale & Rental Inventory', subtitle: 'Houses, plots, flats, shops & land' },
+      { title: 'Dedicated Agency Portal', subtitle: 'Shareable links and QR codes' },
+    ],
+    footerTagline: (_siteName, city) =>
+      `Verified real estate and property brokerage serving ${city} and surrounding societies.`,
+  },
 };
 
 export function getStorefrontTheme(businessType?: BusinessType | string | null): StorefrontThemeProfile {

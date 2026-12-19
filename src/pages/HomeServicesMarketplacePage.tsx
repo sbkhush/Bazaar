@@ -41,6 +41,8 @@ import {
 } from '../services/homeServicesService';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { applySeoTagsToDocument } from '../components/common/DynamicSeoHead';
+import { buildHomeServicesMarketplaceSeoTags } from '../utils/seo';
 
 export const HomeServicesMarketplacePage: React.FC = () => {
   const { categorySlug } = useParams<{ categorySlug?: string }>();
@@ -116,6 +118,15 @@ export const HomeServicesMarketplacePage: React.FC = () => {
     () => categories.find((c) => c.id === selectedCategoryId || c.slug === selectedCategoryId),
     [categories, selectedCategoryId]
   );
+
+  useEffect(() => {
+    const tags = buildHomeServicesMarketplaceSeoTags({
+      categoryName: activeCategory?.name,
+      categorySlug: activeCategory?.slug || categorySlug,
+      categoryDescription: activeCategory?.description,
+    });
+    applySeoTagsToDocument(tags, false);
+  }, [activeCategory?.name, activeCategory?.slug, activeCategory?.description, categorySlug]);
 
   const loadProviders = async (reset = true) => {
     if (reset) {
@@ -235,7 +246,7 @@ export const HomeServicesMarketplacePage: React.FC = () => {
               Provider Login
             </Link>
             <Link
-              to="/services/register"
+              to="/register?accountType=service_provider"
               className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
             >
               List Your Service
@@ -517,7 +528,7 @@ export const HomeServicesMarketplacePage: React.FC = () => {
                   Create your branded booking page, accept jobs, manage technicians, and verify payments with SB Khush.
                 </p>
                 <Link
-                  to="/services/register"
+                  to="/register?accountType=service_provider"
                   className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-teal-400"
                 >
                   Register Free
@@ -568,7 +579,7 @@ export const HomeServicesMarketplacePage: React.FC = () => {
                     </button>
                   )}
                   <Link
-                    to="/services/register"
+                    to="/register?accountType=service_provider"
                     className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
                   >
                     Register as a Service Provider
@@ -591,6 +602,8 @@ export const HomeServicesMarketplacePage: React.FC = () => {
                           <img
                             src={provider.coverUrl}
                             alt={provider.businessName}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover opacity-90 transition group-hover:scale-105"
                           />
                         ) : (
@@ -619,6 +632,8 @@ export const HomeServicesMarketplacePage: React.FC = () => {
                               <img
                                 src={provider.logoUrl}
                                 alt={`${provider.businessName} logo`}
+                                loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover"
                               />
                             ) : (
@@ -727,7 +742,7 @@ export const HomeServicesMarketplacePage: React.FC = () => {
               </p>
             </div>
             <Link
-              to="/services/register"
+              to="/register?accountType=service_provider"
               className="text-sm font-semibold text-teal-700 hover:underline"
             >
               Offer a service in your area &rarr;
@@ -769,7 +784,7 @@ export const HomeServicesMarketplacePage: React.FC = () => {
             <Link to="/" className="hover:text-teal-700">
               SB Khush Home
             </Link>
-            <Link to="/services/register" className="font-semibold text-teal-700 hover:underline">
+            <Link to="/register?accountType=service_provider" className="font-semibold text-teal-700 hover:underline">
               Become a Provider
             </Link>
           </div>

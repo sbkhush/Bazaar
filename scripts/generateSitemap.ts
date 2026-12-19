@@ -17,8 +17,9 @@ import {
   SeoSubPageKey,
 } from '../src/data/seoMultilingualData';
 import { SEO_SOLUTIONS } from '../src/data/seoSolutionsData';
+import { DEFAULT_HOME_SERVICE_CATEGORIES } from '../src/utils/homeServicesDomain';
 
-const LASTMOD = '2026-12-15';
+const LASTMOD = '2026-12-19';
 const BASE = 'https://sbkhush.com';
 
 interface SitemapEntry {
@@ -49,6 +50,17 @@ const INDUSTRY_ENTRIES: SitemapEntry[] = SEO_SOLUTIONS.map((s) => ({
   changefreq: 'weekly',
   priority: '0.85',
 }));
+
+const SERVICES_ENTRIES: SitemapEntry[] = [
+  { loc: `${BASE}/services`, lastmod: LASTMOD, changefreq: 'daily', priority: '0.9' },
+  { loc: `${BASE}/properties`, lastmod: LASTMOD, changefreq: 'daily', priority: '0.9' },
+  ...DEFAULT_HOME_SERVICE_CATEGORIES.map((cat) => ({
+    loc: `${BASE}/services/${cat.slug}`,
+    lastmod: LASTMOD,
+    changefreq: 'weekly',
+    priority: '0.8',
+  })),
+];
 
 // Quality-gated All-Pakistan location URLs:
 // 1. All 7 provinces & territories
@@ -130,6 +142,7 @@ function main() {
   const subSitemaps: Array<{ filename: string; entries: SitemapEntry[] }> = [
     { filename: 'sitemap-core.xml', entries: CORE_ENTRIES },
     { filename: 'sitemap-industries.xml', entries: INDUSTRY_ENTRIES },
+    { filename: 'sitemap-services.xml', entries: SERVICES_ENTRIES },
     { filename: 'sitemap-locations.xml', entries: LOCATION_ENTRIES },
     { filename: 'sitemap-guides.xml', entries: GUIDE_ENTRIES },
     { filename: 'sitemap-multilingual.xml', entries: MULTILINGUAL_ENTRIES },
@@ -156,7 +169,7 @@ function main() {
 
   fs.writeFileSync(path.resolve(publicDir, 'sitemap.xml'), indexXml, 'utf-8');
   console.log(
-    `[Sitemap] Wrote <sitemapindex> (5 sub-sitemaps, ${totalUrls} indexed URLs) to public/sitemap.xml`
+    `[Sitemap] Wrote <sitemapindex> (${subSitemaps.length} sub-sitemaps, ${totalUrls} indexed URLs) to public/sitemap.xml`
   );
 }
 

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { BRAND } from '../config/brand';
 import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS, formatPKR } from '../data/seedData';
+import { formatPublicPlanPriceLabel, sanitizePublicPlanDescription } from '../utils/pricingDisplay';
 import {
   getCachedActiveSubscriptionPlans,
   getPlatformSettings,
@@ -222,7 +223,7 @@ export const PlatformFeaturesPage: React.FC = () => {
                 Ready to Launch Your Storefront &amp; POS Workspace?
               </h2>
               <p className="text-sm text-[#475569]">
-                Start with a 14-day free trial or compare our transparent PKR subscription plans.
+                Compare plan capabilities and contact us for finalized subscription pricing.
               </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
@@ -230,13 +231,13 @@ export const PlatformFeaturesPage: React.FC = () => {
                 to="/pricing"
                 className="px-5 py-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#065F46] text-sm font-semibold text-[#0F172A] transition-colors"
               >
-                View Pricing
+                View Plans
               </Link>
               <Link
                 to="/register"
                 className="px-5 py-2.5 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold transition-colors inline-flex items-center gap-2"
               >
-                Start Free Trial <ArrowRight className="w-4 h-4" />
+                Get Started <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
           </div>
@@ -273,7 +274,7 @@ export const PlatformPricingPage: React.FC = () => {
         plans={plans}
         hreflangAlternates={getHreflangAlternatesForSubPage('pricing')}
         pageTitle={`Pricing – PKR Ecommerce & POS Subscription Plans | ${brandName}`}
-        pageDescription="Compare SB Khush ecommerce management software plans in PKR. Start with a 14-day free trial or Free Plan and upgrade to Starter, Business, or Professional."
+        pageDescription="Explore SB Khush business management software plans in PKR. Contact us for finalized pricing and onboarding options for Starter, Business, and Professional tiers."
         breadcrumbs={[
           { name: 'Home', url: 'https://sbkhush.com/' },
           { name: 'Pricing', url: 'https://sbkhush.com/pricing' },
@@ -384,21 +385,24 @@ export const PlatformPricingPage: React.FC = () => {
                         )}
                       </div>
                       <p className="text-xs text-[#475569] leading-relaxed min-h-[36px]">
-                        {plan.description}
+                        {sanitizePublicPlanDescription(plan.description)}
                       </p>
                     </div>
 
                     <div className="pt-2 pb-4 border-b border-[#E2E8F0]">
-                      <span className="font-display text-3xl font-extrabold text-[#0F172A] tabular-nums">
-                        {price === 0 ? 'Rs. 0' : formatPKR(price)}
-                      </span>
-                      <span className="text-xs text-[#475569] ml-1.5">
-                        {price === 0
-                          ? plan.id === 'free-trial' || plan.slug === 'free-trial'
-                            ? `/ ${plan.durationDays || 14}-day free trial`
-                            : '/ forever'
-                          : `/${billingCycle === 'yearly' ? 'year' : 'month'}`}
-                      </span>
+                      {(() => {
+                        const display = formatPublicPlanPriceLabel(plan, billingCycle);
+                        return (
+                          <>
+                            <span className={`font-display ${display.isApproved ? 'text-3xl' : 'text-xl'} font-extrabold text-[#0F172A] tabular-nums block`}>
+                              {display.main}
+                            </span>
+                            <span className="text-xs text-[#475569]">
+                              {display.sub}
+                            </span>
+                          </>
+                        );
+                      })()}
                     </div>
 
                     <ul className="space-y-2.5 text-xs text-[#475569]">
@@ -473,11 +477,11 @@ export const PlatformPricingPage: React.FC = () => {
                         : 'bg-[#0F172A] hover:bg-[#065F46] text-white'
                     }`}
                   >
-                    {price === 0
-                      ? plan.id === 'free-trial' || plan.slug === 'free-trial'
-                        ? 'Start Free Trial'
-                        : 'Get Started Free'
-                      : `Choose ${plan.name}`}
+                    {plan.id === 'free-trial' || plan.slug === 'free-trial'
+                      ? 'Contact Us / Get Started'
+                      : price === 0
+                        ? 'Get Started Free'
+                        : `Inquire About ${plan.name}`}
                   </Link>
                 </section>
               );
@@ -833,7 +837,7 @@ export const PlatformFaqPage: React.FC = () => {
         faqs={EXTENDED_FAQ_ITEMS}
         hreflangAlternates={getHreflangAlternatesForSubPage('faq')}
         pageTitle={`FAQ – Ecommerce Software, POS & Billing Questions | ${brandName}`}
-        pageDescription="Answers to common questions about SB Khush 14-day free trial, POS billing, EasyPaisa/JazzCash/COD payments, staff permissions, and multi-tenant data isolation."
+        pageDescription="Answers to common questions about SB Khush onboarding, POS billing, EasyPaisa/JazzCash/COD payments, staff permissions, and multi-tenant data isolation."
         breadcrumbs={[
           { name: 'Home', url: 'https://sbkhush.com/' },
           { name: 'FAQ', url: 'https://sbkhush.com/faq' },
@@ -853,7 +857,7 @@ export const PlatformFaqPage: React.FC = () => {
               Common Questions About {brandName}
             </h1>
             <p className="text-base text-[#475569]">
-              Everything merchants ask about free trials, POS stock sync, Pakistani payment
+              Everything merchants ask about onboarding, POS stock sync, Pakistani payment
               workflows, and tenant security.
             </p>
           </div>

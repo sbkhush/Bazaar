@@ -238,20 +238,24 @@ export function renderPublicPageMarkdown(
     case '/pricing': {
       const planLines = activePlans.map((p) => {
         const productCap = p.maxProducts === -1 ? 'Unlimited active products' : `Up to ${p.maxProducts} active products`;
-        const monthly = p.monthlyPrice === 0 ? 'Rs. 0' : `Rs. ${p.monthlyPrice}/month`;
-        const yearly = p.yearlyPrice === 0 ? 'Rs. 0' : `Rs. ${p.yearlyPrice}/year`;
+        const pricingLine =
+          p.id === 'free-trial' || p.slug === 'free-trial'
+            ? 'Trial available — contact us for current onboarding terms'
+            : p.monthlyPrice === 0
+              ? 'Free starter tier'
+              : 'Contact Us for Pricing';
         return [
           `### ${p.name}`,
-          `- **Monthly**: ${monthly} | **Yearly**: ${yearly}`,
+          `- **Pricing**: ${pricingLine}`,
           `- **Capacity**: ${productCap}, ${p.maxStorageMB} MB storage, up to ${p.maxStaff} team member(s)`,
           `- **Summary**: ${p.description}`,
         ].join('\n');
       });
 
       return [
-        `# ${brandName} Pricing – PKR Ecommerce & POS Subscription Plans`,
+        `# ${brandName} Pricing – Business Management Plans`,
         '',
-        'Transparent PKR subscription pricing with zero percentage commissions on merchant orders.',
+        'Explore plan tiers and capacities. Contact us for finalized subscription pricing.',
         '',
         '## Active Subscription Plans',
         ...planLines,
@@ -268,8 +272,7 @@ export function renderPublicPageMarkdown(
         '',
         '## Architecture Principles',
         '- **Strict Tenant Security**: Isolated tenant collections, role-based staff permissions, and private payment proof storage.',
-        '- **Zero Order Commission**: Predictable PKR subscription tiers instead of per-order commission deductions.',
-        '- **12 Industry Blueprints**: Retail stores, cosmetics, clothing, electronics, chemist/medical stores, dairy delivery, gyms, clinics, car washes, car showrooms, and barber salons.',
+        '- **Industry Blueprints**: Retail stores, cosmetics, clothing, electronics, chemist/medical stores, dairy delivery, gyms, clinics, car washes, car showrooms, barber salons, restaurants, home services, and real estate agencies.',
         '',
         footerMarkdown,
       ].join('\n');
@@ -279,7 +282,7 @@ export function renderPublicPageMarkdown(
       return [
         `# Contact ${brandName}`,
         '',
-        'Reach our onboarding and merchant support team for store setup, catalog migration, POS billing configuration, or PKR subscription assistance.',
+        'Reach our onboarding and merchant support team for store setup, catalog migration, POS billing configuration, or pricing inquiries.',
         '',
         '## Verified Contact Channels',
         `- **Support Email**: ${supportEmail}`,
@@ -297,11 +300,11 @@ export function renderPublicPageMarkdown(
       return [
         `# ${brandName} Frequently Asked Questions`,
         '',
-        '## What is included in the 14-day Free Trial?',
-        'New merchants receive a 14-day Free Trial with PKR 0 upfront cost covering product listings, category management, counter POS billing, customer records, and a dedicated public storefront.',
+        '## How do I get started with SB Khush?',
+        'Register your business, choose your industry category, and set up your storefront, catalog, POS billing, or service listings. Contact us for current onboarding and pricing details.',
         '',
-        '## What happens to my store data when the trial expires?',
-        'Your products, categories, customer Khata ledger, and order records remain preserved. Editing pauses until you upgrade to an active plan.',
+        '## What happens to my store data if my plan changes?',
+        'Your products, categories, customer Khata ledger, and order records remain preserved inside your workspace.',
         '',
         '## How do Pakistani customers pay on my online storefront?',
         'Shoppers can select Cash on Delivery, Store Self-Pickup with timed slots, or upload payment confirmation screenshots for EasyPaisa, JazzCash, and IBFT bank transfers.',

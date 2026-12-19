@@ -2,6 +2,7 @@ import { PlatformSettings, Product, ShopPublic, StoreSettings, SubscriptionPlan 
 import { DEFAULT_SUBSCRIPTION_PLANS } from '../data/seedData';
 import { BRAND } from '../config/brand';
 import { getConfiguredSocialLinks } from './socialLinks';
+import { isApprovedPublicPlanPrice, sanitizePublicPlanDescription } from './pricingDisplay';
 
 export interface BreadcrumbItem {
   name: string;
@@ -50,6 +51,7 @@ export interface GeneratedSeoTags {
   priceAmount?: number;
   priceCurrency?: string;
   availability?: 'in stock' | 'out of stock';
+  googleSiteVerification?: string;
   jsonLd: Record<string, any>;
   extraJsonLd?: Record<string, any>;
 }
@@ -184,7 +186,11 @@ export function buildShopSeoTags(params: {
   }
 
   // 2. Storefront / Industry Portal / Category / Search / Policy SEO
-  const isServiceProvider = shop?.businessType === 'service_provider' || shop?.businessType === 'repair_service' || shop?.businessType === 'mobile_repair';
+  const isServiceProvider =
+    shop?.businessType === 'service_provider' ||
+    shop?.businessType === 'repair_service' ||
+    shop?.businessType === 'mobile_repair' ||
+    shop?.businessType === 'home_services';
   const isServiceSchema =
     isServiceProvider ||
     ['clinic', 'gym', 'carwash', 'barber', 'barber_shop'].includes(String(shop?.businessType || ''));
@@ -288,20 +294,34 @@ export function buildPlatformSeoTags(
   const ogLocale = locale === 'ur' ? 'ur_PK' : 'en_PK';
   const inLanguage = locale === 'ur' ? 'ur' : locale === 'ur-Latn' ? 'ur-Latn' : 'en';
 
-  const isLegacyDefaultTitle =
-    (platformSettings?.seoTitle || '').trim() === 'SB Khush — Smart Business & Online Store SaaS';
-  const defaultTitle = 'SB Khush – Ecommerce Management Software & POS Platform';
+  const isLegacyDefaultTitle = [
+    'SB Khush — Smart Business & Online Store SaaS',
+    'SB Khush – Ecommerce Management Software & POS Platform',
+  ].includes((platformSettings?.seoTitle || '').trim());
+  const defaultTitle = 'SB Khush – Business Management & POS Software in Pakistan';
   const title =
     (options.pageTitle || '').trim() ||
     (!isLegacyDefaultTitle ? (platformSettings?.seoTitle || '').trim() : '') ||
     defaultTitle;
 
+  const isLegacyDefaultDesc = [
+    'All-in-one ecommerce management software, POS software Pakistan, inventory tracking, customer Khata ledger & multi-vendor online store platform with EasyPaisa, JazzCash & COD.',
+  ].includes((platformSettings?.seoDescription || '').trim());
   const defaultDesc =
-    'All-in-one ecommerce management software, POS software Pakistan, inventory tracking, customer Khata ledger & multi-vendor online store platform with EasyPaisa, JazzCash & COD.';
+    'Manage your business with SB Khush. Create an online store, manage POS billing, inventory, customer Khata, orders and business operations from one platform.';
   const description =
     (options.pageDescription || '').trim() ||
-    (platformSettings?.seoDescription || '').trim() ||
+    (!isLegacyDefaultDesc ? (platformSettings?.seoDescription || '').trim() : '') ||
     defaultDesc;
+
+  const envGsc =
+    typeof import.meta !== 'undefined' && (import.meta as any).env
+      ? String((import.meta as any).env.VITE_GSC_VERIFICATION || '').trim()
+      : '';
+  const googleSiteVerification =
+    (platformSettings?.gscVerificationToken || '').trim() || envGsc || undefined;
+  const effectiveNoindex =
+    Boolean(options.noindex) || platformSettings?.robotsIndexEnabled === false;
 
   const imageUrl =
     platformSettings?.ogImageUrl || platformSettings?.logoUrl || DEFAULT_OG_IMAGE;
@@ -314,17 +334,19 @@ export function buildPlatformSeoTags(
     .filter((entry) => entry.platform !== 'whatsapp')
     .map((entry) => entry.url);
 
-  const activePlans = (options.plans && options.plans.length > 0 ? options.plans : DEFAULT_SUBSCRIPTION_PLANS)
+  const activePlans = (options.plans && options.plans.length > 0 ? options.plans : [])
     .filter((p) => p.isActive !== false);
 
-  const softwareOffers = activePlans.map((p) => ({
-    '@type': 'Offer',
-    name: p.name,
-    price: String(p.monthlyPrice ?? 0),
-    priceCurrency: platformSettings?.currency || 'PKR',
-    description: p.description,
-    url: `${baseUrl}/pricing`,
-  }));
+  const softwareOffers = activePlans
+    .filter((p) => p.id !== 'free-trial' && p.slug !== 'free-trial' && isApprovedPublicPlanPrice(p.monthlyPrice))
+    .map((p) => ({
+      '@type': 'Offer',
+      name: p.name,
+      price: String(p.monthlyPrice ?? 0),
+      priceCurrency: platformSettings?.currency || 'PKR',
+      description: sanitizePublicPlanDescription(p.description),
+      url: `${baseUrl}/pricing`,
+    }));
 
   const graphNodes: Record<string, any>[] = [
     {
@@ -465,8 +487,9 @@ export function buildPlatformSeoTags(
     dir,
     hreflangAlternates: options.hreflangAlternates,
     imageUrl,
-    noindex: Boolean(options.noindex),
-    jsonLd: options.noindex
+    noindex: effectiveNoindex,
+    googleSiteVerification,
+    jsonLd: effectiveNoindex
       ? {}
       : stripUndefinedDeep({
           '@context': 'https://schema.org',
@@ -488,11 +511,272 @@ export function buildPlatformSeoTags(
           },
           offers: softwareOffers.length > 0 ? softwareOffers : undefined,
         }),
-    extraJsonLd: options.noindex
+    extraJsonLd: effectiveNoindex
       ? undefined
       : stripUndefinedDeep({
           '@context': 'https://schema.org',
           '@graph': graphNodes,
+        }),
+  };
+}
+
+export function buildHomeServicesMarketplaceSeoTags(params: {
+  categoryName?: string;
+  categorySlug?: string;
+  categoryDescription?: string;
+  canonicalUrl?: string;
+  noindex?: boolean;
+}): GeneratedSeoTags {
+  const { categoryName, categorySlug, categoryDescription, noindex = false } = params;
+  const canonicalUrl =
+    params.canonicalUrl ||
+    resolveCanonicalUrl(categorySlug ? `/services/${encodeURIComponent(categorySlug)}` : '/services');
+  const title = categoryName
+    ? `${categoryName} in Pakistan – Book Trusted Pros | SB Khush`
+    : 'Home & Professional Services Marketplace Pakistan | SB Khush';
+  const description = categoryDescription
+    ? `${categoryDescription}. Find verified ${categoryName?.toLowerCase() || 'service'} providers across Pakistan, compare services, and book online on SB Khush.`
+    : 'Find and book verified plumbers, electricians, AC technicians, carpenters, cleaners, solar installers, CCTV experts, and mechanics across Pakistan on SB Khush.';
+
+  return {
+    title: clampText(title, 70),
+    description: clampText(description, 165),
+    canonicalUrl,
+    siteName: BRAND.name,
+    ogType: 'website',
+    ogLocale: 'en_PK',
+    lang: 'en',
+    dir: 'ltr',
+    imageUrl: DEFAULT_OG_IMAGE,
+    noindex,
+    jsonLd: noindex
+      ? {}
+      : stripUndefinedDeep({
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'Service',
+              name: categoryName ? `${categoryName} Services in Pakistan` : 'SB Khush Home & Professional Services Marketplace',
+              serviceType: categoryName || 'Home & Professional Services',
+              description: clampText(description, 220),
+              areaServed: { '@type': 'Country', name: 'Pakistan' },
+              provider: {
+                '@type': 'Organization',
+                name: BRAND.name,
+                url: 'https://sbkhush.com/',
+              },
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://sbkhush.com/' },
+                { '@type': 'ListItem', position: 2, name: 'Services Marketplace', item: 'https://sbkhush.com/services' },
+                ...(categoryName && categorySlug
+                  ? [
+                      {
+                        '@type': 'ListItem',
+                        position: 3,
+                        name: categoryName,
+                        item: `https://sbkhush.com/services/${encodeURIComponent(categorySlug)}`,
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          ],
+        }),
+  };
+}
+
+export function buildServiceProviderSeoTags(params: {
+  provider: {
+    businessName: string;
+    slug: string;
+    description?: string;
+    primaryCategoryName?: string;
+    city?: string;
+    province?: string;
+    area?: string;
+    logoUrl?: string;
+    coverUrl?: string;
+    publicPhone?: string;
+    ratingAvg?: number;
+    ratingCount?: number;
+  };
+  highlightedService?: {
+    id: string;
+    title: string;
+    description?: string;
+    price?: number;
+    pricingType?: string;
+    images?: string[];
+  };
+  canonicalUrl?: string;
+  noindex?: boolean;
+}): GeneratedSeoTags {
+  const { provider, highlightedService, noindex = false } = params;
+  const canonicalUrl =
+    params.canonicalUrl ||
+    resolveCanonicalUrl(
+      highlightedService
+        ? `/service-provider/${encodeURIComponent(provider.slug)}/service/${encodeURIComponent(highlightedService.id)}`
+        : `/service-provider/${encodeURIComponent(provider.slug)}`
+    );
+  const place = [provider.area, provider.city, provider.province].filter(Boolean).join(', ');
+  const safePhone =
+    provider.publicPhone && !PLACEHOLDER_PHONE_VALUES.has(provider.publicPhone.trim())
+      ? provider.publicPhone.trim()
+      : undefined;
+  const imageUrl =
+    highlightedService?.images?.[0] || provider.coverUrl || provider.logoUrl || DEFAULT_OG_IMAGE;
+  const title = highlightedService
+    ? `${highlightedService.title} by ${provider.businessName} (${provider.city || 'Pakistan'})`
+    : `${provider.businessName} – ${provider.primaryCategoryName || 'Services'} in ${provider.city || 'Pakistan'}`;
+  const description =
+    highlightedService?.description ||
+    provider.description ||
+    `Book ${provider.primaryCategoryName || 'trusted local services'} with ${provider.businessName}${place ? ` in ${place}` : ''} on SB Khush.`;
+
+  const hasVerifiedRating =
+    typeof provider.ratingCount === 'number' &&
+    provider.ratingCount > 0 &&
+    typeof provider.ratingAvg === 'number' &&
+    provider.ratingAvg > 0;
+
+  return {
+    title: clampText(title, 70),
+    description: clampText(description, 165),
+    canonicalUrl,
+    siteName: provider.businessName,
+    ogType: 'website',
+    ogLocale: 'en_PK',
+    lang: 'en',
+    dir: 'ltr',
+    imageUrl,
+    noindex,
+    jsonLd: noindex
+      ? {}
+      : stripUndefinedDeep({
+          '@context': 'https://schema.org',
+          '@type': highlightedService ? 'Service' : 'LocalBusiness',
+          name: highlightedService ? highlightedService.title : provider.businessName,
+          description: clampText(description, 220),
+          url: canonicalUrl,
+          image: imageUrl,
+          serviceType: highlightedService
+            ? provider.primaryCategoryName
+            : undefined,
+          provider: highlightedService
+            ? {
+                '@type': 'LocalBusiness',
+                name: provider.businessName,
+                url: `https://sbkhush.com/service-provider/${encodeURIComponent(provider.slug)}`,
+                telephone: safePhone,
+              }
+            : undefined,
+          telephone: !highlightedService ? safePhone : undefined,
+          areaServed: place ? { '@type': 'City', name: provider.city || place } : undefined,
+          address:
+            !highlightedService && (provider.city || provider.province)
+              ? {
+                  '@type': 'PostalAddress',
+                  addressLocality: provider.city,
+                  addressRegion: provider.province,
+                  addressCountry: 'PK',
+                }
+              : undefined,
+          offers:
+            highlightedService &&
+            highlightedService.price &&
+            highlightedService.price > 0 &&
+            highlightedService.pricingType !== 'quotation'
+              ? {
+                  '@type': 'Offer',
+                  price: String(highlightedService.price),
+                  priceCurrency: 'PKR',
+                  url: canonicalUrl,
+                }
+              : undefined,
+          aggregateRating:
+            !highlightedService && hasVerifiedRating
+              ? {
+                  '@type': 'AggregateRating',
+                  ratingValue: Number(provider.ratingAvg!.toFixed(1)),
+                  reviewCount: provider.ratingCount,
+                }
+              : undefined,
+        }),
+  };
+}
+
+export function buildRestaurantMenuSeoTags(params: {
+  restaurantName: string;
+  restaurantSlug: string;
+  description?: string;
+  city?: string;
+  address?: string;
+  phone?: string;
+  imageUrl?: string;
+  cuisine?: string;
+  menuItemCount?: number;
+  canonicalUrl?: string;
+  noindex?: boolean;
+}): GeneratedSeoTags {
+  const {
+    restaurantName,
+    restaurantSlug,
+    description,
+    city,
+    address,
+    phone,
+    imageUrl,
+    cuisine,
+    noindex = false,
+  } = params;
+  const canonicalUrl =
+    params.canonicalUrl || resolveCanonicalUrl(`/r/${encodeURIComponent(restaurantSlug)}/menu`);
+  const safePhone =
+    phone && !PLACEHOLDER_PHONE_VALUES.has(phone.trim()) ? phone.trim() : undefined;
+  const resolvedImage = imageUrl || DEFAULT_OG_IMAGE;
+  const title = city
+    ? `${restaurantName} Menu – Digital Ordering in ${city} | SB Khush`
+    : `${restaurantName} Digital Menu | SB Khush`;
+  const resolvedDesc =
+    description?.trim() ||
+    `Explore the digital menu for ${restaurantName}${city ? ` in ${city}` : ''}. Browse categories, prices in PKR, and dine-in ordering powered by SB Khush.`;
+
+  return {
+    title: clampText(title, 70),
+    description: clampText(resolvedDesc, 165),
+    canonicalUrl,
+    siteName: restaurantName,
+    ogType: 'website',
+    ogLocale: 'en_PK',
+    lang: 'en',
+    dir: 'ltr',
+    imageUrl: resolvedImage,
+    noindex,
+    jsonLd: noindex
+      ? {}
+      : stripUndefinedDeep({
+          '@context': 'https://schema.org',
+          '@type': 'Restaurant',
+          name: restaurantName,
+          url: canonicalUrl,
+          image: resolvedImage,
+          description: clampText(resolvedDesc, 220),
+          servesCuisine: cuisine || undefined,
+          telephone: safePhone,
+          hasMenu: canonicalUrl,
+          address:
+            address || city
+              ? {
+                  '@type': 'PostalAddress',
+                  streetAddress: address || undefined,
+                  addressLocality: city || undefined,
+                  addressCountry: 'PK',
+                }
+              : undefined,
         }),
   };
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, Outlet, Link, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { UpgradeRequiredBanner } from '../components/common/UpgradeRequiredBanner';
+import { OnboardingChecklist } from '../components/dashboard/OnboardingChecklist';
 import {
   LayoutDashboard,
   Package,
@@ -706,6 +707,7 @@ const DashboardShell: React.FC = () => {
               requiredPlan={activeEntitlement.requiredPlanHint}
             />
           )}
+          {location.pathname === '/dashboard' && <OnboardingChecklist />}
           <Outlet />
         </main>
       </div>

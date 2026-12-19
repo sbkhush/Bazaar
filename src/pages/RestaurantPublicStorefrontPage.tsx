@@ -31,6 +31,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { SafeImage } from '../components/common/SafeImage';
+import { applySeoTagsToDocument } from '../components/common/DynamicSeoHead';
+import { buildRestaurantMenuSeoTags } from '../utils/seo';
 import { useToast } from '../components/common/Toast';
 import { formatPKR } from '../data/seedData';
 import {
@@ -349,6 +351,39 @@ export const RestaurantPublicStorefrontPage: React.FC = () => {
       menuRequestSeqRef.current += 1;
     };
   }, [loadMenu]);
+
+  useEffect(() => {
+    const isPrivateTableOrOrder = Boolean(orderId || tableSlug);
+    if (isPrivateTableOrOrder) {
+      applySeoTagsToDocument(
+        {
+          title: orderId
+            ? `Order Tracking | ${navState.restaurantName || 'SB Khush Restaurant'}`
+            : `Table Menu | ${payload?.settings.name || payload?.shop.name || 'SB Khush Restaurant'}`,
+          description: 'Private dine-in table ordering and order tracking powered by SB Khush.',
+          canonicalUrl: `https://sbkhush.com/r/${encodeURIComponent(restaurantSlug)}/menu`,
+          siteName: payload?.settings.name || payload?.shop.name || 'SB Khush',
+          ogType: 'website',
+          noindex: true,
+          jsonLd: {},
+        },
+        false
+      );
+      return;
+    }
+    if (!payload) return;
+    const tags = buildRestaurantMenuSeoTags({
+      restaurantName: payload.settings.name || payload.shop.name,
+      restaurantSlug: payload.shop.slug,
+      description: payload.settings.description,
+      city: payload.settings.city || payload.shop.city,
+      address: payload.settings.address,
+      phone: payload.settings.contactPhone,
+      imageUrl: payload.settings.bannerUrl || payload.settings.logoUrl || payload.shop.logoUrl,
+      menuItemCount: payload.menuItems.length,
+    });
+    applySeoTagsToDocument(tags, false);
+  }, [orderId, tableSlug, payload, restaurantSlug, navState.restaurantName]);
 
   const canOrder = Boolean(payload?.table && payload?.settings?.isAcceptingOrders !== false);
 

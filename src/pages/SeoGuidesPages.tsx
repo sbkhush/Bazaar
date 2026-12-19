@@ -269,7 +269,7 @@ export const SeoGuideDetailPage: React.FC = () => {
                 Put This Workflow Into Action With {brandName}
               </h2>
               <p className="text-sm text-[#475569]">
-                Start your 14-day Free Trial at Rs. 0 or review{' '}
+                Start your guided onboarding (contact us for pricing) or review{' '}
                 {recommendedSolution ? (
                   <Link
                     to={`/solutions/${recommendedSolution.slug}`}
@@ -317,7 +317,7 @@ export const SeoGuideDetailPage: React.FC = () => {
               }
               className="px-5 py-3 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold inline-flex items-center gap-2 shrink-0"
             >
-              Start Free Trial <ArrowRight className="w-4 h-4" />
+              Get Started <ArrowRight className="w-4 h-4" />
             </Link>
           </section>
         </article>

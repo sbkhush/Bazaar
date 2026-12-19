@@ -67,7 +67,7 @@ export const SEO_GUIDES: SeoGuideData[] = [
     faqs: [
       {
         q: 'How much does it cost to test launching an online store on SB Khush?',
-        a: 'New merchants receive a 14-day Free Trial at Rs. 0 upfront cost, followed by optional PKR plans starting at Rs. 799/month.',
+        a: 'New merchants get guided onboarding. Contact us for finalized subscription pricing.',
       },
       {
         q: 'Can I edit prices and stock from my phone after publishing?',
@@ -439,7 +439,7 @@ export const SEO_GUIDES: SeoGuideData[] = [
       'Stop sending 40 photos per chat. Learn how home-based clothing, food, and craft sellers organize products, prices & WhatsApp orders cleanly.',
     h1: 'How Home-Based Sellers Upgrade From Endless WhatsApp Chats to One Store Link',
     summary:
-      'Turn Instagram and WhatsApp inquiries into clean catalog orders in minutes with Rs. 0 upfront.',
+      'Turn Instagram and WhatsApp inquiries into clean catalog orders in minutes with easy onboarding.',
     datePublished: '2026-12-15',
     dateModified: '2026-12-15',
     readTimeMinutes: 4,

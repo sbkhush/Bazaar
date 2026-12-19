@@ -148,6 +148,12 @@ export const BUSINESS_TYPE_OPTIONS: {
     description: 'Plumbers, electricians, AC/HVAC, cleaning, solar, CCTV, movers, tutors & custom service providers listed on the national marketplace',
     group: 'Service & Vertical SaaS',
   },
+  {
+    value: 'real_estate',
+    label: 'Real Estate & Property Agency',
+    description: 'Houses, plots, flats, shops, offices, rentals, CRM leads, site visits, commissions & public property listings',
+    group: 'Service & Vertical SaaS',
+  },
 ];
 
 export const PRODUCT_UNITS: ProductUnit[] = [
@@ -213,6 +219,7 @@ export function getDefaultCategoriesForBusinessType(
     case 'mobile_repair':
     case 'restaurant':
     case 'home_services':
+    case 'real_estate':
       return [];
     case 'wholesaler':
     case 'distributor':
@@ -551,11 +558,12 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   supportEmail: 'support@sbkhush.com',
   supportPhone: '+92 300 0000000',
   whatsappNumber: '+923000000000',
-  seoTitle: 'SB Khush – Ecommerce Management Software & POS Platform',
+  seoTitle: 'SB Khush – Business Management & POS Software in Pakistan',
   seoDescription:
-    'All-in-one ecommerce management software, POS software Pakistan, inventory tracking, customer Khata ledger & multi-vendor online store platform with EasyPaisa, JazzCash & COD.',
+    'Manage your business with SB Khush. Create an online store, manage POS billing, inventory, customer Khata, orders and business operations from one platform.',
   ogImageUrl: '',
   canonicalDomain: 'https://sbkhush.com',
+  robotsIndexEnabled: true,
   currency: 'PKR',
   currencySymbol: 'Rs.',
   socialLinks: {},
@@ -604,7 +612,7 @@ export const DEFAULT_SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     id: 'free-trial',
     name: 'Free Trial',
     slug: 'free-trial',
-    description: '14-day full-feature onboarding trial (Rs. 0, one per verified CNIC) with dashboard, catalog, orders, customers, images & category tools.',
+    description: 'Onboarding trial workspace with dashboard, catalog, orders, customers, images & category tools. Contact us for current trial terms.',
     monthlyPrice: 0,
     yearlyPrice: 0,
     durationDays: 14,

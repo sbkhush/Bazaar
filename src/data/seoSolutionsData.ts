@@ -85,7 +85,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
     faqs: [
       {
         q: 'How fast can I build an online store in Pakistan with SB Khush?',
-        a: 'Registration takes under two minutes. Once you select your business category and store slug, your storefront URL is active immediately with a 14-day free trial.',
+        a: 'Registration takes under two minutes. Once you select your business category and store slug, your storefront URL is active immediately with guided onboarding.',
       },
       {
         q: 'Do I need coding or hosting setup to use the store builder?',
@@ -170,7 +170,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
       },
       {
         q: 'What plans are available as order volume grows?',
-        a: 'Start on the 14-day Free Trial (Rs. 0), then upgrade cleanly to Starter (Rs. 799/mo), Business (Rs. 1,499/mo), or Professional (Rs. 2,499/mo).',
+        a: 'Choose Starter, Business, or Professional based on your business needs. Contact us for current pricing.',
       },
     ],
     relatedSolutionSlugs: ['online-store-builder-pakistan', 'inventory-management-software', 'wholesale-management-software'],
@@ -181,15 +181,15 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
     slug: 'free-online-store-pakistan',
     navLabel: 'Free Online Store Pakistan',
     category: 'Ecommerce & Storefront',
-    metaTitle: 'Free Online Store Pakistan – 14-Day Trial PKR 0 | SB Khush',
+    metaTitle: 'Free Online Store Pakistan – Easy Onboarding | SB Khush',
     metaDescription:
-      'Start a free online store in Pakistan with Rs. 0 upfront on SB Khush. Test product listings, POS billing, COD/wallet checkout, and customer orders for 14 days.',
+      'Start a free online store in Pakistan with easy onboarding on SB Khush. Test product listings, POS billing, COD/wallet checkout, and customer orders with guided setup.',
     eyebrow: 'Free Online Store Pakistan',
     h1: 'Start Your Free Online Store in Pakistan With Rs. 0 Upfront',
     heroSummary:
-      'Test real product listings, mobile checkout, counter billing, and order tracking free for 14 days before committing to a monthly or annual PKR subscription.',
+      'Test real product listings, mobile checkout, counter billing, and order tracking free with guided setup before committing to a monthly or annual PKR subscription.',
     primaryKeyword: 'free online store Pakistan',
-    secondaryKeywords: ['free ecommerce store builder', '14 day free trial online shop', 'zero upfront store Pakistan'],
+    secondaryKeywords: ['free ecommerce store builder', 'online shop builder Pakistan', 'easy online store setup Pakistan'],
     businessType: 'home_seller',
     storeRoutePattern: '/s/your-store',
     idealFor: [
@@ -201,7 +201,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
       {
         problem: 'Upfront developer quotes make testing an online shop risky',
         resolution:
-          'Launch immediately on the 14-day Free Trial for Rs. 0 and validate customer orders directly via your store URL.',
+          'Launch immediately on the guided onboarding (contact us for pricing) and validate customer orders directly via your store URL.',
       },
       {
         problem: 'Trial data disappears when switching to a paid tier',
@@ -215,13 +215,13 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
       },
     ],
     workflowSteps: [
-      { title: 'Activate 14-Day Free Trial', detail: 'Sign up in seconds with Google or email—no card details needed.' },
+      { title: 'Create Your Account', detail: 'Sign up in seconds with Google or email—no card details needed.' },
       { title: 'Add Initial Products', detail: 'Upload photos, PKR prices, and stock quantities from phone or laptop.' },
       { title: 'Share Your Store Link', detail: 'Place your store URL on WhatsApp bio, Instagram stories, or shop counter QR.' },
       { title: 'Upgrade Only When Ready', detail: 'Move to Starter, Business, or Professional seamlessly keeping all data intact.' },
     ],
     includedCapabilities: [
-      'Rs. 0 upfront 14-day Free Trial across retail and service modes',
+      'Guided onboarding across retail, restaurant, real estate, and service modes',
       'Public mobile storefront link ready to share on social apps',
       'Up to 25 active items/records during evaluation',
       'Order management and status alerts for customers',
@@ -231,10 +231,10 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
     faqs: [
       {
         q: 'Do I need a credit card to start my free trial store?',
-        a: 'No. You can launch your 14-day Free Trial at Rs. 0 upfront using email or Google sign-in.',
+        a: 'No. You can launch your guided onboarding (contact us for pricing) upfront using email or Google sign-in.',
       },
       {
-        q: 'What happens to my catalog and orders after 14 days?',
+        q: 'Are my catalog and orders preserved if my plan changes?',
         a: 'Your catalog, orders, and Khata history remain safely stored. Editing pauses until you activate a Starter, Business, or Professional plan.',
       },
       {
@@ -243,7 +243,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
       },
       {
         q: 'Are paid upgrades billed in PKR?',
-        a: 'Yes, all platform plans are priced transparently in PKR starting from Rs. 799/month.',
+        a: 'Yes, contact our team for finalized PKR subscription pricing tailored to your business.',
       },
     ],
     relatedSolutionSlugs: ['online-store-builder-pakistan', 'digital-dukaan-pakistan', 'small-business-software-pakistan'],
@@ -315,8 +315,8 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
         a: 'Business aur Professional plans mein POS billing, suppliers, purchases, aur complete customer Khata ledger shamil hain.',
       },
       {
-        q: 'Kya mein 14 din free try kar sakta hoon?',
-        a: 'Haan, 14-day Free Trial Rs. 0 mein shuru hota hai taa-ke aap apni dukaan par live test kar sakein.',
+        q: 'Kya mein SB Khush ko pehle try kar sakta hoon?',
+        a: 'Haan, SB Khush onboarding asaan hai — tafseelat aur pricing ke liye hum se rabta karein.',
       },
     ],
     relatedSolutionSlugs: ['retail-shop-management-software', 'small-business-software-pakistan', 'free-online-store-pakistan'],
@@ -462,7 +462,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
       },
       {
         q: 'Which plans include Counter POS and Suppliers?',
-        a: 'You can evaluate POS during the 14-day Free Trial and run full POS + Suppliers + Khata on Business (Rs. 1,499/mo) and Professional (Rs. 2,499/mo).',
+        a: 'You can run full POS, Suppliers, and Khata on Business and Professional plans. Contact us for finalized pricing.',
       },
     ],
     relatedSolutionSlugs: ['pos-and-sales-management', 'inventory-management-software', 'digital-dukaan-pakistan'],
@@ -608,7 +608,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
       },
       {
         q: 'Which plans include Counter POS Billing?',
-        a: 'Try Counter POS during your 14-day Free Trial, then continue on Business (Rs. 1,499/mo) or Professional (Rs. 2,499/mo).',
+        a: 'Counter POS is included in Business and Professional plans. Contact us for finalized pricing.',
       },
     ],
     relatedSolutionSlugs: ['retail-shop-management-software', 'inventory-management-software', 'pharmacy-management-software'],
@@ -1046,7 +1046,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
       },
       {
         q: 'Can I start with a free trial first?',
-        a: 'Yes. Every new workspace starts with a 14-day Free Trial at Rs. 0.',
+        a: 'Yes. Every new workspace starts with guided onboarding. Contact us for pricing.',
       },
     ],
     relatedSolutionSlugs: ['barber-shop-management-software', 'gym-management-software', 'small-business-software-pakistan'],
@@ -1351,7 +1351,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
     category: 'Small & Local Business',
     metaTitle: 'Small Business Software Pakistan – Affordable PKR Plans | SB Khush',
     metaDescription:
-      'Affordable small business software in Pakistan starting with a 14-day Free Trial and Starter plans from Rs. 799/mo. Manage sales, expenses, Udhaar, and online orders.',
+      'Practical small business software in Pakistan with guided onboarding. Manage sales, expenses, Udhaar, and online orders. Contact us for pricing.',
     eyebrow: 'Small Business Software Pakistan',
     h1: 'Simple, Affordable Software Built for Pakistani Small Businesses',
     heroSummary:
@@ -1369,7 +1369,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
       {
         problem: 'Enterprise ERPs cost lakhs per year and take weeks of training',
         resolution:
-          'SB Khush starts at Rs. 0 for 14 days and Starter plans cost Rs. 799/month with guided 7-step setup.',
+          'SB Khush offers guided business onboarding across retail and service tiers. Contact us for pricing.',
       },
       {
         problem: 'Busy small owners cannot sit behind a desk entering complex vouchers',
@@ -1389,7 +1389,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
       { title: 'Review Net Cash Balance', detail: 'Check today’s cash received, udhaar due, and expenses every evening.' },
     ],
     includedCapabilities: [
-      '14-day Free Trial at Rs. 0 and paid tiers from Rs. 799/mo',
+      'guided onboarding (contact us for pricing) and multiple subscription tiers — contact us for pricing',
       'Ultra-simple Quick Cash & Udhaar mode for solo vendors',
       'WhatsApp-ready catalog sharing for home businesses',
       'Urdu (RTL), Roman Urdu, and English support',
@@ -1399,7 +1399,7 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
     faqs: [
       {
         q: 'Is SB Khush affordable for a single-person shop or home seller?',
-        a: 'Yes. Start free for 14 days and continue on Starter at Rs. 799/month—less than Rs. 27 per day.',
+        a: 'Yes. Start free with guided setup and continue on a plan tailored to your shop (contact us for pricing).',
       },
       {
         q: 'Do I need a desktop computer to manage my small business?',
@@ -1491,6 +1491,418 @@ export const SEO_SOLUTIONS: SeoSolutionPageData[] = [
     relatedCitySlugs: ['karachi', 'lahore', 'islamabad'],
     relatedGuideSlugs: ['easypaisa-jazzcash-cod-checkout-setup', 'home-seller-whatsapp-to-online-store-guide'],
   },
+  {
+    slug: 'restaurant-management-software',
+    navLabel: 'Restaurant Management Software',
+    category: 'Service & Specialized Industries',
+    metaTitle: 'Restaurant Management Software Pakistan | SB Khush',
+    metaDescription:
+      'Run your cafe or restaurant with SB Khush. Manage digital menus, tables, kitchen display queue, cash and manual payment proofs, and daily sales reports in PKR.',
+    eyebrow: 'Restaurant Management Software Pakistan',
+    h1: 'Restaurant Management Software Built for Cafes & Dine-In Teams',
+    heroSummary:
+      'Control your digital menu, table list, kitchen order statuses, cash and manual wallet transfer verification, and staff permissions from one cloud dashboard.',
+    primaryKeyword: 'restaurant management software Pakistan',
+    secondaryKeywords: ['cafe management software Pakistan', 'digital restaurant menu', 'kitchen order system'],
+    businessType: 'restaurant',
+    storeRoutePattern: '/r/:slug/menu',
+    idealFor: ['Dine-in restaurants & family halls', 'Cafes & chai dhabas', 'Fast-food & burger joints', 'BBQ & karahi spots'],
+    painPoints: [
+      {
+        problem: 'Paper slips get lost between floor waiters and the kitchen during rush hours',
+        resolution: 'Every table order lands directly in the live orders board and kitchen queue with instant status tracking.',
+      },
+      {
+        problem: 'Manual JazzCash, Easypaisa, or bank transfer confirmations slow down table billing',
+        resolution: 'Customers submit TID and payment receipts directly inside checkout for authorized staff review and approval.',
+      },
+      {
+        problem: 'Updating printed menu rates every time ingredient prices change is expensive',
+        resolution: 'Edit menu prices, stock availability, and modifier groups once to update every table QR menu immediately.',
+      },
+    ],
+    workflowSteps: [
+      { title: 'Create Menu Categories & Modifiers', detail: 'Publish dishes, variants, add-ons, and real-time PKR pricing under /r/your-restaurant/menu.' },
+      { title: 'Set Up Tables & Payment Options', detail: 'Configure dine-in tables, cash at table/counter, and your verified manual wallet/bank accounts.' },
+      { title: 'Track Kitchen Prep Live', detail: 'Move orders through New, Accepted, Preparing, Ready, and Served from one clean screen.' },
+      { title: 'Verify Payments & Daily Totals', detail: 'Approve manual transfer proofs and monitor daily restaurant collections and pending dues.' },
+    ],
+    includedCapabilities: [
+      'Public mobile-ready digital menu at /r/:slug/menu',
+      'Modifier groups, variants, add-ons & special instructions',
+      'Live kitchen status tracking (New → Accepted → Preparing → Ready → Served)',
+      'Cash at table/counter plus manual JazzCash, Easypaisa & bank transfer verification',
+      'Role-based staff access & isolated multi-tenant restaurant workspace',
+      'Restaurant Schema.org structured data using genuine public business details',
+    ],
+    faqs: [
+      {
+        q: 'Do I need external payment gateway API keys to accept digital transfers?',
+        a: 'No. SB Khush supports cash payments and manual JazzCash, Easypaisa, and bank transfer verification with receipt upload.',
+      },
+      {
+        q: 'Can customers see my restaurant menu on Google without scanning a table QR?',
+        a: 'Yes. Your public menu page (/r/your-slug/menu) is cleanly structured for search discovery, while table order tracking links remain private and noindex.',
+      },
+      {
+        q: 'Can I hide out-of-stock dishes without deleting them?',
+        a: 'Yes. Toggle dish availability from the menu manager and it updates immediately on customer menus.',
+      },
+    ],
+    relatedSolutionSlugs: ['restaurant-pos-qr-ordering', 'pos-and-sales-management', 'inventory-management-software'],
+    relatedCitySlugs: ['lahore', 'karachi', 'islamabad'],
+    relatedGuideSlugs: ['easypaisa-jazzcash-cod-checkout-setup', 'pkr-profit-cogs-expense-tracking-guide'],
+  },
+  {
+    slug: 'restaurant-pos-qr-ordering',
+    navLabel: 'Restaurant POS & QR Ordering',
+    category: 'POS, Inventory & Operations',
+    metaTitle: 'Restaurant POS & QR Table Ordering Pakistan | SB Khush',
+    metaDescription:
+      'Let diners scan a table QR code, browse your digital menu, customize dishes, submit orders, and pay via cash or manual transfer proof with SB Khush.',
+    eyebrow: 'Restaurant POS & QR Ordering',
+    h1: 'Restaurant POS & QR Table Ordering for Faster Service',
+    heroSummary:
+      'Generate unique table QR codes so guests can scan, order with modifiers, upload transfer screenshots when paying digitally, and track kitchen progress right from their phones.',
+    primaryKeyword: 'restaurant QR ordering Pakistan',
+    secondaryKeywords: ['QR menu Pakistan', 'table ordering system', 'restaurant POS software'],
+    businessType: 'restaurant',
+    storeRoutePattern: '/r/:slug/menu',
+    idealFor: ['Modern cafes & coffee bars', 'Food courts & rooftop lounges', 'Busy dine-in eateries', 'Restaurants with small waiter teams'],
+    painPoints: [
+      {
+        problem: 'Guests wait long minutes just to receive a menu or reorder drinks',
+        resolution: 'Every table displays a scannable QR code that opens the live menu with modifiers and instant cart checkout.',
+      },
+      {
+        problem: 'Verbal add-on requests cause kitchen mistakes and billing disputes',
+        resolution: 'Diners select exact variants, spice levels, extras, and notes before confirming their table order.',
+      },
+      {
+        problem: 'Private order status links could leak if exposed publicly',
+        resolution: 'Table ordering and live tracking routes require secure tokens and remain strictly excluded from search indexing.',
+      },
+    ],
+    workflowSteps: [
+      { title: 'Generate Table QR Codes', detail: 'Create secure QR codes per table inside your SB Khush restaurant dashboard.' },
+      { title: 'Guests Scan & Customize', detail: 'Diners browse categories, pick required variants or optional add-ons, and confirm in PKR.' },
+      { title: 'Kitchen Receives Structured Tickets', detail: 'Orders arrive labeled with table number, selected modifiers, and special instructions.' },
+      { title: 'Settle Cash or Verify Proof', detail: 'Accept cash at table/counter or approve uploaded manual transfer screenshots with one click.' },
+    ],
+    includedCapabilities: [
+      'Per-table QR codes with tokenized ordering links',
+      'Mobile-first cart with modifier validation and live PKR totals',
+      'Automatic WhatsApp click-to-chat order confirmation support',
+      'Manual receipt upload (JPG, JPEG, PNG, PDF) with replacement resubmission flow',
+      'Noindex protection on private table QR ordering and tracking URLs',
+    ],
+    faqs: [
+      {
+        q: 'Do diners need to install an app to scan and order?',
+        a: 'No. Scanning the table QR opens the menu directly in any mobile browser.',
+      },
+      {
+        q: 'Are customer order tracking links indexed by Google?',
+        a: 'No. Private table ordering and order tracking pages are strictly blocked with noindex and robots.txt rules.',
+      },
+      {
+        q: 'Can guests reorder from the same table after paying?',
+        a: 'Yes. The table QR remains active so guests can browse the menu and place additional orders anytime.',
+      },
+    ],
+    relatedSolutionSlugs: ['restaurant-management-software', 'pos-and-sales-management', 'retail-shop-management-software'],
+    relatedCitySlugs: ['lahore', 'karachi', 'rawalpindi'],
+    relatedGuideSlugs: ['reduce-pos-and-online-stock-mismatch', 'easypaisa-jazzcash-cod-checkout-setup'],
+  },
+  {
+    slug: 'services-marketplace-pakistan',
+    navLabel: 'Services Marketplace Pakistan',
+    category: 'Service & Specialized Industries',
+    metaTitle: 'Home & Professional Services Marketplace Pakistan | SB Khush',
+    metaDescription:
+      'Discover verified plumbers, electricians, AC technicians, solar installers, cleaners, and mechanics across Pakistan or list your own service business on SB Khush.',
+    eyebrow: 'Home & Professional Services Marketplace',
+    h1: 'Home & Professional Services Marketplace Across Pakistan',
+    heroSummary:
+      'Connect customers with verified local technicians, teams, and agencies across all provinces and cities of Pakistan—with booking management, quotations, and verified reviews.',
+    primaryKeyword: 'services marketplace Pakistan',
+    secondaryKeywords: ['home services Pakistan', 'book local technicians Pakistan', 'service provider directory'],
+    businessType: 'home_services',
+    storeRoutePattern: '/services',
+    idealFor: ['Home maintenance & repair teams', 'Solar & CCTV installation companies', 'Cleaning & pest-control services', 'Independent local professionals'],
+    painPoints: [
+      {
+        problem: 'Customers struggle to find genuine, area-specific technicians they can trust',
+        resolution: 'Every listed provider goes through moderation, displays real service areas, and collects reviews only from completed jobs.',
+      },
+      {
+        problem: 'Freelancers and agencies lose leads inside scattered WhatsApp chats',
+        resolution: 'A dedicated provider storefront lets clients request quotes, book slots, upload problem photos, and track job progress.',
+      },
+      {
+        problem: 'Unverified cash or wallet transfers create payment confusion',
+        resolution: 'Providers can accept cash or configure manual JazzCash, Easypaisa, and bank transfer accounts with proof review.',
+      },
+    ],
+    workflowSteps: [
+      { title: 'Browse or Register Your Service', detail: 'Customers filter by category, province, city, or urgency; providers apply at /register?accountType=service_provider.' },
+      { title: 'Compare Verified Provider Profiles', detail: 'Inspect real descriptions, pricing models (fixed, starting, quotation), and working hours.' },
+      { title: 'Book Slot or Request Custom Quote', detail: 'Submit service address, preferred date/time, and optional problem photos.' },
+      { title: 'Track Job & Leave Verified Review', detail: 'Use the private tracking token to approve quotes, confirm progress, and post a verified review after completion.' },
+    ],
+    includedCapabilities: [
+      '25 nationwide service categories including plumbing, electrical, AC, solar, CCTV & cleaning',
+      'Dedicated public provider storefronts at /service-provider/:slug',
+      'Private booking tracking tokens with quote approval and proof resubmission',
+      'Verified post-completion reviews only (no fabricated ratings)',
+      'Technician assignment, calendar schedule, and payment verification dashboard',
+    ],
+    faqs: [
+      {
+        q: 'Can individual technicians as well as registered companies join?',
+        a: 'Yes. SB Khush supports individuals, small teams, companies, and agencies across Pakistan.',
+      },
+      {
+        q: 'Are ratings on provider profiles verified?',
+        a: 'Yes. Reviews can only be submitted by customers using the private token of a completed booking.',
+      },
+      {
+        q: 'Are provider registration and booking tracking pages indexed by Google?',
+        a: 'No. Only public marketplace category pages and approved provider storefronts are indexable.',
+      },
+    ],
+    relatedSolutionSlugs: ['plumber-electrician-service-marketplace', 'service-business-management', 'small-business-software-pakistan'],
+    relatedCitySlugs: ['lahore', 'karachi', 'islamabad'],
+    relatedGuideSlugs: ['service-repair-job-cards-warranty-guide', 'easypaisa-jazzcash-cod-checkout-setup'],
+  },
+  {
+    slug: 'plumber-electrician-service-marketplace',
+    navLabel: 'Plumber & Electrician Marketplace',
+    category: 'Service & Specialized Industries',
+    metaTitle: 'Plumber & Electrician Services Marketplace Pakistan | SB Khush',
+    metaDescription:
+      'Find or offer trusted plumber, electrician, AC repair, wiring, pipe leakage, and emergency home maintenance services across Pakistani cities on SB Khush.',
+    eyebrow: 'Plumber & Electrician Services',
+    h1: 'Plumber & Electrician Booking Platform for Pakistani Homes',
+    heroSummary:
+      'Book local plumbers, electricians, and AC technicians by city, area, and emergency availability—or launch your own branded technician booking page in minutes.',
+    primaryKeyword: 'plumber electrician service Pakistan',
+    secondaryKeywords: ['plumber near me Pakistan', 'electrician booking Pakistan', 'AC technician service'],
+    businessType: 'home_services',
+    storeRoutePattern: '/services/plumber',
+    idealFor: ['Plumbing & water motor technicians', 'House wiring & UPS electricians', 'Split/inverter AC repair specialists', 'Emergency home maintenance crews'],
+    painPoints: [
+      {
+        problem: 'Urgent pipe leaks or short circuits require fast local area filtering',
+        resolution: 'Customers filter by city, locality, and urgent/emergency availability directly inside the marketplace.',
+      },
+      {
+        problem: 'Unclear repair charges create awkward doorstep negotiations',
+        resolution: 'Technicians list inspection or starting rates upfront and send structured labor + material quotations before starting work.',
+      },
+      {
+        problem: 'Solo technicians have no simple way to build online reputation',
+        resolution: 'Completed jobs unlock verified customer reviews on your shareable QR and WhatsApp booking page.',
+      },
+    ],
+    workflowSteps: [
+      { title: 'Pick Plumber, Electrician or AC Category', detail: 'Browse /services/plumber, /services/electrician, or /services/ac-technician.' },
+      { title: 'Filter by City & Urgent Support', detail: 'Narrow results by province, city, locality, provider type, and max starting rate.' },
+      { title: 'Send Booking or Quotation Request', detail: 'Share issue description and optional photo for clear upfront estimation.' },
+      { title: 'Complete Work & Record Settlement', detail: 'Pay cash after inspection or submit manual transfer proof tracked cleanly in the job record.' },
+    ],
+    includedCapabilities: [
+      'Direct category hubs for Plumbers, Electricians, AC & HVAC Technicians',
+      'Emergency / urgent availability badges configured by real providers',
+      'Structured quotation breakdown (base, labor, material, extra charges)',
+      'Shareable QR code and WhatsApp inquiry button on every provider page',
+      'Zero fake listings — only approved real service providers appear publicly',
+    ],
+    faqs: [
+      {
+        q: 'How do I list my plumbing or electrical business?',
+        a: 'Register at /register?accountType=service_provider, choose your service category and coverage areas, and submit your profile for approval.',
+      },
+      {
+        q: 'Can customers request urgent or emergency visits?',
+        a: 'Yes. Providers who enable emergency availability can be filtered directly in the marketplace.',
+      },
+    ],
+    relatedSolutionSlugs: ['services-marketplace-pakistan', 'service-business-management', 'auto-workshop-management-software'],
+    relatedCitySlugs: ['karachi', 'lahore', 'rawalpindi'],
+    relatedGuideSlugs: ['service-repair-job-cards-warranty-guide', 'bilingual-urdu-roman-urdu-shop-management'],
+  },
+  {
+    slug: 'auto-workshop-management-software',
+    navLabel: 'Auto Workshop Management Software',
+    category: 'Service & Specialized Industries',
+    metaTitle: 'Auto Workshop Management Software Pakistan | SB Khush',
+    metaDescription:
+      'Manage car and bike workshop job cards, spare parts vs labor quotations, technician assignments, warranties, and PKR billing with SB Khush.',
+    eyebrow: 'Auto Workshop Software Pakistan',
+    h1: 'Auto Workshop & Garage Management Software for Pakistan',
+    heroSummary:
+      'Replace messy garage registers with digital job cards, spare parts and labor estimates, mechanic assignments, customer status updates, and clean PKR invoicing.',
+    primaryKeyword: 'auto workshop management software Pakistan',
+    secondaryKeywords: ['garage management software', 'mechanic job card software', 'car repair shop software'],
+    businessType: 'repair_service',
+    storeRoutePattern: '/service/:slug',
+    idealFor: ['Car mechanics & tuning workshops', 'Auto electrical & AC garages', 'Denting, painting & detailing bays', 'Motorcycle service centers'],
+    painPoints: [
+      {
+        problem: 'Paper job sheets hide whether a car is waiting for parts or ready for pickup',
+        resolution: 'Track every vehicle through Intake, Diagnosing, Waiting for Parts, Repairing, Ready, and Delivered stages.',
+      },
+      {
+        problem: 'Spare parts and labor charges get mixed together on handwritten bills',
+        resolution: 'Generate itemized PKR quotations separating parts, oil/consumables, and mechanic labor charges.',
+      },
+      {
+        problem: 'Customers repeatedly call to ask when their vehicle will be ready',
+        resolution: 'Share a clean service portal link and record WhatsApp-ready pickup and warranty notes.',
+      },
+    ],
+    workflowSteps: [
+      { title: 'List Service Packages & Rates', detail: 'Publish oil change, tuning, brake service, and inspection rates on /service/your-workshop.' },
+      { title: 'Create Vehicle Job Cards', detail: 'Log make/model, registration or serial note, reported fault, and assigned technician.' },
+      { title: 'Send Parts + Labor Estimate', detail: 'Issue clear PKR quotations before ordering expensive replacement parts.' },
+      { title: 'Close Bill & Track Warranty', detail: 'Record cash or transfer payment, close the job card, and store service warranty terms.' },
+    ],
+    includedCapabilities: [
+      'Digital repair & inspection job cards with technician assignment',
+      'Separate spare parts and labor charge estimates in PKR',
+      'Multi-stage workflow tracking with delivery & warranty notes',
+      'Expense, cash drawer, and daily workshop revenue reports',
+      'English, Urdu & Roman Urdu interface for workshop staff',
+    ],
+    faqs: [
+      {
+        q: 'Does it work for both car workshops and bike mechanics?',
+        a: 'Yes. You can define your own vehicle types, service packages, and spare parts categories.',
+      },
+      {
+        q: 'Can I separate spare parts cost from mechanic labor?',
+        a: 'Yes. Quotations and job cards track parts and labor lines separately for accurate profit visibility.',
+      },
+    ],
+    relatedSolutionSlugs: ['car-wash-management-software', 'car-dealer-management-software', 'service-business-management'],
+    relatedCitySlugs: ['lahore', 'rawalpindi', 'faisalabad'],
+    relatedGuideSlugs: ['service-repair-job-cards-warranty-guide', 'pkr-profit-cogs-expense-tracking-guide'],
+  },
+  {
+    slug: 'real-estate-management-software',
+    navLabel: 'Real Estate Management Software',
+    category: 'Service & Specialized Industries',
+    metaTitle: 'Real Estate Agency & Office Software Pakistan | SB Khush',
+    metaDescription:
+      'Organize real estate agency client inquiries, site-visit bookings, commission quotations, staff access, and PKR expense tracking from one SB Khush workspace.',
+    eyebrow: 'Real Estate Office Software Pakistan',
+    h1: 'Real Estate Agency Operations & Client Inquiry Software',
+    heroSummary:
+      'Give your real estate office a professional public inquiry page, structured client quotation workflow, payment proof verification, and isolated staff records in PKR.',
+    primaryKeyword: 'real estate management software Pakistan',
+    secondaryKeywords: ['real estate agency software', 'property office management software', 'broker CRM Pakistan'],
+    businessType: 'service_provider',
+    storeRoutePattern: '/service/:slug',
+    idealFor: ['Real estate agencies & offices', 'Independent property consultants', 'Plot & rental advisory teams', 'Housing society sales desks'],
+    painPoints: [
+      {
+        problem: 'Client inquiries and viewing requests get buried inside personal phones',
+        resolution: 'Direct prospects to a branded agency inquiry page where requests are logged cleanly inside your team workspace.',
+      },
+      {
+        problem: 'Token receipts, office expenses, and commission records live in scattered notebooks',
+        resolution: 'Track client quotes, manual bank/wallet transfer proofs, and office expenses inside one auditable PKR workspace.',
+      },
+      {
+        problem: 'Agents leave and take client contact sheets with them',
+        resolution: 'Keep tenant-isolated client records inside the agency dashboard with role-based staff permissions.',
+      },
+    ],
+    workflowSteps: [
+      { title: 'Launch Your Agency Profile', detail: 'Publish consultation, valuation, and site-visit service options at /service/your-agency.' },
+      { title: 'Log Client Inquiries & Follow-Ups', detail: 'Capture buyer/renter needs, budgets, and scheduled visit dates in one place.' },
+      { title: 'Issue Structured PKR Quotes', detail: 'Document brokerage fees, booking estimates, and payment terms clearly.' },
+      { title: 'Track Expenses & Team Roles', detail: 'Monitor office expenses, pending balances, and agent access permissions securely.' },
+    ],
+    includedCapabilities: [
+      'Branded agency service portal with WhatsApp & inquiry capture',
+      'Client record isolation with role-based staff permissions',
+      'Structured PKR quotations & manual payment proof records',
+      'Daily office expense tracking and clean monthly summaries',
+      'Note: Dedicated public MLS property listing directory is not yet included in SB Khush',
+    ],
+    faqs: [
+      {
+        q: 'Does SB Khush currently include a public property listing portal with plots and photos?',
+        a: 'No. Today SB Khush supports real estate offices with branded inquiry/service pages, quotations, client tracking, payment proof logs, and office expense management—not a dedicated public MLS property database.',
+      },
+      {
+        q: 'Can multiple agents share one agency workspace safely?',
+        a: 'Yes. The agency owner can add staff accounts with controlled role permissions inside an isolated tenant workspace.',
+      },
+    ],
+    relatedSolutionSlugs: ['property-dealer-software', 'service-business-management', 'business-management-software-pakistan'],
+    relatedCitySlugs: ['islamabad', 'lahore', 'karachi'],
+    relatedGuideSlugs: ['pkr-profit-cogs-expense-tracking-guide', 'bilingual-urdu-roman-urdu-shop-management'],
+  },
+  {
+    slug: 'property-dealer-software',
+    navLabel: 'Property Dealer Software',
+    category: 'Small & Local Business',
+    metaTitle: 'Property Dealer Software Pakistan – Client & Ledger | SB Khush',
+    metaDescription:
+      'Simple PKR client inquiry, quotation, token receipt logging, and office expense tracking built for Pakistani property dealers and estate brokers.',
+    eyebrow: 'Property Dealer Software Pakistan',
+    h1: 'Simple Office & Client Management Software for Property Dealers',
+    heroSummary:
+      'Keep buyer/seller contacts, consultation bookings, commission quotes, transfer receipts, and daily office expenses organized in English, Urdu, or Roman Urdu.',
+    primaryKeyword: 'property dealer software Pakistan',
+    secondaryKeywords: ['estate agent software Pakistan', 'broker ledger software', 'property office khata'],
+    businessType: 'service_provider',
+    storeRoutePattern: '/service/:slug',
+    idealFor: ['Local estate dealers & brokers', 'Rental & commercial property advisors', 'Small property consultancy offices'],
+    painPoints: [
+      {
+        problem: 'Paper diaries fail when checking past client discussions or token dates',
+        resolution: 'Store structured client inquiry records and reference notes safely in the cloud with fast search.',
+      },
+      {
+        problem: 'Commission dues and office expenses are hard to reconcile at month end',
+        resolution: 'Record incoming fees, pending balances, and daily office spending inside one clear PKR ledger.',
+      },
+      {
+        problem: 'Software built for foreign brokers is confusing and overly expensive',
+        resolution: 'Get started with guided onboarding and switch smoothly between English, Urdu, and Roman Urdu.',
+      },
+    ],
+    workflowSteps: [
+      { title: 'Set Up Your Dealer Profile', detail: 'Create your office profile, WhatsApp contact, and consultation categories.' },
+      { title: 'Record Client Requests', detail: 'Save buyer/renter contact info, area preference notes, and viewing schedules.' },
+      { title: 'Log Commission & Transfer Proofs', detail: 'Attach quotation breakdowns and verified bank/wallet transfer details.' },
+      { title: 'Review Monthly Office Summary', detail: 'Check collected fees, pending recoveries, and total office expenses anytime.' },
+    ],
+    includedCapabilities: [
+      'Cloud client & inquiry management from mobile or desktop',
+      'PKR quotation and brokerage fee tracking',
+      'Office expense & daily cash balance tracking',
+      'English, Urdu (RTL) & Roman Urdu language support',
+      'Note: Focused on dealer office operations (no public property listing marketplace yet)',
+    ],
+    faqs: [
+      {
+        q: 'Can I use SB Khush in Urdu or Roman Urdu for my property office?',
+        a: 'Yes. Switch between English, Urdu, and Roman Urdu anytime from your account settings.',
+      },
+      {
+        q: 'Is there a free way to try the software first?',
+        a: 'Yes. Businesses can register with guided onboarding. Contact us for pricing.',
+      },
+    ],
+    relatedSolutionSlugs: ['real-estate-management-software', 'small-business-software-pakistan', 'service-business-management'],
+    relatedCitySlugs: ['lahore', 'rawalpindi', 'karachi'],
+    relatedGuideSlugs: ['bilingual-urdu-roman-urdu-shop-management', 'pkr-profit-cogs-expense-tracking-guide'],
+  },
 ];
 
 export const SEO_SOLUTION_SLUGS = SEO_SOLUTIONS.map((s) => s.slug);
@@ -1513,6 +1925,10 @@ const BUSINESS_TYPE_PRIMARY_SOLUTION_SLUG: Record<string, string> = {
   carwash: 'car-wash-management-software',
   car_dealer: 'car-dealer-management-software',
   barber_shop: 'barber-shop-management-software',
+  restaurant: 'restaurant-management-software',
+  home_services: 'services-marketplace-pakistan',
+  repair_service: 'auto-workshop-management-software',
+  service_provider: 'service-business-management',
   other_retail: 'small-business-software-pakistan',
 };
 

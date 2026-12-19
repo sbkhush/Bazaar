@@ -9,61 +9,61 @@ const FEATURE_META: Partial<
 > = {
   pos: {
     title: 'POS & Counter Billing Terminal',
-    requiredPlan: 'Business Plan (Rs. 1,499/mo)',
+    requiredPlan: 'Business Plan',
     summary:
       'Ring up walk-in customers with barcode matching, split payments, 58mm/80mm thermal receipt printing, and return/exchange processing.',
   },
   barcode: {
     title: 'Barcode Scanning & SKU Matching',
-    requiredPlan: 'Business Plan (Rs. 1,499/mo)',
+    requiredPlan: 'Business Plan',
     summary:
       'Scan hardware USB/Bluetooth barcodes directly at POS checkout and inventory intake.',
   },
   suppliersPurchases: {
     title: 'Suppliers & Purchase Invoices',
-    requiredPlan: 'Business Plan (Rs. 1,499/mo)',
+    requiredPlan: 'Business Plan',
     summary:
       'Record wholesaler bills, update weighted/latest cost prices, auto-increment stock, and track supplier payables.',
   },
   khata: {
     title: 'Customer Khata / Credit Ledger',
-    requiredPlan: 'Business Plan (Rs. 1,499/mo)',
+    requiredPlan: 'Business Plan',
     summary:
       'Issue store credit safely, track customer recovery payments, and print clean Khata statements.',
   },
   coupons: {
     title: 'Discount Coupons & Promo Vouchers',
-    requiredPlan: 'Starter Plan (Rs. 799/mo)',
+    requiredPlan: 'Starter Plan',
     summary: 'Create festive promo codes and fixed/percentage cart discounts.',
   },
   banners: {
     title: 'Custom Hero Banners',
-    requiredPlan: 'Starter Plan (Rs. 799/mo)',
+    requiredPlan: 'Starter Plan',
     summary: 'Promote seasonal sales and store collections with custom storefront hero slides.',
   },
   buyingGuide: {
     title: 'Market Buying Guide',
-    requiredPlan: 'Professional Plan (Rs. 2,499/mo)',
+    requiredPlan: 'Professional Plan',
     summary: 'Showcase curated buying guides and shopping trend highlights on your catalog.',
   },
   analytics: {
     title: 'Sales & Inventory Analytics',
-    requiredPlan: 'Starter Plan (Rs. 799/mo)',
+    requiredPlan: 'Starter Plan',
     summary: 'Track store revenue, category mix, and stock valuation metrics.',
   },
   advancedInventory: {
     title: 'Advanced Inventory Audit & Wastage Logs',
-    requiredPlan: 'Business Plan (Rs. 1,499/mo)',
+    requiredPlan: 'Business Plan',
     summary: 'Track damaged, wastage, opening, purchase-in, and return movements with valuation.',
   },
   advancedReports: {
     title: 'COGS, Expenses & Net Profit Analytics',
-    requiredPlan: 'Business Plan (Rs. 1,499/mo)',
+    requiredPlan: 'Business Plan',
     summary: 'Compare COGS, gross margin, store operating expenses, and net profit.',
   },
   staffAccounts: {
     title: 'Multi-Staff Accounts & Permissions',
-    requiredPlan: 'Starter Plan (Rs. 799/mo)',
+    requiredPlan: 'Starter Plan',
     summary: 'Invite cashiers, managers, and stock clerks with granular module permissions.',
   },
   customBranding: {
@@ -78,12 +78,12 @@ const FEATURE_META: Partial<
   },
   customPages: {
     title: 'Custom Storefront CMS Pages',
-    requiredPlan: 'Starter Plan (Rs. 799/mo)',
+    requiredPlan: 'Starter Plan',
     summary: 'Publish custom About, FAQ, Return Policy, and Terms pages.',
   },
   prioritySupport: {
     title: 'Priority Merchant Support',
-    requiredPlan: 'Professional Plan (Rs. 2,499/mo)',
+    requiredPlan: 'Professional Plan',
     summary: 'Get accelerated ticket handling and dedicated onboarding assistance.',
   },
 };

@@ -32,9 +32,11 @@ import {
   isPublicMarkdownSupportedPath,
 } from './publicMarkdown';
 import {
+  buildHomeServicesMarketplaceSeoTags,
   buildPlatformSeoTags,
   GeneratedSeoTags,
 } from './seo';
+import { DEFAULT_HOME_SERVICE_CATEGORIES } from './homeServicesDomain';
 import { isNoIndexPath, normalizePathname } from './seoRoutes';
 
 export interface StaticSeoRouteSpec {
@@ -48,6 +50,7 @@ export interface StaticSeoRouteSpec {
 const CORE_NOSCRIPT_LINKS = [
   { href: '/features', label: 'Features' },
   { href: '/solutions', label: 'Solutions' },
+  { href: '/services', label: 'Services Marketplace' },
   { href: '/business-software', label: 'All Pakistan Locations' },
   { href: '/guides', label: 'Merchant Guides' },
   { href: '/pricing', label: 'Pricing' },
@@ -98,9 +101,9 @@ export function resolveStaticSeoRouteSpec(
           canonicalUrl: 'https://sbkhush.com/',
           hreflangAlternates: getHreflangAlternatesForSubPage('home'),
         }),
-        noscriptHeading: 'SB Khush – Smart Business & Shop Management Platform',
+        noscriptHeading: 'SB Khush – Business Management & POS Software in Pakistan',
         noscriptSummary:
-          'Har Karobar Ka Digital Saathi — Launch online stores, manage counter POS billing, multi-unit inventory, and customer Khata across Pakistan.',
+          'Manage your business with SB Khush. Create an online store, manage POS billing, inventory, customer Khata, orders and business operations from one platform.',
         noscriptLinks: CORE_NOSCRIPT_LINKS,
       };
 
@@ -135,7 +138,7 @@ export function resolveStaticSeoRouteSpec(
           canonicalUrl: routeUrl,
           pageTitle: `Pricing – PKR Ecommerce & POS Subscription Plans | ${brandName}`,
           pageDescription:
-            'Compare SB Khush ecommerce management software plans in PKR. Start with a 14-day free trial or Free Plan and upgrade to Starter, Business, or Professional.',
+            'Explore SB Khush business management software plans in PKR. Contact us for finalized pricing and onboarding options for Starter, Business, and Professional tiers.',
           breadcrumbs: [
             { name: 'Home', url: 'https://sbkhush.com/' },
             { name: 'Pricing', url: routeUrl },
@@ -144,7 +147,7 @@ export function resolveStaticSeoRouteSpec(
         }),
         noscriptHeading: 'Ecommerce & POS Plans That Grow With Your Business',
         noscriptSummary:
-          '14-Day Free Trial (Rs. 0), Starter (Rs. 799/mo), Business (Rs. 1,499/mo), and Professional (Rs. 2,499/mo) with zero per-order sales commission.',
+          'Compare Starter, Business, and Professional plans for retail, restaurants, services, and real estate. Contact us for current pricing.',
         noscriptLinks: CORE_NOSCRIPT_LINKS,
       };
 
@@ -166,7 +169,7 @@ export function resolveStaticSeoRouteSpec(
         }),
         noscriptHeading: 'Unified Commerce Infrastructure Built for Local Reality',
         noscriptSummary:
-          'Isolated multi-tenant Firestore workspaces, zero order commissions, and practical business tools built for Pakistan.',
+          'Isolated multi-tenant Firestore workspaces and practical business tools built for Pakistan.',
         noscriptLinks: CORE_NOSCRIPT_LINKS,
       };
 
@@ -179,7 +182,7 @@ export function resolveStaticSeoRouteSpec(
           canonicalUrl: routeUrl,
           pageTitle: `Contact ${brandName} – Onboarding, Sales & Merchant Support`,
           pageDescription:
-            'Contact SB Khush onboarding and support team for assistance launching your online store, counter POS setup, or PKR subscription upgrades.',
+            'Contact SB Khush onboarding and support team for assistance launching your online store, counter POS setup, or subscription pricing details.',
           breadcrumbs: [
             { name: 'Home', url: 'https://sbkhush.com/' },
             { name: 'Contact', url: routeUrl },
@@ -201,7 +204,7 @@ export function resolveStaticSeoRouteSpec(
           canonicalUrl: routeUrl,
           pageTitle: `FAQ – Ecommerce Software, POS & Billing Questions | ${brandName}`,
           pageDescription:
-            'Answers to common questions about SB Khush 14-day free trial, POS billing, EasyPaisa/JazzCash/COD payments, staff permissions, and multi-tenant data isolation.',
+            'Answers to common questions about SB Khush onboarding, POS billing, EasyPaisa/JazzCash/COD payments, staff permissions, and multi-tenant data isolation.',
           breadcrumbs: [
             { name: 'Home', url: 'https://sbkhush.com/' },
             { name: 'FAQ', url: routeUrl },
@@ -210,7 +213,7 @@ export function resolveStaticSeoRouteSpec(
         }),
         noscriptHeading: `Common Questions About ${brandName}`,
         noscriptSummary:
-          'Answers covering the 14-day free trial, real-time POS + web stock sync, COD/EasyPaisa/JazzCash payments, and multi-tenant privacy.',
+          'Answers covering onboarding, real-time POS + web stock sync, COD/EasyPaisa/JazzCash payments, and multi-tenant privacy.',
         noscriptLinks: CORE_NOSCRIPT_LINKS,
       };
 
@@ -263,9 +266,9 @@ export function resolveStaticSeoRouteSpec(
           platformSettings: stg,
           plans,
           canonicalUrl: routeUrl,
-          pageTitle: `All 20 Business, Ecommerce & POS Solutions | ${brandName}`,
+          pageTitle: `All ${SEO_SOLUTIONS.length} Business, Ecommerce & POS Solutions | ${brandName}`,
           pageDescription:
-            'Explore SB Khush solutions for Pakistani retail shops, online stores, digital dukaan, POS billing, inventory, gyms, clinics, car washes, showrooms, salons, pharmacies, wholesale & dairy.',
+            'Explore SB Khush solutions for Pakistani retail shops, online stores, digital dukaan, POS billing, restaurants, services marketplace, gyms, clinics, car washes, showrooms, salons, pharmacies, wholesale & dairy.',
           breadcrumbs: [
             { name: 'Home', url: 'https://sbkhush.com/' },
             { name: 'Solutions', url: routeUrl },
@@ -273,11 +276,48 @@ export function resolveStaticSeoRouteSpec(
         }),
         noscriptHeading: 'Ecommerce, POS & Industry Solutions Across Pakistan',
         noscriptSummary:
-          'Explore all 20 tailored business management, online store, POS, and service workflows on SB Khush.',
+          `Explore all ${SEO_SOLUTIONS.length} tailored business management, online store, POS, restaurant, and service workflows on SB Khush.`,
         noscriptLinks: [
           ...SEO_SOLUTIONS.map((s) => ({ href: `/solutions/${s.slug}`, label: s.navLabel })),
           ...CORE_NOSCRIPT_LINKS,
         ],
+      };
+
+    case '/services':
+      return {
+        path: '/services',
+        tags: buildHomeServicesMarketplaceSeoTags({ canonicalUrl: routeUrl }),
+        noscriptHeading: 'Home & Professional Services Marketplace Across Pakistan',
+        noscriptSummary:
+          'Find verified plumbers, electricians, AC technicians, solar installers, CCTV experts, cleaners, and mechanics across Pakistan.',
+        noscriptLinks: [
+          ...DEFAULT_HOME_SERVICE_CATEGORIES.slice(0, 16).map((c) => ({
+            href: `/services/${c.slug}`,
+            label: c.name,
+          })),
+          ...CORE_NOSCRIPT_LINKS,
+        ],
+      };
+
+    case '/properties':
+      return {
+        path: '/properties',
+        tags: buildPlatformSeoTags({
+          platformSettings: stg,
+          plans,
+          canonicalUrl: routeUrl,
+          pageTitle: `Pakistan Property & Real Estate Marketplace | ${brandName}`,
+          pageDescription:
+            'Browse approved houses, residential plots, commercial plots, flats, shops, offices, farmhouses, warehouses, and rentals across Pakistan on SB Khush.',
+          breadcrumbs: [
+            { name: 'Home', url: 'https://sbkhush.com/' },
+            { name: 'Properties', url: routeUrl },
+          ],
+        }),
+        noscriptHeading: 'Verified Real Estate & Property Listings Across Pakistan',
+        noscriptSummary:
+          'Browse approved houses, plots, flats, shops, offices, and rentals listed by registered real estate agencies on SB Khush.',
+        noscriptLinks: CORE_NOSCRIPT_LINKS,
       };
 
     case '/business-software':
@@ -607,6 +647,26 @@ export function resolveStaticSeoRouteSpec(
         };
       }
 
+      if (segments.length === 2 && segments[0] === 'services') {
+        const cat = DEFAULT_HOME_SERVICE_CATEGORIES.find((c) => c.slug === segments[1]);
+        if (!cat) return null;
+        return {
+          path: canonicalPath,
+          tags: buildHomeServicesMarketplaceSeoTags({
+            categoryName: cat.name,
+            categorySlug: cat.slug,
+            categoryDescription: cat.description,
+            canonicalUrl: routeUrl,
+          }),
+          noscriptHeading: `${cat.name} Across Pakistan`,
+          noscriptSummary: cat.description,
+          noscriptLinks: [
+            { href: '/services', label: 'All Service Categories' },
+            ...CORE_NOSCRIPT_LINKS,
+          ],
+        };
+      }
+
       return null;
     }
   }
@@ -635,6 +695,9 @@ export function getAllStaticPrerenderPaths(): string[] {
     '/terms-and-conditions',
     '/solutions',
     ...SEO_SOLUTIONS.map((s) => `/solutions/${s.slug}`),
+    '/services',
+    '/properties',
+    ...DEFAULT_HOME_SERVICE_CATEGORIES.map((c) => `/services/${c.slug}`),
     '/business-software',
     ...ALL_PAKISTAN_PROVINCES.map((p) => buildProvincePath(p.slug)),
     ...eligibleLocations.map((loc) => buildLocationPath(loc.provinceSlug, loc.slug)),

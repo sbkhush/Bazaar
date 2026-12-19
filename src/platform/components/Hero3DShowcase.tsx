@@ -55,7 +55,7 @@ export const Hero3DShowcase: React.FC<{ announcement?: string }> = ({ announceme
                 to="/register"
                 className="px-6 py-3 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold transition-colors inline-flex items-center gap-2 whitespace-nowrap"
               >
-                Start Free Trial
+                Get Started
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <button
@@ -63,12 +63,12 @@ export const Hero3DShowcase: React.FC<{ announcement?: string }> = ({ announceme
                 onClick={scrollToCatalog}
                 className="px-6 py-3 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#065F46] text-[#0F172A] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
               >
-                Explore 12 Storefronts
+                Explore Storefronts
               </button>
             </div>
 
             <p className="text-xs text-[#475569] pt-1">
-              14-day free trial included · Zero setup complexity · Dedicated store URL in 60 seconds
+              Guided business onboarding · Zero setup complexity · Dedicated public URL for your business
             </p>
           </motion.div>
 

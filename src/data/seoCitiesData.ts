@@ -58,7 +58,7 @@ export const SEO_CITIES: SeoCityPageData[] = [
       },
       {
         q: 'Is there an upfront setup fee for Karachi merchants?',
-        a: 'No. Every Karachi store starts on a 14-day Free Trial at Rs. 0 with PKR plans starting from Rs. 799/month.',
+        a: 'No. Every Karachi store starts with guided onboarding — contact us for current finalized plan pricing.',
       },
     ],
     relatedCitySlugs: ['hyderabad', 'lahore', 'islamabad'],
@@ -103,7 +103,7 @@ export const SEO_CITIES: SeoCityPageData[] = [
       },
       {
         q: 'How do merchants pay for subscriptions in Lahore?',
-        a: 'Merchants can evaluate free for 14 days and upgrade via local PKR payment workflows with zero commission on store sales.',
+        a: 'Merchants can evaluate free with guided setup and upgrade via local PKR payment workflows tailored for local stores.',
       },
     ],
     relatedCitySlugs: ['gujranwala', 'faisalabad', 'islamabad'],
@@ -238,7 +238,7 @@ export const SEO_CITIES: SeoCityPageData[] = [
       },
       {
         q: 'What is the starting cost for Faisalabad businesses?',
-        a: 'Start with a 14-day Free Trial for Rs. 0; Business plans with full POS, Khata, and wholesale operations start at Rs. 1,499/month.',
+        a: 'Start with guided onboarding (contact us for pricing); Business plans include full POS, Khata, and wholesale operations (contact us for pricing).',
       },
     ],
     relatedCitySlugs: ['lahore', 'multan', 'gujranwala'],
@@ -279,7 +279,7 @@ export const SEO_CITIES: SeoCityPageData[] = [
       },
       {
         q: 'Can home-based Multan sellers start without paying upfront?',
-        a: 'Yes. The 14-day Free Trial costs Rs. 0 and lets home sellers share a working catalog right away.',
+        a: 'Yes. Home sellers can register and contact our team for current plan pricing.',
       },
       {
         q: 'Can pharmacies and clinics in Cantt & Nishtar area use SB Khush?',
@@ -463,7 +463,7 @@ export const SEO_CITIES: SeoCityPageData[] = [
       },
       {
         q: 'Can I start free to test with my shop data?',
-        a: 'Yes, start with the 14-day Free Trial for Rs. 0.',
+        a: 'Yes, start with the guided onboarding (contact us for pricing).',
       },
     ],
     relatedCitySlugs: ['rawalpindi', 'faisalabad', 'multan'],
@@ -499,8 +499,8 @@ export const SEO_CITIES: SeoCityPageData[] = [
         a: 'Yes. Pick Home-Based Seller or Clothing & Fashion during signup to publish an instant storefront.',
       },
       {
-        q: 'What is the cheapest paid plan after the 14-day free trial?',
-        a: 'Starter costs Rs. 799/month with no commission deducted from your product orders.',
+        q: 'How do I check current SB Khush subscription pricing?',
+        a: 'Contact us for finalized Starter plan pricing with contact us for plan details.',
       },
       {
         q: 'Can shops near Farid Gate run bilingual Roman Urdu POS and Khata?',
@@ -598,7 +598,7 @@ export const SEO_CITIES: SeoCityPageData[] = [
       },
       {
         q: 'Is support available if our shop needs setup guidance?',
-        a: 'Yes. Reach support@sbkhush.com or start free with the 14-day guided onboarding trial.',
+        a: 'Yes. Reach support@sbkhush.com for onboarding help and pricing details.',
       },
     ],
     relatedCitySlugs: ['karachi', 'bahawalpur', 'multan'],

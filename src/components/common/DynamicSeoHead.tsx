@@ -132,6 +132,9 @@ export function applySeoTagsToDocument(tags: GeneratedSeoTags, isPlatformPublic 
   }
 
   upsertMeta('name', 'description', tags.description);
+  if (tags.googleSiteVerification) {
+    upsertMeta('name', 'google-site-verification', tags.googleSiteVerification);
+  }
   upsertMeta(
     'name',
     'robots',
@@ -262,6 +265,8 @@ export const DynamicSeoHead: React.FC<DynamicSeoHeadProps> = ({
     platformSettings?.supportEmail,
     platformSettings?.supportPhone,
     platformSettings?.socialLinks,
+    platformSettings?.gscVerificationToken,
+    platformSettings?.robotsIndexEnabled,
     product?.id,
     product?.title,
     product?.regularPrice,

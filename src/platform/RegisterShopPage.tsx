@@ -49,17 +49,25 @@ import { LanguageSwitcher } from '../components/common/LanguageSwitcher';
 import { useLanguage } from '../i18n';
 import { BRAND } from '../config/brand';
 import { trackSignUp, trackSubscriptionSelection } from '../utils/analytics';
+import { BusinessTypeSelector } from '../components/onboarding/BusinessTypeSelector';
+import { AccountTypeSelector } from '../components/onboarding/AccountTypeSelector';
+import { SharedAuthStep } from '../components/onboarding/SharedAuthStep';
+import { CustomerOnboardingForm } from '../components/onboarding/CustomerOnboardingForm';
+import { ServiceProviderRegisterPage } from '../pages/ServiceProviderRegisterPage';
+import {
+  ACCOUNT_TYPE_OPTIONS,
+  AccountType,
+  extractCampaignParams,
+  resolveInitialAccountType,
+  sanitizeInternalRedirect,
+} from '../config/registration';
+import { formatPublicPlanPriceLabel, sanitizePublicPlanDescription } from '../utils/pricingDisplay';
 
-const ONBOARDING_GROUPS = [
-  'Retail & Commerce',
-  'Wholesale & Distribution',
-  'Small & Home Sellers',
-  'Service & Vertical SaaS',
-] as const;
+const DRAFT_STORAGE_KEY = 'sbkhush_register_draft_v1';
 
 const STEP_LABELS = [
   'Business Type',
-  'Business Name',
+  'Business Info',
   'Location',
   'Contact & Auth',
   'Smart Setup',
@@ -70,6 +78,10 @@ const STEP_LABELS = [
 export const RegisterShopPage: React.FC = () => {
   const {
     currentUser,
+    isSuperAdmin,
+    isSalesman,
+    isSalesManager,
+    isReferralAgent,
     shopMemberships,
     assignedShops,
     pendingMerchantInvites,
@@ -84,19 +96,48 @@ export const RegisterShopPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const [step, setStep] = useState<number>(1);
-  const [typeSearch, setTypeSearch] = useState('');
+  const campaignParams = useMemo(() => extractCampaignParams(searchParams), [searchParams]);
+  const redirectTarget = useMemo(
+    () => sanitizeInternalRedirect(searchParams.get('redirect')),
+    [searchParams]
+  );
+
+  const [accountType, setAccountType] = useState<AccountType>(() =>
+    resolveInitialAccountType(searchParams)
+  );
+  const [step, setStep] = useState<number>(() =>
+    resolveInitialAccountType(searchParams) === 'restaurant_owner' ? 2 : 1
+  );
 
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings | null>(null);
 
   // Step 1 & 2: Business Identity
   const [businessType, setBusinessType] = useState<BusinessType>(() => {
+    const initAcct = resolveInitialAccountType(searchParams);
+    if (initAcct === 'restaurant_owner') return 'restaurant';
     const typeParam = searchParams.get('type');
     return isKnownBusinessType(typeParam) ? typeParam : 'general_store';
   });
   const [shopName, setShopName] = useState('');
   const [configurableBusinessLabel, setConfigurableBusinessLabel] = useState('');
+
+  const handleSelectAccountType = (next: AccountType) => {
+    setAccountType(next);
+    setError(null);
+    if (next === 'restaurant_owner') {
+      setBusinessType('restaurant');
+      setStep(2);
+    } else if (next === 'merchant') {
+      if (businessType === 'restaurant') {
+        const typeParam = searchParams.get('type');
+        setBusinessType(
+          isKnownBusinessType(typeParam) && typeParam !== 'restaurant' ? typeParam : 'general_store'
+        );
+      }
+      setStep(1);
+    }
+  };
 
   // Step 3: Location
   const [city, setCity] = useState('Karachi');
@@ -131,6 +172,56 @@ export const RegisterShopPage: React.FC = () => {
   const [clinicDisclaimerAck, setClinicDisclaimerAck] = useState(true);
   const [serviceBaysOrChairs, setServiceBaysOrChairs] = useState('3');
   const [dairyMorningEvening, setDairyMorningEvening] = useState('Morning & Evening');
+  const [agencyLicenseNumber, setAgencyLicenseNumber] = useState('');
+  const [defaultCommissionPercent, setDefaultCommissionPercent] = useState('2');
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  // Restore non-sensitive draft progress on mount
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      if (draft && typeof draft === 'object') {
+        const initAcct = resolveInitialAccountType(searchParams);
+        if (
+          initAcct === 'merchant' &&
+          !searchParams.get('type') &&
+          isKnownBusinessType(draft.businessType)
+        ) {
+          setBusinessType(draft.businessType);
+        }
+        if (typeof draft.shopName === 'string' && draft.shopName) setShopName(draft.shopName);
+        if (typeof draft.city === 'string' && draft.city) setCity(draft.city);
+        if (typeof draft.address === 'string' && draft.address) setAddress(draft.address);
+        if (typeof draft.configurableBusinessLabel === 'string') {
+          setConfigurableBusinessLabel(draft.configurableBusinessLabel);
+        }
+        setDraftRestored(true);
+      }
+    } catch {
+      // Ignore corrupt draft
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Save non-sensitive draft fields (never save password or CNIC)
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          businessType,
+          shopName,
+          city,
+          address,
+          configurableBusinessLabel,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [businessType, shopName, city, address, configurableBusinessLabel]);
 
   // Step 6: URL Slug & Preview
   const [shopSlug, setShopSlug] = useState('');
@@ -226,17 +317,6 @@ export const RegisterShopPage: React.FC = () => {
   const selectedIndustryMeta = getIndustryMeta(businessType);
   const onboardingFields = selectedIndustryMeta.onboardingFields;
 
-  const filteredTypeOptions = useMemo(() => {
-    const q = typeSearch.trim().toLowerCase();
-    if (!q) return BUSINESS_TYPE_OPTIONS;
-    return BUSINESS_TYPE_OPTIONS.filter(
-      (opt) =>
-        opt.label.toLowerCase().includes(q) ||
-        opt.description.toLowerCase().includes(q) ||
-        opt.group.toLowerCase().includes(q)
-    );
-  }, [typeSearch]);
-
   const validateCurrentStep = (targetStep: number): string | null => {
     if (targetStep === 2) {
       if (!shopName.trim()) {
@@ -302,7 +382,7 @@ export const RegisterShopPage: React.FC = () => {
     }
 
     if (isPaidPlan && submitPaymentNow && (!transactionId.trim() || !senderNumber.trim())) {
-      setError('Please enter your Transaction ID and sender mobile/account number, or start with the 14-day free trial.');
+      setError('Please enter your Transaction ID and sender mobile/account number, or skip payment proof upload for now.');
       return;
     }
 
@@ -356,6 +436,8 @@ export const RegisterShopPage: React.FC = () => {
         defaultWarrantyDays: Math.max(0, Number(defaultWarrantyDays) || 0),
         serviceBaysOrChairs: Math.max(1, Number(serviceBaysOrChairs) || 1),
         dairyShifts: dairyMorningEvening,
+        agencyLicenseNumber: agencyLicenseNumber.trim(),
+        defaultCommissionPercent: Math.max(0, Number(defaultCommissionPercent) || 2),
       };
 
       const newShop = await registerNewShop({
@@ -392,6 +474,11 @@ export const RegisterShopPage: React.FC = () => {
       });
 
       clearStoredReferralContext();
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        // Ignore
+      }
       trackSignUp({
         method: auth.currentUser?.providerData?.some((p) => p.providerId === 'google.com')
           ? 'google'
@@ -450,70 +537,98 @@ export const RegisterShopPage: React.FC = () => {
     }
   };
 
+  const selectedAccountMeta =
+    ACCOUNT_TYPE_OPTIONS.find((o) => o.id === accountType) || ACCOUNT_TYPE_OPTIONS[0];
+
+  const isMerchantWizard = accountType === 'merchant' || accountType === 'restaurant_owner';
+
   return (
     <div className="min-h-screen bg-[#FAF9F6] py-8 sm:py-10 px-4 sm:px-6">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div className="max-w-5xl mx-auto space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Link to="/" className="flex items-center">
             <BrandLogo variant="full" tone="dark" size="md" />
           </Link>
           <div className="flex items-center gap-3">
             <LanguageSwitcher />
-            <Link to="/merchant/login" className="text-xs font-semibold text-slate-600 hover:text-slate-900">
+            <Link to="/login" className="text-xs font-semibold text-slate-600 hover:text-slate-900">
               {t('auth.alreadyHaveStore')} <span className="text-[#065F46] font-bold">{t('common.signIn')}</span>
             </Link>
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 shadow-xs">
-          <div className="border-b border-slate-100 pb-5 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 shadow-xs space-y-6">
+          <div className="border-b border-slate-100 pb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2.5">
                 <Store className="w-6 h-6 text-[#065F46]" />
-                {t('onboarding.title')}
+                Create Your {BRAND.name} Account
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                {t('onboarding.subtitle')}
+                One centralized registration for shop owners, restaurants, service providers, and customers.
               </p>
             </div>
-            <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-[#065F46] tabular-nums">
-              {t('onboarding.stepOf', { step, total: 7 })}
-            </span>
+            {currentUser && isMerchantWizard && (
+              <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-[#065F46] tabular-nums">
+                {t('onboarding.stepOf', { step, total: 7 })}
+              </span>
+            )}
           </div>
 
-          {/* 7-Step Progress Bar */}
-          <div className="grid grid-cols-7 gap-1.5 mb-6" aria-label="Onboarding Steps">
-            {STEP_LABELS.map((label, idx) => {
-              const sNum = idx + 1;
-              const isCurrent = step === sNum;
-              const isCompleted = step > sNum;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => {
-                    if (sNum <= step) {
-                      setError(null);
-                      setStep(sNum);
-                    }
-                  }}
-                  className={`text-left p-2 rounded-xl border transition ${
-                    isCurrent
-                      ? 'border-[#065F46] bg-emerald-50/80 text-[#065F46]'
-                      : isCompleted
-                      ? 'border-emerald-200 bg-emerald-50/40 text-emerald-900 cursor-pointer'
-                      : 'border-slate-200 bg-slate-50 text-slate-400 cursor-default'
-                  }`}
-                >
-                  <div className="text-[10px] font-bold tabular-nums">0{sNum}</div>
-                  <div className="text-[11px] font-bold truncate hidden sm:block">{label}</div>
-                </button>
-              );
-            })}
-          </div>
+          {campaignParams.ref && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <CheckCircle2 className="w-4 h-4 text-[#065F46]" />
+                Referral code applied: <strong className="font-mono">{campaignParams.ref.toUpperCase()}</strong>
+                {referralOwnerName ? ` (${referralOwnerName})` : ''}
+              </span>
+              {campaignParams.utm_campaign && (
+                <span className="text-[11px] text-emerald-800">
+                  Campaign: {campaignParams.utm_campaign}
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Step A: Account Type Selection (All 4 Types) */}
+          <AccountTypeSelector
+            selected={accountType}
+            onSelect={handleSelectAccountType}
+          />
+
+          {/* Step B: Existing Account / Role Shortcuts */}
+          {currentUser && isSuperAdmin && (
+            <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="font-bold">Signed in as Platform Super Admin</p>
+                <p className="text-[11px] text-emerald-800 mt-0.5">{currentUser.email}</p>
+              </div>
+              <Link
+                to="/super-admin"
+                className="px-4 py-2 bg-[#065F46] hover:bg-emerald-900 text-white rounded-lg font-bold whitespace-nowrap inline-flex items-center gap-1.5 self-start sm:self-auto"
+              >
+                Open Super Admin <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
+
+          {currentUser && (isSalesManager || isSalesman || isReferralAgent) && (
+            <div className="p-4 bg-slate-50 border border-slate-200 text-slate-900 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <p className="font-bold">You have an active partner portal account</p>
+                <p className="text-[11px] text-slate-600 mt-0.5">{currentUser.email}</p>
+              </div>
+              <Link
+                to={isSalesManager ? '/sales-manager' : isReferralAgent ? '/referral' : '/salesman'}
+                className="px-4 py-2 bg-slate-900 hover:bg-black text-white rounded-lg font-bold whitespace-nowrap inline-flex items-center gap-1.5 self-start sm:self-auto"
+              >
+                Open Partner Portal <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
 
           {currentUser && workspaceResolutionState === 'ready' && pendingMerchantInvites.length > 0 && (
-            <div className="mb-5 p-4 bg-amber-50 border border-amber-200 text-amber-950 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-4 bg-amber-50 border border-amber-200 text-amber-950 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="font-bold">
                   You already have {pendingMerchantInvites.length === 1 ? 'an assigned store' : `${pendingMerchantInvites.length} assigned stores`} waiting to be activated!
@@ -532,11 +647,11 @@ export const RegisterShopPage: React.FC = () => {
           )}
 
           {currentUser && workspaceResolutionState === 'ready' && (shopMemberships.length > 0 || assignedShops.length > 0) && (
-            <div className="mb-5 p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-950 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p className="font-bold">
                   You already manage {Math.max(shopMemberships.length, assignedShops.length)}{' '}
-                  {Math.max(shopMemberships.length, assignedShops.length) === 1 ? 'store' : 'stores'} on {BRAND.name}
+                  {Math.max(shopMemberships.length, assignedShops.length) === 1 ? 'workspace' : 'workspaces'} on {BRAND.name}
                 </p>
                 <p className="text-[11px] text-emerald-800 mt-0.5">
                   {shopMemberships.map((m) => m.shopName).join(', ') ||
@@ -548,102 +663,141 @@ export const RegisterShopPage: React.FC = () => {
                 className="px-4 py-2 bg-[#065F46] hover:bg-emerald-900 text-white rounded-lg font-bold whitespace-nowrap inline-flex items-center gap-1.5 self-start sm:self-auto"
               >
                 {Math.max(shopMemberships.length, assignedShops.length) > 1
-                  ? 'Select Store Workspace'
+                  ? 'Select Workspace'
                   : 'Open My Dashboard'}
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           )}
 
-          {pendingCnicAudit && (
-            <div className="mb-5 p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs font-medium flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
-              <span>{CNIC_AUDIT_BLOCK_MESSAGE}</span>
+          {/* Step C: Unified Shared Authentication (Email/Password + Google) */}
+          <SharedAuthStep
+            accountType={accountType}
+            defaultName={ownerName}
+            defaultEmail={ownerEmail}
+            defaultPhone={ownerPhone}
+            onAuthenticated={(info) => {
+              if (info.name) setOwnerName((prev) => prev || info.name);
+              if (info.email) setOwnerEmail((prev) => prev || info.email);
+              if (info.phone) setOwnerPhone((prev) => prev || info.phone);
+            }}
+          />
+
+          {/* Step D: Dynamic Onboarding Form (Shown After Authentication) */}
+          {currentUser && accountType === 'customer' && (
+            <div className="pt-2 border-t border-slate-100">
+              <CustomerOnboardingForm
+                redirectPath={redirectTarget}
+                referralCode={referralCode}
+              />
             </div>
           )}
 
-          {error && (
-            <div className="mb-5 p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{error}</span>
+          {currentUser && accountType === 'service_provider' && (
+            <div className="pt-4 border-t border-slate-100">
+              <ServiceProviderRegisterPage
+                embedded
+                initialReferralCode={referralCode}
+                initialLeadId={leadId}
+                initialPlanId={searchParams.get('plan') || undefined}
+                initialBillingCycle={billingCycle}
+              />
+            </div>
+          )}
+
+          {currentUser && isMerchantWizard && (
+            <div className="pt-4 border-t border-slate-100 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#065F46]">
+                    {selectedAccountMeta.label} Onboarding
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {accountType === 'restaurant_owner'
+                      ? 'Restaurant Digital Ordering is pre-selected. Finish setup to launch your QR menu and tables.'
+                      : 'Complete the guided steps below to provision your store workspace.'}
+                  </p>
+                </div>
+                {accountType === 'restaurant_owner' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountType('merchant');
+                      setStep(1);
+                    }}
+                    className="text-xs font-semibold text-[#065F46] hover:underline"
+                  >
+                    Switch business category
+                  </button>
+                )}
               </div>
-              {pendingSyncShop && (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleRetryDashboardSync}
-                  className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#065F46] hover:bg-emerald-900 text-white text-xs font-bold disabled:opacity-60"
-                >
-                  {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Retry Opening Dashboard
-                </button>
+
+              {/* 7-Step Progress Bar */}
+              <div className="grid grid-cols-7 gap-1.5" aria-label="Onboarding Steps">
+                {STEP_LABELS.map((label, idx) => {
+                  const sNum = idx + 1;
+                  const isCurrent = step === sNum;
+                  const isCompleted = step > sNum;
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => {
+                        if (sNum <= step) {
+                          setError(null);
+                          setStep(sNum);
+                        }
+                      }}
+                      className={`text-left p-2 rounded-xl border transition ${
+                        isCurrent
+                          ? 'border-[#065F46] bg-emerald-50/80 text-[#065F46]'
+                          : isCompleted
+                          ? 'border-emerald-200 bg-emerald-50/40 text-emerald-900 cursor-pointer'
+                          : 'border-slate-200 bg-slate-50 text-slate-400 cursor-default'
+                      }`}
+                    >
+                      <div className="text-[10px] font-bold tabular-nums">0{sNum}</div>
+                      <div className="text-[11px] font-bold truncate hidden sm:block">{label}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {pendingCnicAudit && (
+                <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs font-medium flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                  <span>{CNIC_AUDIT_BLOCK_MESSAGE}</span>
+                </div>
               )}
-            </div>
-          )}
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* STEP 1: BUSINESS TYPE */}
+              {error && (
+                <div className="p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                  {pendingSyncShop && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleRetryDashboardSync}
+                      className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#065F46] hover:bg-emerald-900 text-white text-xs font-bold disabled:opacity-60"
+                    >
+                      {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      Retry Opening Dashboard
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-6">
+            {/* STEP 1: BUSINESS TYPE (6 MAIN CATEGORIES) */}
             {step === 1 && (
-              <div className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-extrabold text-slate-900">1. Select Your Business Type</h2>
-                    <p className="text-xs text-slate-500">
-                      Your dashboard, terminology, POS, reports &amp; public link adapt automatically.
-                    </p>
-                  </div>
-                  <div className="relative sm:w-64">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={typeSearch}
-                      onChange={(e) => setTypeSearch(e.target.value)}
-                      placeholder="Search kiryana, wholesale, repair..."
-                      className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-[#065F46] focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-4 max-h-[520px] overflow-y-auto pr-1">
-                  {ONBOARDING_GROUPS.map((groupName) => {
-                    const groupItems = filteredTypeOptions.filter((opt) => opt.group === groupName);
-                    if (groupItems.length === 0) return null;
-                    return (
-                      <div key={groupName}>
-                        <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-                          {groupName}
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                          {groupItems.map((opt) => {
-                            const selected = businessType === opt.value;
-                            return (
-                              <button
-                                key={opt.value}
-                                type="button"
-                                onClick={() => setBusinessType(opt.value)}
-                                className={`text-left p-3 rounded-xl border transition cursor-pointer ${
-                                  selected
-                                    ? 'border-[#065F46] bg-emerald-50/70 ring-1 ring-[#065F46]'
-                                    : 'border-slate-200 bg-white hover:border-slate-300'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs font-bold text-slate-900">{opt.label}</span>
-                                  {selected && <CheckCircle2 className="w-4 h-4 text-[#065F46] shrink-0" />}
-                                </div>
-                                <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-snug">
-                                  {opt.description}
-                                </p>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <BusinessTypeSelector
+                options={BUSINESS_TYPE_OPTIONS}
+                selectedType={businessType}
+                onSelect={(nextType) => setBusinessType(nextType)}
+              />
             )}
 
             {/* STEP 2: BUSINESS NAME */}
@@ -1084,6 +1238,43 @@ export const RegisterShopPage: React.FC = () => {
                       </span>
                     </div>
                   )}
+
+                  {onboardingFields.includes('real_estate_setup') && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Agency License / Registration # (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={agencyLicenseNumber}
+                          onChange={(e) => setAgencyLicenseNumber(e.target.value)}
+                          placeholder="e.g. RERA / Association ID"
+                          className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-xs bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Default Commission Rate (%)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.5"
+                          value={defaultCommissionPercent}
+                          onChange={(e) => setDefaultCommissionPercent(e.target.value)}
+                          className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-xs tabular-nums bg-white"
+                        />
+                      </div>
+                      <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs sm:col-span-2 flex items-start gap-2.5">
+                        <ShieldCheck className="w-4 h-4 text-[#065F46] shrink-0 mt-0.5" />
+                        <span>
+                          <strong>Public Approval Gate Active:</strong> Property listings stay private inside your agency CRM until approved for publication. Owner contact details and commission rates are never exposed publicly.
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}
@@ -1171,20 +1362,19 @@ export const RegisterShopPage: React.FC = () => {
                   </div>
                 </div>
 
-                {platformSettings?.freeTrialConfig?.enabled !== false && (
-                  <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-950 space-y-1">
-                    <p className="font-extrabold tabular-nums">
-                      Includes {platformSettings?.freeTrialConfig?.durationDays || 14}-Day Free Trial · PKR 0 · No Payment Required to Start
-                    </p>
-                    <p className="text-[11px] text-emerald-900">
-                      Automatic on registration (one Free Trial per verified Pakistani CNIC). Includes dashboard, catalog/services, customer management, category tools &amp; reports.
-                    </p>
-                  </div>
-                )}
+                <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-950 space-y-1">
+                  <p className="font-extrabold">
+                    Review Your Business Setup &amp; Select a Plan Tier
+                  </p>
+                  <p className="text-[11px] text-emerald-900">
+                    Business: <strong>{shopName || 'Your Business'}</strong> ({selectedIndustryMeta.label}) · Location: <strong>{city}</strong> · Public URL: <strong>https://sbkhush.com{buildIndustryPublicPath(shopSlug, businessType)}</strong>. Contact us for finalized subscription pricing.
+                  </p>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {plans.map((p) => {
                     const pPrice = billingCycle === 'yearly' ? p.yearlyPrice : p.monthlyPrice;
+                    const priceDisplay = formatPublicPlanPriceLabel(p, billingCycle);
                     const active = selectedPlanId === p.id;
                     return (
                       <button
@@ -1196,7 +1386,7 @@ export const RegisterShopPage: React.FC = () => {
                             planId: p.id,
                             planName: p.name,
                             billingCycle,
-                            pricePkr: pPrice,
+                            pricePkr: priceDisplay.isApproved ? pPrice : 0,
                             source: 'register_page',
                           });
                         }}
@@ -1210,14 +1400,13 @@ export const RegisterShopPage: React.FC = () => {
                           <span className="text-sm font-bold text-slate-900">{p.name}</span>
                           {active && <CheckCircle2 className="w-4 h-4 text-[#065F46]" />}
                         </div>
-                        <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">
-                          {pPrice === 0
-                            ? p.id === 'free-trial'
-                              ? `Rs. 0 / ${platformSettings?.freeTrialConfig?.durationDays || p.durationDays || 14}d Trial`
-                              : 'Rs. 0 / Free'
-                            : `${formatPKR(pPrice)}/${billingCycle === 'yearly' ? 'yr' : 'mo'}`}
+                        <p className={`font-extrabold text-slate-900 mt-1 tabular-nums ${priceDisplay.isApproved ? 'text-lg' : 'text-sm'}`}>
+                          {priceDisplay.main}
                         </p>
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {sanitizePublicPlanDescription(p.description) || priceDisplay.sub}
+                        </p>
+                        <p className="text-[11px] text-slate-500 mt-1.5">
                           {selectedIndustryMeta.isServiceIndustry
                             ? p.maxRecords === -1 || p.maxProducts === -1
                               ? `Unlimited ${selectedIndustryMeta.recordPluralNoun.toLowerCase()}`
@@ -1235,10 +1424,10 @@ export const RegisterShopPage: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-bold text-slate-900">
-                          Paid Tier Requested ({selectedPlan?.name} — {formatPKR(planAmount)})
+                          Selected Tier: {selectedPlan?.name} — Contact Us for Pricing
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          Your store provisions immediately with your {platformSettings?.freeTrialConfig?.enabled !== false ? `${platformSettings?.freeTrialConfig?.durationDays || 14}-Day Free Trial` : 'active starter tier'}. Submit payment proof now or anytime in Dashboard -&gt; Subscription so Super Admin activates {selectedPlan?.name}.
+                          Your workspace provisions immediately so you can complete your onboarding checklist. Submit payment proof now only if you have confirmed billing details with our team.
                         </p>
                       </div>
                       <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
@@ -1371,8 +1560,31 @@ export const RegisterShopPage: React.FC = () => {
                 )}
               </div>
             </div>
-          </form>
+            </form>
+            </div>
+          )}
         </div>
+
+        <footer className="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 px-1">
+          <span>&copy; {new Date().getFullYear()} {BRAND.name}. All rights reserved.</span>
+          <div className="flex items-center gap-4">
+            <Link to="/privacy-policy" className="hover:text-[#065F46]">Privacy Policy</Link>
+            <Link to="/terms-and-conditions" className="hover:text-[#065F46]">Terms &amp; Conditions</Link>
+            <Link to="/contact" className="hover:text-[#065F46]">Help</Link>
+            {draftRestored && (
+              <button
+                type="button"
+                onClick={() => {
+                  try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch {}
+                  setDraftRestored(false);
+                }}
+                className="text-slate-400 hover:text-slate-700 underline"
+              >
+                Clear saved draft
+              </button>
+            )}
+          </div>
+        </footer>
       </div>
     </div>
   );

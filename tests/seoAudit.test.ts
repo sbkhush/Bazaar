@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildPlatformSeoTags, buildShopSeoTags } from '../src/utils/seo';
+import {
+  buildHomeServicesMarketplaceSeoTags,
+  buildPlatformSeoTags,
+  buildRestaurantMenuSeoTags,
+  buildServiceProviderSeoTags,
+  buildShopSeoTags,
+} from '../src/utils/seo';
 import { isKnownAppRoute, isNoIndexPath } from '../src/utils/seoRoutes';
 import {
   buildAgentLinkHeader,
@@ -50,7 +56,10 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
   it('configures index.html with canonical, meta tags, non-blocking fonts, and valid JSON-LD @graph', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf-8');
 
-    expect(html).toContain('SB Khush – Ecommerce Management Software &amp; POS Platform');
+    expect(html).toContain('SB Khush – Business Management &amp; POS Software in Pakistan');
+    expect(html).toContain(
+      'Manage your business with SB Khush. Create an online store, manage POS billing, inventory, customer Khata, orders and business operations from one platform.'
+    );
     expect(html).toContain('<link rel="canonical" href="https://sbkhush.com/" />');
     expect(html).toContain('<meta name="robots" content="index, follow');
     expect(html).toContain('property="og:image" content="https://sbkhush.com/pwa-512x512.png"');
@@ -77,10 +86,17 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(robots).toContain('Allow: /about');
     expect(robots).toContain('Allow: /contact');
     expect(robots).toContain('Allow: /faq');
+    expect(robots).toContain('Allow: /services');
+    expect(robots).toContain('Allow: /service-provider/');
+    expect(robots).toContain('Allow: /r/*/menu');
     expect(robots).toContain('Disallow: /super-admin');
     expect(robots).toContain('Disallow: /dashboard');
     expect(robots).toContain('Disallow: /login');
     expect(robots).toContain('Disallow: /register');
+    expect(robots).toContain('Disallow: /services/register');
+    expect(robots).toContain('Disallow: /service-provider/*/track');
+    expect(robots).toContain('Disallow: /service-provider/*/book');
+    expect(robots).toContain('Disallow: /r/*/t/');
     expect(robots).toContain('Disallow: /checkout');
     expect(robots).toContain('Disallow: /api/');
     expect(robots).toContain('Sitemap: https://sbkhush.com/sitemap.xml');
@@ -93,6 +109,7 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     const childSitemapNames = [
       'sitemap-core.xml',
       'sitemap-industries.xml',
+      'sitemap-services.xml',
       'sitemap-locations.xml',
       'sitemap-guides.xml',
       'sitemap-multilingual.xml',
@@ -104,6 +121,7 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
 
     const coreXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-core.xml'), 'utf-8');
     const industriesXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-industries.xml'), 'utf-8');
+    const servicesXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-services.xml'), 'utf-8');
     const locationsXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-locations.xml'), 'utf-8');
     const guidesXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-guides.xml'), 'utf-8');
     const multiXml = fs.readFileSync(path.join(ROOT, 'public/sitemap-multilingual.xml'), 'utf-8');
@@ -112,6 +130,7 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     const allUrls = [
       ...extractUrls(coreXml),
       ...extractUrls(industriesXml),
+      ...extractUrls(servicesXml),
       ...extractUrls(locationsXml),
       ...extractUrls(guidesXml),
       ...extractUrls(multiXml),
@@ -163,10 +182,13 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
       expect(allUrls).toContain(`https://sbkhush.com${m.path}`);
     }
 
-    const joined = coreXml + industriesXml + locationsXml + guidesXml + multiXml;
+    const joined = coreXml + industriesXml + servicesXml + locationsXml + guidesXml + multiXml;
+    expect(joined).toContain('https://sbkhush.com/services');
+    expect(joined).toContain('https://sbkhush.com/services/plumber');
     expect(joined).not.toContain('/register');
     expect(joined).not.toContain('/login');
     expect(joined).not.toContain('/dashboard');
+    expect(joined).not.toContain('/track');
   });
 
   it('classifies known routes vs real 404 paths accurately across All-Pakistan hierarchy', () => {
@@ -245,6 +267,16 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(isNoIndexPath('/business-software/punjab/rawalpindi/gym-management-software')).toBe(false);
     expect(isNoIndexPath('/business-software/punjab/burewala')).toBe(true);
     expect(isNoIndexPath('/business-software/punjab/lahore/dairy-milk-shop-software')).toBe(true);
+    expect(isNoIndexPath('/r/karachi-cafe/menu')).toBe(false);
+    expect(isNoIndexPath('/r/karachi-cafe/t/table-1')).toBe(true);
+    expect(isNoIndexPath('/r/karachi-cafe/t/table-1/order/ord-123')).toBe(true);
+    expect(isNoIndexPath('/r/REF123')).toBe(true);
+    expect(isNoIndexPath('/services')).toBe(false);
+    expect(isNoIndexPath('/services/plumber')).toBe(false);
+    expect(isNoIndexPath('/services/register')).toBe(true);
+    expect(isNoIndexPath('/service-provider/ali-plumbing')).toBe(false);
+    expect(isNoIndexPath('/service-provider/ali-plumbing/track')).toBe(true);
+    expect(isNoIndexPath('/service-provider/ali-plumbing/book')).toBe(true);
     expect(isNoIndexPath('/s/demo-shop')).toBe(false);
     expect(isNoIndexPath('/s/demo-shop/shop')).toBe(false);
     expect(isNoIndexPath('/s/demo-shop/product/item-1')).toBe(false);
@@ -266,7 +298,10 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
       ],
     });
 
-    expect(tags.title).toBe('SB Khush – Ecommerce Management Software & POS Platform');
+    expect(tags.title).toBe('SB Khush – Business Management & POS Software in Pakistan');
+    expect(tags.description).toBe(
+      'Manage your business with SB Khush. Create an online store, manage POS billing, inventory, customer Khata, orders and business operations from one platform.'
+    );
     expect(tags.noindex).toBe(false);
     expect(tags.jsonLd['@type']).toBe('WebApplication');
     expect(tags.jsonLd.name).toBe('SB Khush');
@@ -280,7 +315,7 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(org.telephone).toBeUndefined();
     expect(org.address).toBeUndefined();
     expect(software.aggregateRating).toBeUndefined();
-    expect(software.offers?.length).toBeGreaterThanOrEqual(4);
+    expect(software.offers).toBeUndefined();
     expect(faq.mainEntity).toHaveLength(1);
     expect(crumbs.itemListElement).toHaveLength(1);
   });
@@ -307,6 +342,63 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     });
     expect(shopTags.jsonLd?.telephone).toBeUndefined();
     expect(shopTags.jsonLd?.['@type']).toBe('Store');
+
+    const homeServiceTags = buildShopSeoTags({
+      shop: {
+        id: 'hs-1',
+        name: 'Lahore Fixers',
+        slug: 'lahore-fixers',
+        city: 'Lahore',
+        businessType: 'home_services',
+        status: 'active',
+      },
+      canonicalUrl: 'https://sbkhush.com/service-provider/lahore-fixers',
+    });
+    expect(homeServiceTags.jsonLd?.['@type']).toBe('LocalBusiness');
+
+    const marketplaceTags = buildHomeServicesMarketplaceSeoTags({
+      categoryName: 'Plumbers',
+      categorySlug: 'plumber',
+      categoryDescription: 'Pipe repair and bathroom fittings',
+    });
+    expect(marketplaceTags.title).toContain('Plumbers in Pakistan');
+    expect(marketplaceTags.jsonLd['@graph'].some((n: any) => n['@type'] === 'Service')).toBe(true);
+
+    const newProviderTags = buildServiceProviderSeoTags({
+      provider: {
+        businessName: 'Ali Plumbing',
+        slug: 'ali-plumbing',
+        primaryCategoryName: 'Plumbers',
+        city: 'Karachi',
+        ratingAvg: 0,
+        ratingCount: 0,
+      },
+    });
+    expect(newProviderTags.jsonLd?.['@type']).toBe('LocalBusiness');
+    expect(newProviderTags.jsonLd?.aggregateRating).toBeUndefined();
+
+    const ratedProviderTags = buildServiceProviderSeoTags({
+      provider: {
+        businessName: 'Star Electric',
+        slug: 'star-electric',
+        primaryCategoryName: 'Electricians',
+        city: 'Lahore',
+        ratingAvg: 4.8,
+        ratingCount: 6,
+      },
+    });
+    expect(ratedProviderTags.jsonLd?.aggregateRating?.ratingValue).toBe(4.8);
+    expect(ratedProviderTags.jsonLd?.aggregateRating?.reviewCount).toBe(6);
+
+    const restTags = buildRestaurantMenuSeoTags({
+      restaurantName: 'Spice Garden',
+      restaurantSlug: 'spice-garden',
+      city: 'Islamabad',
+      phone: '+92 300 0000000',
+    });
+    expect(restTags.jsonLd?.['@type']).toBe('Restaurant');
+    expect(restTags.jsonLd?.telephone).toBeUndefined();
+    expect(restTags.jsonLd?.aggregateRating).toBeUndefined();
   });
 
   it('keeps optimized WebP hero asset in place and heavy JPEG removed', () => {
@@ -484,10 +576,10 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(isKnownAppRoute('/nonexistent-agent-probe')).toBe(false);
   });
 
-  it('covers all 7 Pakistan administrative units, 20 categories, 20 solutions, 15 guides, and 18 multilingual pages without 13-city restrictions', () => {
-    expect(SEO_SOLUTIONS).toHaveLength(20);
-    expect(new Set(SEO_SOLUTIONS.map((s) => s.slug)).size).toBe(20);
-    expect(new Set(SEO_SOLUTIONS.map((s) => s.metaTitle)).size).toBe(20);
+  it('covers all 7 Pakistan administrative units, 20 categories, 27 solutions, 15 guides, and 18 multilingual pages without 13-city restrictions', () => {
+    expect(SEO_SOLUTIONS).toHaveLength(27);
+    expect(new Set(SEO_SOLUTIONS.map((s) => s.slug)).size).toBe(27);
+    expect(new Set(SEO_SOLUTIONS.map((s) => s.metaTitle)).size).toBe(27);
     for (const sol of SEO_SOLUTIONS) {
       expect(isKnownBusinessType(sol.businessType)).toBe(true);
       expect(sol.h1.length).toBeGreaterThan(10);

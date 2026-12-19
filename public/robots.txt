@@ -17,6 +17,12 @@ Allow: /carwash/
 Allow: /dealer/
 Allow: /barber/
 Allow: /service/
+Allow: /services
+Allow: /properties
+Allow: /property/
+Allow: /agency/
+Allow: /service-provider/
+Allow: /r/*/menu
 Allow: /solutions
 Allow: /business-software
 Allow: /cities
@@ -34,6 +40,10 @@ Disallow: /referral
 Disallow: /login
 Disallow: /merchant/
 Disallow: /register
+Disallow: /services/register
+Disallow: /service-provider/*/track
+Disallow: /service-provider/*/book
+Disallow: /r/*/t/
 Disallow: /select-shop
 Disallow: /activate-shop
 Disallow: /restricted

@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { X, Mail, Lock, User, Phone, LogIn, UserPlus, KeyRound, AlertCircle, Loader2 } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { X, Mail, Lock, LogIn, UserPlus, KeyRound, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTenant } from '../../context/TenantContext';
 import { useToast } from './Toast';
+import { buildRegisterUrl } from '../../config/registration';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -15,26 +17,41 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   initialMode = 'login',
 }) => {
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'forgot'>(initialMode === 'forgot' ? 'forgot' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword } = useAuth();
+  const { loginWithGoogle, loginWithEmail, resetPassword } = useAuth();
   const { settings } = useTenant();
   const { showToast } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const centralizedRegisterUrl = buildRegisterUrl({
+    accountType: 'customer',
+    redirect: `${location.pathname}${location.search}`,
+  });
 
   React.useEffect(() => {
-    if (isOpen) {
-      setMode(initialMode);
-      setError(null);
+    if (!isOpen) return;
+    if (initialMode === 'register') {
+      onClose();
+      navigate(centralizedRegisterUrl);
+      return;
     }
+    setMode(initialMode === 'forgot' ? 'forgot' : 'login');
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialMode]);
 
   if (!isOpen) return null;
+
+  const goToCentralizedSignup = () => {
+    onClose();
+    navigate(centralizedRegisterUrl);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,11 +63,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         await loginWithEmail(email, password);
         showToast(`Welcome back to ${settings.siteName}!`, 'success');
         onClose();
-      } else if (mode === 'register') {
-        if (!name.trim()) throw new Error('Please enter your full name');
-        await registerWithEmail(name, email, password, phone);
-        showToast(`Account created successfully! Welcome to ${settings.siteName}.`, 'success');
-        onClose();
       } else if (mode === 'forgot') {
         await resetPassword(email);
         showToast('Password reset email sent! Check your inbox.', 'info');
@@ -61,10 +73,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       let msg = err.message || 'Authentication failed';
       if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
         msg = 'Invalid email or password.';
-      } else if (err.code === 'auth/email-already-in-use') {
-        msg = 'An account with this email already exists.';
-      } else if (err.code === 'auth/weak-password') {
-        msg = 'Password should be at least 6 characters.';
       }
       setError(msg);
     } finally {
@@ -100,17 +108,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs uppercase tracking-wider font-semibold bg-emerald-700/60 text-emerald-200 px-2 py-0.5 rounded">
-              {settings.siteName} Customer Account
+              {settings.siteName} Account
             </span>
           </div>
           <h3 className="text-xl font-bold">
             {mode === 'login' && 'Sign In to Your Account'}
-            {mode === 'register' && 'Create Your Customer Account'}
             {mode === 'forgot' && 'Reset Your Password'}
           </h3>
           <p className="text-xs text-emerald-100/80 mt-1">
             {mode === 'login' && 'Access order history, tracking, saved addresses & wishlist'}
-            {mode === 'register' && `Shop seamlessly across ${settings.siteName}`}
             {mode === 'forgot' && 'Enter your registered email to receive a password recovery link'}
           </p>
         </div>
@@ -166,41 +172,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           )}
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
-            {mode === 'register' && (
-              <>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Muhammad Ali"
-                      className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Pakistani Mobile Number (Optional)
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="0300 1234567"
-                      className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Email Address</label>
               <div className="relative">
@@ -255,10 +226,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <>
                   <LogIn className="w-4 h-4" /> Sign In
                 </>
-              ) : mode === 'register' ? (
-                <>
-                  <UserPlus className="w-4 h-4" /> Create Account
-                </>
               ) : (
                 <>
                   <KeyRound className="w-4 h-4" /> Send Reset Link
@@ -270,28 +237,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* Footer toggle */}
           <div className="mt-5 text-center text-xs text-slate-500">
             {mode === 'login' && (
-              <p>
-                Don't have an account?{' '}
+              <div className="space-y-2.5">
+                <p>New to {settings.siteName}?</p>
                 <button
                   type="button"
-                  onClick={() => setMode('register')}
-                  className="text-emerald-700 font-semibold hover:underline"
+                  onClick={goToCentralizedSignup}
+                  className="w-full py-2.5 px-4 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-xs flex items-center justify-center gap-1.5 transition"
                 >
-                  Create one now
+                  <UserPlus className="w-3.5 h-3.5" />
+                  Create an Account
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
-              </p>
-            )}
-            {mode === 'register' && (
-              <p>
-                Already have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => setMode('login')}
-                  className="text-emerald-700 font-semibold hover:underline"
-                >
-                  Sign In
-                </button>
-              </p>
+              </div>
             )}
             {mode === 'forgot' && (
               <p>

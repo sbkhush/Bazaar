@@ -73,6 +73,7 @@ describe('SB Khush Multi-Industry SaaS Expansion', () => {
       'mobile_repair',
       'restaurant',
       'home_services',
+      'real_estate',
     ];
 
     expect(BUSINESS_TYPE_OPTIONS.map((o) => o.value)).toEqual(expectedIds);

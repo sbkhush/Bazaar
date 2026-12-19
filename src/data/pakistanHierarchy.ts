@@ -162,7 +162,7 @@ export const ALL_PAKISTAN_PROVINCES: PakistanProvinceMeta[] = [
       },
       {
         q: 'How much does SB Khush cost per month in PKR?',
-        a: 'Every business starts with a 14-day Free Trial at Rs. 0, with plans starting from Rs. 799/month and zero commission per order.',
+        a: 'Every business starts with guided onboarding (contact us for pricing), with Contact us for finalized pricing and contact us for pricing.',
       },
     ],
     indexEligible: true,

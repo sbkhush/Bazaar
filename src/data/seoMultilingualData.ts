@@ -46,7 +46,7 @@ export const MULTILINGUAL_LOCALE_META: Record<
     aboutLabel: 'About',
     contactLabel: 'Contact',
     faqLabel: 'FAQ',
-    startTrialLabel: 'Start 14-Day Free Trial',
+    startTrialLabel: 'Get Started Free',
   },
   ur: {
     langAttr: 'ur',
@@ -58,7 +58,7 @@ export const MULTILINGUAL_LOCALE_META: Record<
     aboutLabel: 'ہمارے بارے میں',
     contactLabel: 'رابطہ',
     faqLabel: 'سوالات',
-    startTrialLabel: '14 دن کا مفت ٹرائل شروع کریں',
+    startTrialLabel: 'ابھی شروع کریں',
   },
   'roman-urdu': {
     langAttr: 'ur-Latn',
@@ -70,7 +70,7 @@ export const MULTILINGUAL_LOCALE_META: Record<
     aboutLabel: 'Hamare Baray Mein',
     contactLabel: 'Rabta',
     faqLabel: 'Sawaalat',
-    startTrialLabel: '14 Din Ka Free Trial Shuru Karein',
+    startTrialLabel: 'Abhi Shuru Karein',
   },
 };
 
@@ -95,7 +95,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
     highlights: [
       { title: '19+ Industry Blueprints', desc: 'Pre-built workspaces for retail, wholesale, dairy, gyms, clinics, car washes, showrooms, salons & repairs.' },
       { title: 'EasyPaisa, JazzCash & COD', desc: 'Native Pakistani checkout with IBFT slip proof storage and timed OTP Store Self-Pickup.' },
-      { title: 'Transparent PKR Pricing', desc: 'Start with a Rs. 0 14-day trial and keep 100% of every customer sale with zero commissions.' },
+      { title: 'Flexible Plans', desc: 'Explore SB Khush plans and contact us for current pricing details.' },
     ],
     ctaPrimary: 'Launch Your Storefront',
     ctaSecondary: 'Explore All 20 Solutions',
@@ -146,18 +146,18 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
     path: '/en/pricing',
     metaTitle: 'PKR Pricing Plans (English) – Start Rs. 0 Trial | SB Khush',
     metaDescription:
-      'Compare SB Khush PKR plans: 14-day Free Trial (Rs. 0), Starter (Rs. 799/mo), Business (Rs. 1,499/mo), and Professional (Rs. 2,499/mo) with zero order commissions.',
-    eyebrow: 'Transparent PKR Pricing · English',
+      'Compare SB Khush Starter, Business, and Professional plans. Contact us for finalized pricing.',
+    eyebrow: 'Flexible Plans · English',
     h1: 'Predictable PKR Subscription Plans Without Order Commissions',
     heroSummary:
-      'Evaluate everything risk-free for 14 days at Rs. 0, then scale on monthly or annual PKR tiers tailored to solo shops, growing counters, or multi-staff enterprises.',
+      'Scale on monthly or annual tiers (contact us for finalized pricing) tailored to solo shops, growing counters, or multi-staff enterprises.',
     highlightsTitle: 'Plan Highlights',
     highlights: [
-      { title: '14-Day Free Trial (Rs. 0)', desc: 'Test storefronts, catalog units, and billing with zero card requirement.' },
-      { title: 'Starter & Business Tiers', desc: 'Starter at Rs. 799/mo; Business at Rs. 1,499/mo adds full POS, Khata, QR attendance & reminders.' },
-      { title: 'Professional (Rs. 2,499/mo)', desc: 'Unlimited active records, 15 staff accounts, priority support & full profit analytics.' },
+      { title: 'Free Trial Access', desc: 'Test storefronts, catalog units, and billing with zero card requirement.' },
+      { title: 'Starter & Business Tiers', desc: 'Starter and Business tiers (Contact us for pricing) add full POS, Khata, QR attendance & reminders.' },
+      { title: 'Professional Plan', desc: 'Unlimited active records, 15 staff accounts, priority support & full profit analytics.' },
     ],
-    ctaPrimary: 'Start 14-Day Free Trial',
+    ctaPrimary: 'Get Started Free',
     ctaSecondary: 'Open Interactive Pricing',
     faqs: [
       {
@@ -214,7 +214,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
       { title: 'Step-by-Step Guides', desc: 'Browse our free Pakistani merchant playbook library under /guides.' },
     ],
     ctaPrimary: 'Open Contact Form',
-    ctaSecondary: 'Start Free Trial',
+    ctaSecondary: 'Get Started',
     faqs: [
       {
         q: 'How can I request onboarding guidance?',
@@ -230,22 +230,22 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
     path: '/en/faq',
     metaTitle: 'SB Khush Frequently Asked Questions (English) | SB Khush',
     metaDescription:
-      'Common questions about SB Khush 14-day free trials, POS inventory sync, EasyPaisa/JazzCash/COD payments, Urdu support, and data isolation.',
+      'Common questions about SB Khush onboarding options, POS inventory sync, EasyPaisa/JazzCash/COD payments, Urdu support, and data isolation.',
     eyebrow: 'Frequently Asked Questions · English',
     h1: 'Answers for Merchants Evaluating SB Khush',
     heroSummary:
       'Clear, factual answers on free trials, POS billing, Pakistani wallets, data security, and multi-industry workflows.',
     highlightsTitle: 'Key Questions Covered',
     highlights: [
-      { title: 'Trial & Upgrade Policy', desc: 'All products, orders, and Khata entries remain preserved when the 14-day trial ends.' },
+      { title: 'Trial & Upgrade Policy', desc: 'All products, orders, and Khata entries remain preserved when the onboarding ends.' },
       { title: 'Local Payment Verification', desc: 'Supports COD, Store Self-Pickup OTP, EasyPaisa, JazzCash, and IBFT proof upload.' },
       { title: 'Tenant Privacy', desc: 'Strict Firebase tenant isolation keeps business records separate across merchants.' },
     ],
     ctaPrimary: 'View All FAQs',
-    ctaSecondary: 'Start Free Trial',
+    ctaSecondary: 'Get Started',
     faqs: [
       {
-        q: 'What happens if my 14-day free trial ends before I upgrade?',
+        q: 'What happens to my data if my subscription plan changes?',
         a: 'Your catalog, orders, and Khata records remain preserved; premium edits pause until you choose a paid plan.',
       },
       {
@@ -266,7 +266,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
     path: '/ur',
     metaTitle: 'ایس بی خوش – ہر کاروبار کا ڈیجیٹل ساتھی | آن لائن اسٹور اور پی او ایس',
     metaDescription:
-      'پاکستان کے ہر کاروبار کے لیے آن لائن دکان، کاؤنٹر POS بلنگ، اسٹاک مینجمنٹ، ادھار کھاتہ اور ایزی پیسہ/جاز کیش/COD آرڈر سسٹم۔ 14 دن کا مفت ٹرائل۔',
+      'پاکستان کے ہر کاروبار کے لیے آن لائن دکان، کاؤنٹر POS بلنگ، اسٹاک مینجمنٹ، ادھار کھاتہ اور ایزی پیسہ/جاز کیش/COD آرڈر سسٹم۔ آسان آن بورڈنگ۔',
     eyebrow: 'ہر کاروبار کا ڈیجیٹل ساتھی · اردو',
     h1: 'ایس بی خوش – پاکستان کا اسمارٹ بزنس اور آن لائن اسٹور پلیٹ فارم',
     heroSummary:
@@ -277,7 +277,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
       { title: 'ایزی پیسہ، جاز کیش اور کیش آن ڈیلیوری', desc: 'پاکستانی صارفین کے لیے آسان ادائیگی، رسید اپ لوڈ اور اسٹور سیلف پک اپ کی سہولت۔' },
       { title: '19 سے زائد کاروباری اقسام', desc: 'کریانہ، کپڑے، کاسمیٹکس، فارمیسی، ڈیری، جم، کلینک، کار واش، شوروم اور ریپئر ورکشاپ کے لیے۔' },
     ],
-    ctaPrimary: '14 دن کا مفت ٹرائل شروع کریں',
+    ctaPrimary: 'ابھی شروع کریں',
     ctaSecondary: 'قیمتیں اور پلان دیکھیں',
     faqs: [
       {
@@ -326,16 +326,16 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
     path: '/ur/pricing',
     metaTitle: 'ایس بی خوش پلانز اور PKR قیمتیں | SB Khush',
     metaDescription:
-      'ایس بی خوش کے سستے پاکستانی روپے (PKR) پلانز دیکھیں: 14 دن مفت ٹرائل، اسٹارٹر 799 روپے، بزنس 1499 روپے اور پروفیشنل 2499 روپے ماہانہ۔',
+      'ایس بی خوش کے اسٹارٹر، بزنس اور پروفیشنل پلانز دیکھیں۔ حتمی قیمتوں کے لیے ہم سے رابطہ کریں۔',
     eyebrow: 'شفاف پاکستانی روپے قیمتیں · اردو',
     h1: 'ہر چھوٹے اور بڑے کاروبار کے لیے آسان PKR پلانز',
     heroSummary:
-      'بغیر کسی بینک کارڈ کے 14 دن تک مفت آزمائیں، اور ضرورت کے مطابق ماہانہ یا سالانہ پلان منتخب کریں۔',
+      'اپنے کاروبار کے مطابق پلان منتخب کریں اور حتمی قیمتوں کے لیے ہم سے رابطہ کریں۔',
     highlightsTitle: 'دستیاب سبسکرپشن پلانز',
     highlights: [
-      { title: '14 دن مفت ٹرائل (0 روپے)', desc: 'بغیر کسی ابتدائی فیس کے اپنا آن لائن اسٹور اور بلنگ ٹیسٹ کریں۔' },
-      { title: 'اسٹارٹر (799 روپے) اور بزنس (1,499 روپے)', desc: 'بزنس پلان میں مکمل POS، کھاتہ، QR حاضری اور سپلائرز شامل ہیں۔' },
-      { title: 'پروفیشنل (2,499 روپے ماہانہ)', desc: 'لامحدود مصنوعات، 15 اسٹاف اکاؤنٹس اور مکمل منافع و نقصان رپورٹس۔' },
+      { title: 'ٹرائل / آن بورڈنگ پلان', desc: 'بغیر کسی ابتدائی فیس کے اپنا آن لائن اسٹور اور بلنگ ٹیسٹ کریں۔' },
+      { title: 'اسٹارٹر اور بزنس پلانز', desc: 'بزنس پلان میں مکمل POS، کھاتہ، QR حاضری اور سپلائرز شامل ہیں۔' },
+      { title: 'پروفیشنل پلان', desc: 'لامحدود مصنوعات، 15 اسٹاف اکاؤنٹس اور مکمل منافع و نقصان رپورٹس۔' },
     ],
     ctaPrimary: 'مفت ٹرائل شروع کریں',
     ctaSecondary: 'مکمل قیمتیں دیکھیں',
@@ -394,7 +394,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
       { title: 'رہنما گائیڈز', desc: 'مفید تجارتی گائیڈز کے لیے /guides سیکشن ملاحظہ کریں۔' },
     ],
     ctaPrimary: 'رابطہ صفحہ کھولیں',
-    ctaSecondary: '14 دن مفت ٹرائل',
+    ctaSecondary: 'آن بورڈنگ پلان',
     faqs: [
       {
         q: 'مدد کے لیے ای میل کہاں بھیجیں؟',
@@ -417,7 +417,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
       'اسٹور بنانے، ادائیگیوں، اور اسٹاک سنک کے حوالے سے دکانداروں کے اہم سوالات کے واضح جوابات۔',
     highlightsTitle: 'اہم موضوعات',
     highlights: [
-      { title: 'مفت ٹرائل اور ڈیٹا تحفظ', desc: '14 دن کے بعد بھی آپ کا تمام ڈیٹا محفوظ رہتا ہے۔' },
+      { title: 'مفت ٹرائل اور ڈیٹا تحفظ', desc: 'آپ کا تمام ڈیٹا محفوظ رہتا ہے۔' },
       { title: 'کیس آن ڈیلیوری اور والٹس', desc: 'COD، ایزی پیسہ، جاز کیش اور بینک ٹرانسفر رسید کی سہولت موجود ہے۔' },
       { title: 'کاؤنٹر اور آن لائن اسٹاک', desc: 'ایک ہی اسٹاک دونوں جگہ خودکار طور پر منہا ہوتا ہے۔' },
     ],
@@ -442,7 +442,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
     path: '/roman-urdu',
     metaTitle: 'SB Khush – Har Karobar Ka Digital Saathi | Roman Urdu',
     metaDescription:
-      'Apni online dukaan, counter POS billing, stock inventory, aur customer Udhaar Khata ek mobile-friendly platform par chalayein. 14 din ka free trial.',
+      'Apni online dukaan, counter POS billing, stock inventory, aur customer Udhaar Khata ek mobile-friendly platform par chalayein. Asaan onboarding.',
     eyebrow: 'Har Karobar Ka Digital Saathi · Roman Urdu',
     h1: 'Har Pakistani Karobar Ke Liye Online Store, POS aur Khata System',
     heroSummary:
@@ -453,7 +453,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
       { title: 'Counter POS + Web Stock Sync', desc: 'Dukaan par bill kaatein ya online order aaye, stock ek sath update hota hai.' },
       { title: 'EasyPaisa, JazzCash & COD Ready', desc: 'Local wallets, bank transfer slip upload, aur store pickup slots shamil hain.' },
     ],
-    ctaPrimary: '14 Din Ka Free Trial Shuru Karein',
+    ctaPrimary: 'Abhi Shuru Karein',
     ctaSecondary: 'Plans aur Qeemat Dekhein',
     faqs: [
       {
@@ -502,18 +502,18 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
     path: '/roman-urdu/pricing',
     metaTitle: 'SB Khush Qeemat aur PKR Plans (Roman Urdu) | SB Khush',
     metaDescription:
-      'Transparent PKR subscription plans: 14-day Free Trial (Rs. 0), Starter Rs. 799/mo, Business Rs. 1,499/mo, Professional Rs. 2,499/mo.',
+      'Explore SB Khush Starter, Business, and Professional plans. Contact us for pricing.',
     eyebrow: 'Sastay PKR Plans · Roman Urdu',
     h1: 'Har Shop aur Karobar Ke Liye Asaan Monthly aur Yearly Plans',
     heroSummary:
-      'Pehle 14 din Rs. 0 mein mukammal test karein. Jab kaam barhay tab apni marzi ka PKR plan activate karein.',
+      'Apne karobar ke mutabiq plan select karein. Final pricing ke liye hamari team se rabta karein.',
     highlightsTitle: 'Plans Ki Tafseel',
     highlights: [
-      { title: '14-Day Free Trial (Rs. 0)', desc: 'Bina kisi card ke storefront aur catalog test karein.' },
-      { title: 'Starter (Rs. 799) & Business (Rs. 1,499)', desc: 'Business plan mein POS, Khata, QR attendance aur reminders shamil hain.' },
-      { title: 'Professional (Rs. 2,499/mo)', desc: 'Unlimited products, 15 staff seats aur complete net profit analytics.' },
+      { title: 'Easy Onboarding', desc: 'Storefront, catalog, ya service listings asani se setup karein.' },
+      { title: 'Starter & Business Plans', desc: 'Business plan mein POS, Khata, QR attendance aur reminders shamil hain.' },
+      { title: 'Professional Plan', desc: 'Unlimited products, 15 staff seats aur complete net profit analytics.' },
     ],
-    ctaPrimary: 'Free Trial Shuru Karein',
+    ctaPrimary: 'Abhi Shuru Karein',
     ctaSecondary: 'Full Pricing Page',
     faqs: [
       {
@@ -570,7 +570,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
       { title: 'Business Guides', desc: '/guides par step-by-step tareeqe dekhein.' },
     ],
     ctaPrimary: 'Contact Form Kholein',
-    ctaSecondary: 'Free Trial Shuru Karein',
+    ctaSecondary: 'Abhi Shuru Karein',
     faqs: [
       {
         q: 'Support team se kaise rabta karein?',
@@ -593,12 +593,12 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
       'Trial, billing, stock sync aur local wallets se mutalliq tamam bunyadi sawaalat ke saaf jawaabat.',
     highlightsTitle: 'Bunyadi Maloomat',
     highlights: [
-      { title: '14-Day Trial Safety', desc: 'Trial khatam hone par bhi aapka catalog aur Khata data delete nahi hota.' },
+      { title: 'Data Safety', desc: 'Plan badalne par bhi aapka catalog aur Khata data mehfooz rehta hai.' },
       { title: 'Wallets & COD Support', desc: 'Cash on Delivery, EasyPaisa, JazzCash, IBFT aur Self-Pickup sab chalte hain.' },
       { title: 'Shared POS Stock', desc: 'Online order aur dukaan ka bill ek hi inventory se update hota hai.' },
     ],
     ctaPrimary: 'Tamam FAQs Dekhein',
-    ctaSecondary: 'Free Trial Start Karein',
+    ctaSecondary: 'Abhi Shuru Karein',
     faqs: [
       {
         q: 'Kya internet ke zariye har shehar mein chal sakta hai?',

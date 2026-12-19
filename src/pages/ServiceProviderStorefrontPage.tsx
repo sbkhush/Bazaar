@@ -58,6 +58,8 @@ import {
   submitVerifiedServiceReview,
 } from '../services/homeServicesService';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { applySeoTagsToDocument } from '../components/common/DynamicSeoHead';
+import { buildServiceProviderSeoTags } from '../utils/seo';
 
 interface ServiceProviderStorefrontPageProps {
   mode?: 'profile' | 'book' | 'service' | 'track';
@@ -223,6 +225,34 @@ export const ServiceProviderStorefrontPage: React.FC<ServiceProviderStorefrontPa
       active = false;
     };
   }, [providerSlug, serviceId, resolvedMode]);
+
+  useEffect(() => {
+    if (resolvedMode === 'track' || resolvedMode === 'book') {
+      applySeoTagsToDocument(
+        {
+          title:
+            resolvedMode === 'track'
+              ? `Track Booking | ${provider?.businessName || 'SB Khush Services'}`
+              : `Book Service | ${provider?.businessName || 'SB Khush Services'}`,
+          description: 'Private service booking and status tracking on SB Khush.',
+          canonicalUrl: `https://sbkhush.com/service-provider/${encodeURIComponent(providerSlug)}`,
+          siteName: 'SB Khush',
+          ogType: 'website',
+          noindex: true,
+          jsonLd: {},
+        },
+        false
+      );
+      return;
+    }
+    if (!provider) return;
+    const matchedService = serviceId ? services.find((s) => s.id === serviceId) : undefined;
+    const tags = buildServiceProviderSeoTags({
+      provider,
+      highlightedService: matchedService,
+    });
+    applySeoTagsToDocument(tags, false);
+  }, [resolvedMode, provider, services, serviceId, providerSlug]);
 
   useEffect(() => {
     if (resolvedMode === 'track' && provider && trackTokenInput.length >= 48) {
@@ -1005,6 +1035,8 @@ export const ServiceProviderStorefrontPage: React.FC<ServiceProviderStorefrontPa
                           <img
                             src={svc.images[0]}
                             alt={svc.title}
+                            loading="lazy"
+                            decoding="async"
                             className="h-36 w-full object-cover"
                           />
                         )}

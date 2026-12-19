@@ -51,6 +51,7 @@ export const PUBLIC_PLATFORM_PATHS = new Set<string>([
   '/return-policy',
   '/shop',
   '/services',
+  '/properties',
 ]);
 
 export const PRIVATE_OR_AUTH_PREFIXES = [
@@ -61,7 +62,6 @@ export const PRIVATE_OR_AUTH_PREFIXES = [
   '/select-shop',
   '/activate-shop',
   '/restricted',
-  '/r',
   '/super-admin',
   '/admin',
   '/dashboard',
@@ -110,6 +110,7 @@ const KNOWN_ROOT_STATIC_PATHS = new Set<string>([
   '/sitemap.xml',
   '/sitemap-core.xml',
   '/sitemap-industries.xml',
+  '/sitemap-services.xml',
   '/sitemap-locations.xml',
   '/sitemap-guides.xml',
   '/sitemap-multilingual.xml',
@@ -169,7 +170,17 @@ export function isNoIndexPath(rawPath: string): boolean {
     }
   }
 
-  if (p === '/services/register' || (segments[0] === 'service-provider' && segments[2] === 'track')) {
+  // Allow public restaurant menus (/r/:slug/menu) while keeping referral redirects (/r/:code)
+  // and table ordering / order tracking (/r/:slug/t/*) strictly noindex.
+  if (segments[0] === 'r') {
+    const isPublicMenu = segments.length === 3 && segments[2] === 'menu';
+    if (!isPublicMenu) return true;
+  }
+
+  if (
+    p === '/services/register' ||
+    (segments[0] === 'service-provider' && (segments[2] === 'track' || segments[2] === 'book'))
+  ) {
     return true;
   }
 
@@ -295,6 +306,17 @@ export function isKnownAppRoute(rawPath: string): boolean {
     if (segments.length === 3 && ['book', 'track'].includes(sub)) return true;
     if (segments.length === 4 && sub === 'service' && Boolean(segments[3])) return true;
     return false;
+  }
+
+  // Real Estate & Property Marketplace (/properties, /property/:propertyId, /agency/:agencySlug)
+  if (first === 'properties') {
+    return segments.length === 1;
+  }
+  if (first === 'property' && segments.length === 2 && Boolean(segments[1])) {
+    return true;
+  }
+  if (first === 'agency' && segments.length === 2 && Boolean(segments[1])) {
+    return true;
   }
 
   return false;

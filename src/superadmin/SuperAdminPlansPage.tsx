@@ -89,7 +89,7 @@ export const SuperAdminPlansPage: React.FC = () => {
         id: 'free-trial',
         slug: 'free-trial',
         name: normalized.planName || 'Free Trial',
-        description: `${normalized.durationDays}-day full-feature onboarding trial (Rs. 0, one per verified CNIC).`,
+        description: 'Onboarding trial workspace with configurable limits and industry tools.',
         monthlyPrice: 0,
         yearlyPrice: 0,
         durationDays: normalized.durationDays,
@@ -229,7 +229,7 @@ export const SuperAdminPlansPage: React.FC = () => {
           <div>
             <h3 className="text-sm font-extrabold text-slate-900">Free Trial Plan Configuration</h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              Rs. 0 · Automatically activated on new shop registration when enabled (strictly 1 Free Trial per verified CNIC).
+              Configure onboarding trial duration and resource limits for new workspaces.
             </p>
           </div>
           <label className="flex items-center gap-2 font-bold text-slate-800 cursor-pointer">

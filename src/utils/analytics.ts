@@ -14,7 +14,9 @@ declare global {
 
 export const DEFAULT_GA_MEASUREMENT_ID = 'G-GQQ2HEMF7C';
 const VALID_GA4_ID_PATTERN = /^G-[A-Z0-9]{4,20}$/i;
+const VALID_GTM_ID_PATTERN = /^GTM-[A-Z0-9]{4,12}$/i;
 let gaInitialized = false;
+let gtmInitialized = false;
 
 export function getMeasurementId(): string {
   const raw =
@@ -28,6 +30,15 @@ export function getMeasurementId(): string {
   return DEFAULT_GA_MEASUREMENT_ID;
 }
 
+export function getGtmContainerId(): string {
+  const raw =
+    typeof import.meta !== 'undefined' && (import.meta as any).env
+      ? String((import.meta as any).env.VITE_GTM_ID || '').trim()
+      : '';
+  if (!raw || /^(disabled|off|none|false)$/i.test(raw)) return '';
+  return VALID_GTM_ID_PATTERN.test(raw) ? raw : '';
+}
+
 function isDoNotTrackEnabled(): boolean {
   if (typeof navigator === 'undefined') return false;
   const dnt =
@@ -37,10 +48,37 @@ function isDoNotTrackEnabled(): boolean {
   return dnt === '1' || dnt === 'yes';
 }
 
+export function initGtm(overrideContainerId?: string): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+  if (gtmInitialized) return true;
+  if (isDoNotTrackEnabled()) return false;
+
+  const candidate = (overrideContainerId || getGtmContainerId()).trim();
+  if (!candidate || !VALID_GTM_ID_PATTERN.test(candidate)) return false;
+
+  window.dataLayer = window.dataLayer || [];
+  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+
+  if (!document.getElementById('sbkhush-gtm-script')) {
+    const script = document.createElement('script');
+    script.id = 'sbkhush-gtm-script';
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(candidate)}`;
+    document.head.appendChild(script);
+  }
+
+  gtmInitialized = true;
+  return true;
+}
+
 export function initAnalytics(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-  if (gaInitialized) return true;
   if (isDoNotTrackEnabled()) return false;
+
+  // Optionally initialize GTM when explicitly configured via VITE_GTM_ID
+  initGtm();
+
+  if (gaInitialized) return true;
 
   const measurementId = getMeasurementId();
   if (!measurementId) return false;

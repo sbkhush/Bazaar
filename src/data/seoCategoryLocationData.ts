@@ -358,7 +358,7 @@ export const SEO_BUSINESS_CATEGORIES: SeoBusinessCategoryMeta[] = [
     workflows: [
       'Customize your business label, categories, units, and delivery methods in Store Settings.',
       'Keep private cost margins and financial reports restricted to business owners.',
-      'Start free for 14 days at Rs. 0 with zero per-order commission.',
+      'Start free for getting started for your business.',
     ],
   },
 ];
@@ -558,7 +558,7 @@ export function resolveCategoryLocationPageData(
     h1: `${category.keywordPrefix} in ${location.nameEn}, ${location.provinceName}`,
     metaTitle: `${category.keywordPrefix} in ${location.nameEn} | SB Khush`,
     metaDescription: `Run ${category.label.toLowerCase()} for your business in ${location.nameEn} (${location.districtName}, ${location.provinceName}). ${category.coreCapability} in PKR with Urdu, Roman Urdu & English support.`,
-    heroSummary: `${regionalContext} Start your 14-day Free Trial at Rs. 0 with zero per-order commission.`,
+    heroSummary: `${regionalContext} Start your guided onboarding (contact us for pricing) for your business.`,
     regionalContext,
     workflows: [
       ...category.workflows,
@@ -575,7 +575,7 @@ export function resolveCategoryLocationPageData(
       },
       {
         q: `How do I start using ${category.shortLabel} tools in ${location.nameEn}?`,
-        a: `Register in under a minute with your business type selected. You receive a 14-day Free Trial at Rs. 0 and plans starting from Rs. 799/month.`,
+        a: `Select your business type and register with guided onboarding. Contact us for finalized pricing.`,
       },
     ],
     indexEligible: isEligible,

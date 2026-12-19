@@ -16,7 +16,8 @@ export type IndustryPublicPrefix =
   | '/dairy'
   | '/service'
   | '/r'
-  | '/service-provider';
+  | '/service-provider'
+  | '/agency';
 
 export type DashboardLayoutMode =
   | 'standard'
@@ -40,7 +41,8 @@ export type OnboardingFieldKey =
   | 'barber_chair_slots'
   | 'dairy_delivery_shifts'
   | 'restaurant_tables_setup'
-  | 'home_services_setup';
+  | 'home_services_setup'
+  | 'real_estate_setup';
 
 export interface IndustryMetadata {
   id: BusinessType;
@@ -56,7 +58,7 @@ export interface IndustryMetadata {
   enabledModules: string[];
   defaultQuickActions: string[];
   dashboardMetrics: string[];
-  publicStorefrontType: 'retail_catalog' | 'b2b_catalog' | 'whatsapp_catalog' | 'service_booking' | 'vertical_portal' | 'restaurant_menu';
+  publicStorefrontType: 'retail_catalog' | 'b2b_catalog' | 'whatsapp_catalog' | 'service_booking' | 'vertical_portal' | 'restaurant_menu' | 'property_agency';
   relevantReports: string[];
   onboardingFields: OnboardingFieldKey[];
 }
@@ -466,6 +468,29 @@ export const ALL_INDUSTRY_META: IndustryMetadata[] = [
     relevantReports: ['bookings', 'services', 'technicians', 'earnings'],
     onboardingFields: ['home_services_setup'],
   },
+  {
+    id: 'real_estate',
+    label: 'Real Estate & Property Agency',
+    shortLabel: 'Real Estate',
+    group: 'real_estate',
+    publicPrefix: '/agency',
+    description: 'Property agencies, brokers & dealers managing houses, plots, flats, commercial rentals, CRM leads, site visits, commissions & public listings.',
+    recordNoun: 'Property',
+    recordPluralNoun: 'Properties',
+    isServiceIndustry: true,
+    dashboardLayout: 'vertical',
+    enabledModules: [
+      're_properties',
+      're_leads',
+      're_deals',
+      're_settings',
+    ],
+    defaultQuickActions: ['re_properties', 're_leads', 're_deals', 're_settings'],
+    dashboardMetrics: ['published_properties', 'pending_approvals', 'active_leads', 'closed_deals'],
+    publicStorefrontType: 'property_agency',
+    relevantReports: ['listings', 'leads', 'commissions', 'deals'],
+    onboardingFields: ['real_estate_setup'],
+  },
 ];
 
 const INDUSTRY_MAP: Record<BusinessType, IndustryMetadata> = ALL_INDUSTRY_META.reduce(
@@ -535,6 +560,8 @@ export function getRequiredPlanFeatureForIndustry(
       return 'restaurantModule';
     case 'home_services':
       return 'homeServicesModule';
+    case 'real_estate':
+      return 'realEstateModule';
     default:
       return null;
   }
@@ -601,6 +628,12 @@ export function getRoleOptionsForIndustry(
       value: 'technician',
       label: 'Service Technician',
       description: 'Views assigned service bookings, updates job progress & checks schedule calendar',
+    });
+  } else if (group === 'real_estate') {
+    base.splice(2, 0, {
+      value: 'salesperson',
+      label: 'Property Agent / Broker',
+      description: 'Manages assigned listings, leads, site visits, and deal negotiations',
     });
   }
   return base;
@@ -783,6 +816,17 @@ export function getPermissionsForIndustry(
       { key: 'hs_reports', label: 'Service Reports & Exports' },
       { key: 'hs_profile', label: 'Business Profile & Storefront' },
       { key: 'hs_settings', label: 'Service Settings & Hours' },
+      ...sharedTail,
+    ];
+  }
+
+  if (group === 'real_estate') {
+    return [
+      { key: 'overview', label: 'Agency Overview' },
+      { key: 're_properties', label: 'Property Listings & Media' },
+      { key: 're_leads', label: 'CRM Leads & Site Visits' },
+      { key: 're_deals', label: 'Deals & Commission Ledger' },
+      { key: 're_settings', label: 'Agency Profile & Verification' },
       ...sharedTail,
     ];
   }
@@ -1089,6 +1133,19 @@ export function getSidebarNavForIndustry(
     ];
   }
 
+  if (group === 'real_estate') {
+    return [
+      { to: '/dashboard', label: 'Agency Overview', iconKey: 'overview', perm: 'overview', end: true },
+      { to: '/dashboard/real-estate/properties', label: 'Properties', iconKey: 'products', perm: 're_properties' },
+      { to: '/dashboard/real-estate/leads', label: 'Leads & Site Visits', iconKey: 'customers', perm: 're_leads' },
+      { to: '/dashboard/real-estate/deals', label: 'Deals & Commissions', iconKey: 'deals', perm: 're_deals' },
+      { to: '/dashboard/real-estate/settings', label: 'Agency Settings', iconKey: 'settings', perm: 're_settings' },
+      { to: '/dashboard/staff', label: 'Agents & Staff', labelKey: 'nav.staff', iconKey: 'staff', perm: 'staff' },
+      { to: '/dashboard/subscription', label: 'Subscription Plan', labelKey: 'nav.subscription', iconKey: 'subscription', perm: 'subscription' },
+      { to: '/dashboard/profile', label: 'Support & Profile', labelKey: 'nav.profile', iconKey: 'profile', perm: 'overview' },
+    ];
+  }
+
   return [
     { to: '/dashboard', label: 'Overview', labelKey: 'nav.overview', iconKey: 'overview', perm: 'overview', end: true },
     { to: '/dashboard/pos', label: 'POS & Billing', labelKey: 'nav.pos', iconKey: 'pos', perm: 'pos', feature: 'pos' },
@@ -1166,5 +1223,6 @@ export function getDefaultPermissionsForRole(
   if (group === 'service_provider') return ['overview', 'service_jobs', 'service_quotations', 'service_catalog', 'payments_record'];
   if (group === 'restaurant') return ['overview', 'restaurant_orders', 'restaurant_tables', 'restaurant_kitchen'];
   if (group === 'home_services') return ['overview', 'hs_bookings', 'hs_calendar', 'hs_services'];
+  if (group === 'real_estate') return ['overview', 're_properties', 're_leads', 're_deals'];
   return ['overview', 'orders', 'products'];
 }

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2, QrCode } from 'lucide-react';
 import { trackQrScan } from '../services/salesService';
 
 export const ReferralRedirectPage: React.FC = () => {
   const { refCode } = useParams<{ refCode: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [status, setStatus] = useState('Verifying referral code...');
 
@@ -12,18 +13,22 @@ export const ReferralRedirectPage: React.FC = () => {
     let active = true;
     const run = async () => {
       const clean = String(refCode || '').trim().toUpperCase();
+      const forward = new URLSearchParams(searchParams);
       if (!clean) {
-        navigate('/register', { replace: true });
+        const qs = forward.toString();
+        navigate(qs ? `/register?${qs}` : '/register', { replace: true });
         return;
       }
       const owner = await trackQrScan(clean, 'qr_scan').catch(() => null);
       if (!active) return;
       if (owner && owner.accountStatus === 'active') {
-        setStatus(`Verified representative: ${owner.salesmanName}. Redirecting to store setup...`);
+        setStatus(`Verified representative: ${owner.salesmanName}. Redirecting to registration...`);
       }
+      forward.set('ref', clean);
+      if (!forward.get('src')) forward.set('src', 'qr_scan');
       setTimeout(() => {
         if (active) {
-          navigate(`/register?ref=${encodeURIComponent(clean)}&src=qr_scan`, { replace: true });
+          navigate(`/register?${forward.toString()}`, { replace: true });
         }
       }, 350);
     };
@@ -31,7 +36,7 @@ export const ReferralRedirectPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [refCode, navigate]);
+  }, [refCode, searchParams, navigate]);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 text-center space-y-4">

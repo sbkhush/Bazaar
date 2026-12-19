@@ -5,6 +5,7 @@ import {
   Loader2,
   MapPin,
   Plus,
+  Settings2,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
@@ -25,13 +26,21 @@ import {
   upsertSeoLocationPageAdmin,
 } from '../services/seoLocationsService';
 import {
+  getPlatformSettings,
+  updatePlatformSettings,
+} from '../services/platformService';
+import {
+  PlatformSettings,
   SeoLocationDoc,
   SeoLocationPageDoc,
   SeoOffpageCampaignDoc,
 } from '../types';
+import { getGtmContainerId, getMeasurementId } from '../utils/analytics';
+import { SEO_SOLUTIONS } from '../data/seoSolutionsData';
+import { DEFAULT_HOME_SERVICE_CATEGORIES } from '../utils/homeServicesDomain';
 import { useToast } from '../components/common/Toast';
 
-type TabKey = 'locations' | 'pages' | 'offpage';
+type TabKey = 'global' | 'locations' | 'pages' | 'offpage';
 
 function slugifySafe(raw: string): string {
   return String(raw || '')
@@ -53,6 +62,15 @@ export const SuperAdminSeoLocationsPage: React.FC = () => {
   const [locations, setLocations] = useState<SeoLocationDoc[]>([]);
   const [pages, setPages] = useState<SeoLocationPageDoc[]>([]);
   const [campaigns, setCampaigns] = useState<SeoOffpageCampaignDoc[]>([]);
+
+  // Global SEO Settings Form
+  const [globalSettings, setGlobalSettings] = useState<Partial<PlatformSettings>>({});
+  const [globalTitle, setGlobalTitle] = useState('');
+  const [globalDesc, setGlobalDesc] = useState('');
+  const [globalOgImage, setGlobalOgImage] = useState('');
+  const [globalCanonical, setGlobalCanonical] = useState('https://sbkhush.com');
+  const [globalGscToken, setGlobalGscToken] = useState('');
+  const [globalIndexEnabled, setGlobalIndexEnabled] = useState(true);
 
   // Location Form
   const [locProvince, setLocProvince] = useState(ALL_PAKISTAN_PROVINCES[0].slug);
@@ -88,18 +106,49 @@ export const SuperAdminSeoLocationsPage: React.FC = () => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [l, p, c] = await Promise.all([
+      const [l, p, c, stg] = await Promise.all([
         fetchAllSeoLocationsAdmin(),
         fetchAllSeoLocationPagesAdmin(),
         fetchOffpageCampaignsAdmin(),
+        getPlatformSettings().catch(() => null),
       ]);
       setLocations(l);
       setPages(p);
       setCampaigns(c);
+      if (stg) {
+        setGlobalSettings(stg);
+        setGlobalTitle(stg.seoTitle || '');
+        setGlobalDesc(stg.seoDescription || '');
+        setGlobalOgImage(stg.ogImageUrl || '');
+        setGlobalCanonical(stg.canonicalDomain || 'https://sbkhush.com');
+        setGlobalGscToken(stg.gscVerificationToken || '');
+        setGlobalIndexEnabled(stg.robotsIndexEnabled !== false);
+      }
     } catch (err: any) {
       showToast(err?.message || 'Failed to load SEO CMS records.', 'error');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveGlobalSeo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const updated = await updatePlatformSettings({
+        seoTitle: globalTitle.trim(),
+        seoDescription: globalDesc.trim(),
+        ogImageUrl: globalOgImage.trim(),
+        canonicalDomain: globalCanonical.trim() || 'https://sbkhush.com',
+        gscVerificationToken: globalGscToken.trim(),
+        robotsIndexEnabled: globalIndexEnabled,
+      });
+      setGlobalSettings(updated);
+      showToast('Global SEO settings saved successfully.', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to save global SEO settings.', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -125,7 +174,7 @@ export const SuperAdminSeoLocationsPage: React.FC = () => {
         faqs: [
           {
             q: `Does SB Khush support merchants in ${locNameEn}?`,
-            a: `Yes. Merchants in ${locNameEn} (${prov.nameEn}) start with a 14-day Free Trial at Rs. 0.`,
+            a: `Yes. Businesses in ${locNameEn} (${prov.nameEn}) can register on SB Khush with guided onboarding. Contact us for pricing.`,
           },
         ],
       });
@@ -277,6 +326,7 @@ export const SuperAdminSeoLocationsPage: React.FC = () => {
 
         <div className="flex flex-wrap gap-2">
           {[
+            { key: 'global' as const, label: 'Global SEO Settings', icon: Settings2 },
             { key: 'locations' as const, label: `Locations (${locations.length})`, icon: MapPin },
             { key: 'pages' as const, label: `Category Pages (${pages.length})`, icon: Globe2 },
             { key: 'offpage' as const, label: `Off-Page Outreach (${campaigns.length})`, icon: ShieldCheck },
@@ -308,6 +358,163 @@ export const SuperAdminSeoLocationsPage: React.FC = () => {
         </div>
       ) : (
         <>
+          {activeTab === 'global' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <form
+                onSubmit={handleSaveGlobalSeo}
+                className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 space-y-4"
+              >
+                <h2 className="font-bold text-slate-900 flex items-center gap-2">
+                  <Settings2 className="w-4 h-4 text-emerald-700" /> Global Homepage &amp; Verification Settings
+                </h2>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Global SEO Title (max 70 chars recommended)
+                  </label>
+                  <input
+                    type="text"
+                    value={globalTitle}
+                    onChange={(e) => setGlobalTitle(e.target.value)}
+                    placeholder="SB Khush – Business Management & POS Software in Pakistan"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">{globalTitle.length} characters</p>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Global Meta Description (120–160 chars recommended)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={globalDesc}
+                    onChange={(e) => setGlobalDesc(e.target.value)}
+                    placeholder="Manage your business with SB Khush..."
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">{globalDesc.length} characters</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Canonical Domain
+                    </label>
+                    <input
+                      type="url"
+                      value={globalCanonical}
+                      onChange={(e) => setGlobalCanonical(e.target.value)}
+                      placeholder="https://sbkhush.com"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Default Social OG Image URL
+                    </label>
+                    <input
+                      type="url"
+                      value={globalOgImage}
+                      onChange={(e) => setGlobalOgImage(e.target.value)}
+                      placeholder="https://sbkhush.com/pwa-512x512.png"
+                      className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Google Search Console Verification Token (optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={globalGscToken}
+                    onChange={(e) => setGlobalGscToken(e.target.value)}
+                    placeholder="Paste content value from GSC HTML meta tag (not secrets)"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    Also supported at build time via <code>VITE_GSC_VERIFICATION</code>.
+                  </p>
+                </div>
+                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={globalIndexEnabled}
+                    onChange={(e) => setGlobalIndexEnabled(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-700"
+                  />
+                  <div className="text-xs">
+                    <div className="font-bold text-slate-900">Allow search engine indexing on public platform pages</div>
+                    <p className="text-[11px] text-slate-500">
+                      Private dashboards, logins, registration, checkout, order tracking, and thin pages always remain noindex.
+                    </p>
+                  </div>
+                </label>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold disabled:opacity-60"
+                >
+                  {saving ? 'Saving...' : 'Save Global SEO Settings'}
+                </button>
+              </form>
+
+              <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+                <h2 className="font-bold text-slate-900">Sitemap &amp; Tracking Status</h2>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-slate-600">GA4 Measurement ID</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      {getMeasurementId() || 'Disabled'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-slate-600">GTM Container ID</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      {getGtmContainerId() || 'Not configured'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-slate-600">Search Console Meta Token</span>
+                    <span className="font-semibold text-slate-900">
+                      {globalSettings.gscVerificationToken ? 'Configured in Admin' : 'Not set'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-slate-600">Industry Solution Pages</span>
+                    <span className="font-bold text-emerald-800">{SEO_SOLUTIONS.length}</span>
+                  </div>
+                  <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                    <span className="text-slate-600">Service Marketplace Categories</span>
+                    <span className="font-bold text-emerald-800">{DEFAULT_HOME_SERVICE_CATEGORIES.length}</span>
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-slate-200 space-y-1.5 text-xs">
+                  <p className="font-bold text-slate-700">Published XML Sitemaps &amp; Crawler Files</p>
+                  {[
+                    { label: 'Sitemap Index', url: 'https://sbkhush.com/sitemap.xml' },
+                    { label: 'Core Pages Sitemap', url: 'https://sbkhush.com/sitemap-core.xml' },
+                    { label: 'Industries Sitemap', url: 'https://sbkhush.com/sitemap-industries.xml' },
+                    { label: 'Services Marketplace Sitemap', url: 'https://sbkhush.com/sitemap-services.xml' },
+                    { label: 'Pakistan Locations Sitemap', url: 'https://sbkhush.com/sitemap-locations.xml' },
+                    { label: 'Guides Sitemap', url: 'https://sbkhush.com/sitemap-guides.xml' },
+                    { label: 'Multilingual Sitemap', url: 'https://sbkhush.com/sitemap-multilingual.xml' },
+                    { label: 'Robots.txt', url: 'https://sbkhush.com/robots.txt' },
+                  ].map((item) => (
+                    <a
+                      key={item.url}
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-emerald-800 hover:underline"
+                    >
+                      <span>{item.label}</span>
+                      <span className="text-[10px] font-mono text-slate-500">↗</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === 'locations' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <form

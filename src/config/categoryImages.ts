@@ -113,6 +113,7 @@ export const DEFAULT_CATEGORY_IMAGE_BY_BUSINESS_TYPE: Record<BusinessType, strin
   mobile_repair: catMobileGadgets,
   restaurant: catFoodRestaurant,
   home_services: solSpecialtyRetail,
+  real_estate: solSpecialtyRetail,
 };
 
 export const ALL_DEFAULT_CATEGORY_IMAGES = new Set<string>([

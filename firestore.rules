@@ -2425,5 +2425,68 @@ service cloud.firestore {
       allow create, update: if isValidId(campaignId) && isSuperAdmin() && isValidSeoOffpageCampaign(incoming(), campaignId);
       allow delete: if isValidId(campaignId) && isSuperAdmin();
     }
+
+    // Real Estate & Property Management — Public Approved Projection ONLY
+    match /publicProperties/{propertyId} {
+      allow get: if isValidId(propertyId) && resource.data.status in ['published', 'under_offer', 'sold', 'rented'];
+      allow list: if resource.data.status in ['published', 'under_offer', 'sold', 'rented'];
+      allow create, update: if isValidId(propertyId) && (
+        isSuperAdmin() ||
+        (isSignedIn() && 'shopId' in incoming() && isShopAdmin(incoming().shopId) &&
+         !('privateOwnerName' in incoming()) &&
+         !('privateOwnerPhone' in incoming()) &&
+         !('privateCommissionPercent' in incoming()) &&
+         !('privateInternalNotes' in incoming()) &&
+         incoming().price is number && incoming().price >= 0 &&
+         incoming().title is string && incoming().title.size() >= 3 && incoming().title.size() <= 180)
+      );
+      allow delete: if isValidId(propertyId) && (isSuperAdmin() || (isSignedIn() && isShopAdmin(resource.data.shopId)));
+    }
+
+    // Allow Super Admin collectionGroup moderation query
+    match /{path=**}/realEstateProperties/{propertyId} {
+      allow read: if isSuperAdmin();
+    }
+
+    match /shops/{shopId}/realEstateProperties/{propertyId} {
+      allow read: if isSuperAdmin() || isShopAdmin(shopId) || (
+        isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('status', '') == 'active'
+      );
+      allow create: if isValidId(shopId) && isValidId(propertyId) && (isSuperAdmin() || isShopAdmin(shopId)) &&
+        incoming().shopId == shopId &&
+        incoming().title is string && incoming().title.size() >= 3 && incoming().title.size() <= 180 &&
+        incoming().price is number && incoming().price >= 0 &&
+        (isSuperAdmin() || incoming().get('moderationStatus', 'pending') == 'pending');
+      allow update: if isValidId(shopId) && isValidId(propertyId) && (isSuperAdmin() || isShopAdmin(shopId)) &&
+        incoming().shopId == existing().shopId &&
+        incoming().price is number && incoming().price >= 0 &&
+        (isSuperAdmin() || incoming().get('moderationStatus', 'pending') == existing().get('moderationStatus', 'pending') || incoming().get('moderationStatus', 'pending') == 'pending');
+      allow delete: if isValidId(shopId) && isValidId(propertyId) && (isSuperAdmin() || isShopAdmin(shopId));
+    }
+
+    match /shops/{shopId}/realEstateLeads/{leadId} {
+      allow read: if isSuperAdmin() || isShopAdmin(shopId) || (
+        isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('status', '') == 'active'
+      );
+      // Public property inquiry / site visit creation (strict field validation)
+      allow create: if isValidId(shopId) && isValidId(leadId) &&
+        exists(/databases/$(database)/documents/shops/$(shopId)) &&
+        incoming().shopId == shopId &&
+        incoming().customerName is string && incoming().customerName.size() >= 2 && incoming().customerName.size() <= 120 &&
+        incoming().customerPhone is string && incoming().customerPhone.size() >= 7 && incoming().customerPhone.size() <= 30 &&
+        incoming().stage in ['new', 'contacted', 'interested', 'site_visit_scheduled', 'negotiation', 'deal_closed', 'deal_lost'];
+      allow update, delete: if isValidId(shopId) && isValidId(leadId) && (
+        isSuperAdmin() || isShopAdmin(shopId) || (
+          isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('status', '') == 'active'
+        )
+      );
+    }
+
+    match /shops/{shopId}/realEstateDeals/{dealId} {
+      allow read, write: if isValidId(shopId) && isValidId(dealId) && (isSuperAdmin() || isShopAdmin(shopId));
+    }
   }
 }

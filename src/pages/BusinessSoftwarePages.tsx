@@ -441,7 +441,7 @@ export const BusinessSoftwareProvincePage: React.FC = () => {
                 }
                 className="px-6 py-3 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold inline-flex items-center gap-2"
               >
-                Start Free Trial in {province.shortProvinceCode} <ArrowRight className="w-4 h-4" />
+                Get Started in {province.shortProvinceCode} <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 to="/solutions"
@@ -629,7 +629,7 @@ export const BusinessSoftwareLocationPage: React.FC = () => {
       : [
           {
             q: `Can shops and service businesses in ${resolvedNode.nameEn} register on ${brandName}?`,
-            a: `Yes. Merchants in ${resolvedNode.nameEn} (${resolvedNode.districtName}, ${province.nameEn}) start with a 14-day Free Trial at Rs. 0 and plans from Rs. 799/month.`,
+            a: `Yes. Businesses in ${resolvedNode.nameEn} (${resolvedNode.districtName}, ${province.nameEn}) can register on SB Khush with guided onboarding. Contact us for pricing.`,
           },
         ];
 

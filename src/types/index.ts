@@ -13,8 +13,10 @@ export * from './sales';
 export * from './industries';
 export * from './restaurant';
 export * from './homeServices';
+export * from './realEstate';
 import type { RestaurantAdminConfig } from './restaurant';
 import type { HomeServiceAdminConfig } from './homeServices';
+import type { RealEstateAgencyConfig } from './realEstate';
 
 export type StaffRole =
   | 'shop_owner'
@@ -50,7 +52,8 @@ export type BusinessType =
   | 'repair_service'
   | 'mobile_repair'
   | 'restaurant'
-  | 'home_services';
+  | 'home_services'
+  | 'real_estate';
 
 export type StaffPermission =
   | 'overview'
@@ -122,7 +125,11 @@ export type StaffPermission =
   | 'hs_payments'
   | 'hs_reports'
   | 'hs_profile'
-  | 'hs_settings';
+  | 'hs_settings'
+  | 're_properties'
+  | 're_leads'
+  | 're_deals'
+  | 're_settings';
 
 export interface UserAddress {
   id: string;
@@ -193,6 +200,7 @@ export interface PlanFeatures {
   homeSellerModule?: boolean;
   restaurantModule?: boolean;
   homeServicesModule?: boolean;
+  realEstateModule?: boolean;
   qrAttendance?: boolean;
   automatedReminders?: boolean;
 }
@@ -312,6 +320,7 @@ export interface Shop {
   theme?: ShopTheme;
   restaurantConfig?: RestaurantAdminConfig;
   homeServicesConfig?: HomeServiceAdminConfig;
+  realEstateConfig?: RealEstateAgencyConfig;
   adminNotes?: string;
   onboardingChecklist?: Record<string, boolean>;
   defaultBranchId?: string;
@@ -467,6 +476,10 @@ export interface PlatformSettings {
   seoDescription?: string;
   ogImageUrl?: string;
   canonicalDomain?: string;
+  gscVerificationToken?: string;
+  gaMeasurementId?: string;
+  gtmContainerId?: string;
+  robotsIndexEnabled?: boolean;
   currency?: string;
   currencySymbol?: string;
   socialLinks?: {

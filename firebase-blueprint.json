@@ -163,7 +163,8 @@
             "repair_service",
             "mobile_repair",
             "restaurant",
-            "home_services"
+            "home_services",
+            "real_estate"
           ]
         },
         "ownerId": { "type": "string" },
@@ -308,7 +309,8 @@
             "repair_service",
             "mobile_repair",
             "restaurant",
-            "home_services"
+            "home_services",
+            "real_estate"
           ]
         },
         "logoUrl": { "type": "string" },
@@ -1272,6 +1274,18 @@
     },
     "/shops/{shopId}/serviceNotifications/{notifId}": {
       "description": "Provider dashboard alerts for bookings, quotation requests, payment proofs, and reviews"
+    },
+    "/publicProperties/{propertyId}": {
+      "description": "Public, sanitized real estate property listings (approved & visible only; excludes private owner phone, commission, and internal notes)"
+    },
+    "/shops/{shopId}/realEstateProperties/{propertyId}": {
+      "description": "Tenant-isolated private & public property inventory managed by real estate agencies"
+    },
+    "/shops/{shopId}/realEstateLeads/{leadId}": {
+      "description": "Tenant-isolated buyer/tenant CRM inquiries and site visit pipeline (supports validated public inquiry creation)"
+    },
+    "/shops/{shopId}/realEstateDeals/{dealId}": {
+      "description": "Private agency ledger for closed sale/rental deals and commission splits"
     }
   }
 }

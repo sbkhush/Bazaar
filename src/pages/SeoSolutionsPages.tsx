@@ -49,8 +49,8 @@ export const SeoSolutionsHubPage: React.FC = () => {
       <DynamicSeoHead
         mode="platform"
         platformSettings={platformSettings}
-        pageTitle={`All 20 Business, Ecommerce & POS Solutions | ${brandName}`}
-        pageDescription="Explore SB Khush solutions for Pakistani retail shops, online stores, digital dukaan, POS billing, inventory, gyms, clinics, car washes, showrooms, salons, pharmacies, wholesale & dairy."
+        pageTitle={`All ${SEO_SOLUTIONS.length} Business, Ecommerce & POS Solutions | ${brandName}`}
+        pageDescription="Explore SB Khush solutions for Pakistani retail shops, online stores, digital dukaan, POS billing, restaurants, services marketplace, gyms, clinics, car washes, showrooms, salons, pharmacies, wholesale & dairy."
         breadcrumbs={[
           { name: 'Home', url: 'https://sbkhush.com/' },
           { name: 'Solutions', url: 'https://sbkhush.com/solutions' },
@@ -70,7 +70,7 @@ export const SeoSolutionsHubPage: React.FC = () => {
 
           <div className="max-w-3xl space-y-4">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
-              Har Karobar Ka Digital Saathi · 20 Dedicated Workflows
+              Har Karobar Ka Digital Saathi · {SEO_SOLUTIONS.length} Dedicated Workflows
             </p>
             <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0F172A]">
               Ecommerce, POS &amp; Industry Solutions Across Pakistan
@@ -255,7 +255,7 @@ export const SeoSolutionDetailPage: React.FC = () => {
                 }
                 className="px-6 py-3 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold transition-colors inline-flex items-center gap-2"
               >
-                Start 14-Day Free Trial <ArrowRight className="w-4 h-4" />
+                Get Started Free <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 to="/pricing"

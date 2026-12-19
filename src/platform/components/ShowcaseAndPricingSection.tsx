@@ -28,6 +28,7 @@ import { SafeImage } from '../../components/common/SafeImage';
 import { getConfiguredSocialLinks, SocialPlatformKey } from '../../utils/socialLinks';
 import { buildIndustryPublicPath, getIndustryMeta } from '../../config/industryConfig';
 import { trackSubscriptionSelection } from '../../utils/analytics';
+import { formatPublicPlanPriceLabel, sanitizePublicPlanDescription } from '../../utils/pricingDisplay';
 
 function renderPlatformSocialIcon(platform: SocialPlatformKey) {
   switch (platform) {
@@ -57,12 +58,12 @@ interface ShowcaseAndPricingSectionProps {
 
 export const PLATFORM_FAQ_ITEMS = [
   {
-    q: 'What is included in the 14-day Free Trial?',
-    a: 'New merchants automatically receive a 14-day Free Trial with PKR 0 upfront cost, covering product listings, category management, counter POS billing, customer records, and your dedicated public storefront.',
+    q: 'How do I get started with SB Khush?',
+    a: 'Register your business, choose your industry category, and set up your storefront, catalog, POS billing, or service listings. Contact us for current onboarding and pricing details.',
   },
   {
-    q: 'What happens to my store data when the trial expires?',
-    a: 'Your products, categories, customer Khata ledger, and order records remain safely preserved. Premium editing features pause while full access to billing and plan upgrades stays available.',
+    q: 'What happens to my store data if my plan changes?',
+    a: 'Your products, categories, customer Khata ledger, and order records remain safely preserved inside your workspace.',
   },
   {
     q: 'How do Pakistani customers pay on my online storefront?',
@@ -263,7 +264,7 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
                 <Link to="/register" className="hover:text-[#0F172A] transition-colors">
-                  Start 14-Day Free Trial
+                  Get Started Free
                 </Link>
               </li>
               <li>
@@ -452,10 +453,10 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                 Simple Plans That Scale With Your Store
               </h2>
               <p className="text-sm sm:text-base text-[#475569]">
-                Begin with a 14-day free trial or free starter tier, and upgrade only as your
-                catalog and team grow.{' '}
+                Compare plan capabilities and capacities, and contact our team for finalized pricing
+                as your catalog and team grow.{' '}
                 <Link to="/pricing" className="text-[#065F46] font-semibold hover:underline">
-                  Compare full pricing details
+                  Compare full plan details
                 </Link>
                 .
               </p>
@@ -549,21 +550,24 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                         )}
                       </div>
                       <p className="text-xs text-[#475569] leading-relaxed min-h-[36px]">
-                        {plan.description}
+                        {sanitizePublicPlanDescription(plan.description)}
                       </p>
                     </div>
 
                     <div className="pt-2 pb-4 border-b border-[#E2E8F0]">
-                      <span className="font-display text-3xl font-extrabold text-[#0F172A] tabular-nums">
-                        {price === 0 ? 'Rs. 0' : formatPKR(price)}
-                      </span>
-                      <span className="text-xs text-[#475569] ml-1.5">
-                        {price === 0
-                          ? plan.id === 'free-trial' || plan.slug === 'free-trial'
-                            ? `/ ${plan.durationDays || 14}-day free trial`
-                            : '/ forever'
-                          : `/${billingCycle === 'yearly' ? 'year' : 'month'}`}
-                      </span>
+                      {(() => {
+                        const display = formatPublicPlanPriceLabel(plan, billingCycle);
+                        return (
+                          <>
+                            <span className={`font-display ${display.isApproved ? 'text-3xl' : 'text-xl'} font-extrabold text-[#0F172A] tabular-nums block`}>
+                              {display.main}
+                            </span>
+                            <span className="text-xs text-[#475569]">
+                              {display.sub}
+                            </span>
+                          </>
+                        );
+                      })()}
                     </div>
 
                     <ul className="space-y-2.5 text-xs text-[#475569]">
