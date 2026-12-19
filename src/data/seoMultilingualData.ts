@@ -98,7 +98,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
       { title: 'Flexible Plans', desc: 'Explore SB Khush plans and contact us for current pricing details.' },
     ],
     ctaPrimary: 'Launch Your Storefront',
-    ctaSecondary: 'Explore All 20 Solutions',
+    ctaSecondary: 'Explore All Solutions',
     faqs: [
       {
         q: 'Can merchants switch between English, Urdu, and Roman Urdu?',

@@ -474,8 +474,16 @@ export const SuperAdminSeoLocationsPage: React.FC = () => {
                   </div>
                   <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                     <span className="text-slate-600">Search Console Meta Token</span>
-                    <span className="font-semibold text-slate-900">
-                      {globalSettings.gscVerificationToken ? 'Configured in Admin' : 'Not set'}
+                    <span className={`font-semibold ${
+                      globalSettings.gscVerificationToken || String((import.meta as any).env?.VITE_GSC_VERIFICATION || '').trim()
+                        ? 'text-emerald-800'
+                        : 'text-amber-700'
+                    }`}>
+                      {globalSettings.gscVerificationToken
+                        ? 'Configured (Admin)'
+                        : String((import.meta as any).env?.VITE_GSC_VERIFICATION || '').trim()
+                        ? 'Configured (Env)'
+                        : 'Not Configured'}
                     </span>
                   </div>
                   <div className="flex justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200">

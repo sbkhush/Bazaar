@@ -105,9 +105,13 @@ export const RegisterShopPage: React.FC = () => {
   const [accountType, setAccountType] = useState<AccountType>(() =>
     resolveInitialAccountType(searchParams)
   );
-  const [step, setStep] = useState<number>(() =>
-    resolveInitialAccountType(searchParams) === 'restaurant_owner' ? 2 : 1
-  );
+  const [step, setStep] = useState<number>(() => {
+    const initAcct = resolveInitialAccountType(searchParams);
+    const typeParam = searchParams.get('type');
+    if (initAcct === 'restaurant_owner') return 2;
+    if (typeParam === 'real_estate') return 2;
+    return 1;
+  });
 
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [platformSettings, setPlatformSettings] = useState<PlatformSettings | null>(null);
@@ -129,14 +133,23 @@ export const RegisterShopPage: React.FC = () => {
       setBusinessType('restaurant');
       setStep(2);
     } else if (next === 'merchant') {
-      if (businessType === 'restaurant') {
+      if (businessType === 'restaurant' || businessType === 'real_estate') {
         const typeParam = searchParams.get('type');
         setBusinessType(
-          isKnownBusinessType(typeParam) && typeParam !== 'restaurant' ? typeParam : 'general_store'
+          isKnownBusinessType(typeParam) && typeParam !== 'restaurant' && typeParam !== 'real_estate'
+            ? typeParam
+            : 'general_store'
         );
       }
       setStep(1);
     }
+  };
+
+  const handleSelectRealEstate = () => {
+    setAccountType('merchant');
+    setBusinessType('real_estate');
+    setError(null);
+    setStep(2);
   };
 
   // Step 3: Location
@@ -590,10 +603,12 @@ export const RegisterShopPage: React.FC = () => {
             </div>
           )}
 
-          {/* Step A: Account Type Selection (All 4 Types) */}
+          {/* Step A: Differentiated Account & Business Goal Selection */}
           <AccountTypeSelector
             selected={accountType}
+            selectedBusinessType={businessType}
             onSelect={handleSelectAccountType}
+            onSelectRealEstate={handleSelectRealEstate}
           />
 
           {/* Step B: Existing Account / Role Shortcuts */}
@@ -710,19 +725,24 @@ export const RegisterShopPage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#065F46]">
-                    {selectedAccountMeta.label} Onboarding
+                    {businessType === 'real_estate'
+                      ? 'Real Estate Agency Onboarding'
+                      : `${selectedAccountMeta.label} Onboarding`}
                   </p>
                   <p className="text-xs text-slate-500">
                     {accountType === 'restaurant_owner'
                       ? 'Restaurant Digital Ordering is pre-selected. Finish setup to launch your QR menu and tables.'
+                      : businessType === 'real_estate'
+                      ? 'Real Estate Agency is pre-selected. Finish setup to list properties, track buyer leads, and manage deals.'
                       : 'Complete the guided steps below to provision your store workspace.'}
                   </p>
                 </div>
-                {accountType === 'restaurant_owner' && (
+                {(accountType === 'restaurant_owner' || businessType === 'real_estate') && (
                   <button
                     type="button"
                     onClick={() => {
                       setAccountType('merchant');
+                      setBusinessType('general_store');
                       setStep(1);
                     }}
                     className="text-xs font-semibold text-[#065F46] hover:underline"

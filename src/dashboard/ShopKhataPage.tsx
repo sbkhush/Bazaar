@@ -141,7 +141,7 @@ export const ShopKhataPage: React.FC = () => {
                     type="button"
                     onClick={() => setSelectedCustomerId(c.id)}
                     className={`w-full text-left p-3.5 flex items-center justify-between gap-2 transition ${
-                      selectedCustomerId === c.id ? 'bg-emerald-50 border-l-4 border-[#065F46]' : 'hover:bg-slate-50'
+                      selectedCustomerId === c.id ? 'bg-emerald-50 ring-1 ring-inset ring-[#065F46]/30' : 'hover:bg-slate-50'
                     }`}
                   >
                     <div className="min-w-0">

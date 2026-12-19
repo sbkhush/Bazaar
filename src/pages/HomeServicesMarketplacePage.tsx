@@ -7,7 +7,6 @@ import {
   Briefcase,
   Building2,
   ChevronDown,
-  Clock,
   Filter,
   Loader2,
   MapPin,
@@ -40,7 +39,9 @@ import {
   queryPublicServiceProviders,
 } from '../services/homeServicesService';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
-import { BrandLogo } from '../components/common/BrandLogo';
+import { PublicNavbar } from '../platform/components/PublicNavbar';
+import { PlatformFooter } from '../platform/components/ShowcaseAndPricingSection';
+import { DEFAULT_PLATFORM_SETTINGS } from '../data/seedData';
 import { applySeoTagsToDocument } from '../components/common/DynamicSeoHead';
 import { buildHomeServicesMarketplaceSeoTags } from '../utils/seo';
 
@@ -221,59 +222,42 @@ export const HomeServicesMarketplacePage: React.FC = () => {
   ].filter(Boolean).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2">
-              <BrandLogo className="h-8 w-auto" />
-            </Link>
-            <span className="hidden h-5 w-px bg-slate-200 sm:inline-block" />
-            <Link
-              to="/services"
-              className="hidden items-center gap-1.5 text-sm font-semibold text-teal-700 sm:flex"
-            >
-              <Wrench className="h-4 w-4" />
-              Services Marketplace
-            </Link>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link
-              to="/login"
-              className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
-            >
-              Provider Login
-            </Link>
-            <Link
-              to="/register?accountType=service_provider"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800"
-            >
-              List Your Service
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
+      <PublicNavbar platformSettings={DEFAULT_PLATFORM_SETTINGS} />
 
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-teal-900/10 bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(20,184,166,0.22),_transparent_55%)]" />
-        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 sm:py-16">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-200">
+            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-teal-300">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Nationwide Verified Home &amp; Professional Services Across Pakistan
-            </div>
-            <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-5xl">
+              Verified Home &amp; Professional Services · Pakistan
+            </p>
+            <h1 className="mt-3 font-display text-3xl font-extrabold tracking-tight text-balance sm:text-5xl">
               {activeCategory
                 ? `${activeCategory.name} Across Pakistan`
                 : 'Book Trusted Local Professionals Near You'}
             </h1>
-            <p className="mt-3 max-w-2xl text-sm text-slate-300 sm:text-base">
+            <p className="mt-3 max-w-2xl text-sm text-slate-300 sm:text-base leading-relaxed">
               {activeCategory?.description ||
                 'Find plumbers, electricians, AC technicians, carpenters, cleaners, solar installers, CCTV experts, mechanics, tutors, and more across all provinces, cities, and towns of Pakistan.'}
             </p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Link
+                to="/register?accountType=service_provider"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-teal-400"
+              >
+                List Your Service
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/login"
+                className="inline-flex items-center rounded-lg border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/20"
+              >
+                Provider Sign In
+              </Link>
+            </div>
           </div>
 
           {/* Primary Search Bar */}
@@ -773,23 +757,7 @@ export const HomeServicesMarketplacePage: React.FC = () => {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="mt-12 border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:px-6">
-          <div className="flex items-center gap-2">
-            <Clock className="h-3.5 w-3.5" />
-            SB Khush Services Marketplace — Pakistan&apos;s multi-tenant business cloud
-          </div>
-          <div className="flex items-center gap-4">
-            <Link to="/" className="hover:text-teal-700">
-              SB Khush Home
-            </Link>
-            <Link to="/register?accountType=service_provider" className="font-semibold text-teal-700 hover:underline">
-              Become a Provider
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <PlatformFooter platformSettings={DEFAULT_PLATFORM_SETTINGS} />
     </div>
   );
 };

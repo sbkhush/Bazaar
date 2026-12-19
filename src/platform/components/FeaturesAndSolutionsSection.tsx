@@ -4,8 +4,11 @@ import {
   ArrowRight,
   BarChart3,
   Boxes,
+  Building2,
   CreditCard,
   Store,
+  UtensilsCrossed,
+  Wrench,
 } from 'lucide-react';
 import generalStoreImg from '../../assets/images/solution_general_store_1795085193366.webp';
 import cosmeticsStoreImg from '../../assets/images/solution_cosmetics_store_1795085193246.webp';
@@ -19,7 +22,7 @@ import barberSalonImg from '../../assets/images/solution_barber_salon_1797092963
 import specialtyRetailImg from '../../assets/images/solution_specialty_retail_1797093000000.webp';
 import { SafeImage } from '../../components/common/SafeImage';
 import { ALL_INDUSTRY_META } from '../../config/industryConfig';
-import { getPrimarySolutionSlugForBusinessType } from '../../data/seoSolutionsData';
+import { getPrimarySolutionSlugForBusinessType, SEO_SOLUTIONS } from '../../data/seoSolutionsData';
 
 type CatalogFilter = 'all' | 'retail' | 'health_beauty' | 'services';
 
@@ -510,7 +513,7 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="max-w-2xl space-y-3">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
-                12 Industry Blueprints
+                Multi-Industry Blueprints
               </p>
               <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A] text-balance">
                 Storefront &amp; Operations Tailored to Your Trade
@@ -519,7 +522,7 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
                 Select your category during registration to provision a dedicated storefront layout
                 and matching management dashboard, or explore our{' '}
                 <Link to="/solutions" className="text-[#065F46] font-semibold hover:underline">
-                  20 business solutions
+                  {SEO_SOLUTIONS.length} business solutions
                 </Link>{' '}
                 and{' '}
                 <Link to="/business-software" className="text-[#065F46] font-semibold hover:underline">
@@ -555,6 +558,69 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
                 );
               })}
             </div>
+          </div>
+
+          {/* Public Marketplaces & Dedicated Verticals */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Link
+              to="/services"
+              className="group flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#065F46]"
+            >
+              <div className="space-y-2">
+                <div className="w-10 h-10 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-base font-bold text-[#0F172A] group-hover:text-[#065F46]">
+                  Home &amp; Professional Services
+                </h3>
+                <p className="text-xs text-[#475569] leading-relaxed">
+                  Browse verified plumbers, electricians, AC technicians, solar installers &amp; more across Pakistan.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#065F46]">
+                Explore Services <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
+            </Link>
+
+            <Link
+              to="/properties"
+              className="group flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#065F46]"
+            >
+              <div className="space-y-2">
+                <div className="w-10 h-10 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-base font-bold text-[#0F172A] group-hover:text-[#065F46]">
+                  Real Estate &amp; Properties
+                </h3>
+                <p className="text-xs text-[#475569] leading-relaxed">
+                  Discover admin-approved houses, plots, apartments &amp; commercial listings from registered agencies.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#065F46]">
+                Browse Properties <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
+            </Link>
+
+            <Link
+              to="/register?accountType=restaurant_owner"
+              className="group flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#065F46]"
+            >
+              <div className="space-y-2">
+                <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                  <UtensilsCrossed className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-base font-bold text-[#0F172A] group-hover:text-[#065F46]">
+                  Restaurants &amp; QR Ordering
+                </h3>
+                <p className="text-xs text-[#475569] leading-relaxed">
+                  Launch table QR menus, kitchen tickets, pickup &amp; manual wallet checkout with proof uploads.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#065F46]">
+                Register Restaurant <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </span>
+            </Link>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

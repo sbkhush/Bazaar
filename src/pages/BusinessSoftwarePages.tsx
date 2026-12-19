@@ -447,7 +447,7 @@ export const BusinessSoftwareProvincePage: React.FC = () => {
                 to="/solutions"
                 className="px-5 py-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#065F46] text-sm font-semibold text-[#0F172A]"
               >
-                Browse All 20 Solutions
+                Browse All Solutions
               </Link>
             </div>
           </section>

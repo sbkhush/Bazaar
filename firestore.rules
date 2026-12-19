@@ -168,7 +168,8 @@ service cloud.firestore {
             'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
             'privacy-policy', 'terms-and-conditions', 'contact',
             'salesman', 'sales-manager', 'referral', 'r',
-            'services', 'service-provider'
+            'services', 'service-provider',
+            'properties', 'property', 'agency'
           ]);
       }
 
@@ -522,7 +523,8 @@ service cloud.firestore {
           'platform', 'pricing', 'about', 'faq', 'terms', 'privacy',
           'privacy-policy', 'terms-and-conditions', 'contact',
           'salesman', 'sales-manager', 'referral', 'r',
-          'services', 'service-provider'
+          'services', 'service-provider',
+          'properties', 'property', 'agency'
         ]) && (
         isSuperAdmin() || (
           incoming().ownerId == request.auth.uid &&
@@ -2430,9 +2432,24 @@ service cloud.firestore {
     match /publicProperties/{propertyId} {
       allow get: if isValidId(propertyId) && resource.data.status in ['published', 'under_offer', 'sold', 'rented'];
       allow list: if resource.data.status in ['published', 'under_offer', 'sold', 'rented'];
-      allow create, update: if isValidId(propertyId) && (
+      allow create: if isValidId(propertyId) && (
         isSuperAdmin() ||
         (isSignedIn() && 'shopId' in incoming() && isShopAdmin(incoming().shopId) &&
+         exists(/databases/$(database)/documents/shops/$(incoming().shopId)/realEstateProperties/$(propertyId)) &&
+         get(/databases/$(database)/documents/shops/$(incoming().shopId)/realEstateProperties/$(propertyId)).data.moderationStatus == 'approved' &&
+         !('privateOwnerName' in incoming()) &&
+         !('privateOwnerPhone' in incoming()) &&
+         !('privateCommissionPercent' in incoming()) &&
+         !('privateInternalNotes' in incoming()) &&
+         incoming().price is number && incoming().price >= 0 &&
+         incoming().title is string && incoming().title.size() >= 3 && incoming().title.size() <= 180)
+      );
+      allow update: if isValidId(propertyId) && (
+        isSuperAdmin() ||
+        (isSignedIn() && isShopAdmin(existing().shopId) &&
+         incoming().shopId == existing().shopId &&
+         exists(/databases/$(database)/documents/shops/$(existing().shopId)/realEstateProperties/$(propertyId)) &&
+         get(/databases/$(database)/documents/shops/$(existing().shopId)/realEstateProperties/$(propertyId)).data.moderationStatus == 'approved' &&
          !('privateOwnerName' in incoming()) &&
          !('privateOwnerPhone' in incoming()) &&
          !('privateCommissionPercent' in incoming()) &&
@@ -2476,7 +2493,16 @@ service cloud.firestore {
         incoming().shopId == shopId &&
         incoming().customerName is string && incoming().customerName.size() >= 2 && incoming().customerName.size() <= 120 &&
         incoming().customerPhone is string && incoming().customerPhone.size() >= 7 && incoming().customerPhone.size() <= 30 &&
-        incoming().stage in ['new', 'contacted', 'interested', 'site_visit_scheduled', 'negotiation', 'deal_closed', 'deal_lost'];
+        (
+          incoming().stage in ['new', 'site_visit_scheduled'] ||
+          (
+            (isSuperAdmin() || isShopAdmin(shopId) || (
+              isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
+              get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('status', '') == 'active'
+            )) &&
+            incoming().stage in ['contacted', 'interested', 'negotiation', 'deal_closed', 'deal_lost']
+          )
+        );
       allow update, delete: if isValidId(shopId) && isValidId(leadId) && (
         isSuperAdmin() || isShopAdmin(shopId) || (
           isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&

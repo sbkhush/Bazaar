@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PlatformSettings } from '../../types';
 import { BRAND } from '../../config/brand';
@@ -15,19 +15,33 @@ interface NavLinkItem {
   fallbackLabel: string;
 }
 
-const PUBLIC_NAV_LINKS: NavLinkItem[] = [
-  { to: '/features', labelKey: 'nav.features', fallbackLabel: 'Features' },
+const PRIMARY_NAV_LINKS: NavLinkItem[] = [
   { to: '/solutions', fallbackLabel: 'Solutions' },
-  { to: '/business-software', fallbackLabel: 'All Pakistan' },
-  { to: '/guides', fallbackLabel: 'Guides' },
+  { to: '/services', fallbackLabel: 'Services' },
+  { to: '/properties', fallbackLabel: 'Properties' },
   { to: '/pricing', labelKey: 'nav.pricing', fallbackLabel: 'Pricing' },
   { to: '/contact', labelKey: 'nav.contact', fallbackLabel: 'Contact' },
 ];
 
+const RESOURCES_DROPDOWN_LINKS: NavLinkItem[] = [
+  { to: '/features', labelKey: 'nav.features', fallbackLabel: 'Features' },
+  { to: '/business-software', fallbackLabel: 'All Pakistan Directory' },
+  { to: '/guides', fallbackLabel: 'Merchant Guides' },
+  { to: '/about', labelKey: 'nav.about', fallbackLabel: 'About SB Khush' },
+  { to: '/faq', labelKey: 'nav.faq', fallbackLabel: 'FAQ' },
+];
+
 const MOBILE_NAV_LINKS: NavLinkItem[] = [
-  ...PUBLIC_NAV_LINKS,
+  { to: '/services', fallbackLabel: 'Services Marketplace' },
+  { to: '/properties', fallbackLabel: 'Properties Marketplace' },
+  { to: '/solutions', fallbackLabel: 'Solutions' },
+  { to: '/features', labelKey: 'nav.features', fallbackLabel: 'Features' },
+  { to: '/pricing', labelKey: 'nav.pricing', fallbackLabel: 'Pricing' },
+  { to: '/business-software', fallbackLabel: 'All Pakistan' },
+  { to: '/guides', fallbackLabel: 'Guides' },
   { to: '/about', labelKey: 'nav.about', fallbackLabel: 'About' },
   { to: '/faq', labelKey: 'nav.faq', fallbackLabel: 'FAQ' },
+  { to: '/contact', labelKey: 'nav.contact', fallbackLabel: 'Contact' },
   { to: '/ur', fallbackLabel: 'اردو' },
   { to: '/roman-urdu', fallbackLabel: 'Roman Urdu' },
 ];
@@ -40,6 +54,8 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
   const { t, isRtl } = useLanguage();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const brandName = (platformSettings?.platformName || BRAND.name).trim();
   const brandLogoUrl = platformSettings?.logoUrl || '';
 
@@ -54,7 +70,26 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
 
   useEffect(() => {
     setMobileOpen(false);
+    setResourcesOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!resourcesOpen) return;
+    const onClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setResourcesOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setResourcesOpen(false);
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [resourcesOpen]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -71,6 +106,10 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileOpen]);
+
+  const isResourceActive = RESOURCES_DROPDOWN_LINKS.some(
+    (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
+  );
 
   return (
     <>
@@ -109,8 +148,8 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
           </Link>
 
           {/* Center Zone: Crawlable Single-Line SEO Navigation Links */}
-          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6">
-            {PUBLIC_NAV_LINKS.map((item) => {
+          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-5 xl:gap-6">
+            {PRIMARY_NAV_LINKS.map((item) => {
               const isActive =
                 location.pathname === item.to ||
                 (item.to !== '/' && location.pathname.startsWith(`${item.to}/`));
@@ -127,6 +166,59 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                 </Link>
               );
             })}
+
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => setResourcesOpen((v) => !v)}
+                aria-expanded={resourcesOpen}
+                aria-haspopup="menu"
+                className={`inline-flex items-center gap-1 text-sm font-medium transition-colors py-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                  isResourceActive || resourcesOpen
+                    ? 'text-[#065F46] font-semibold'
+                    : 'text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                Resources
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${resourcesOpen ? 'rotate-180' : ''}`} />
+              </button>
+              <AnimatePresence>
+                {resourcesOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 4 }}
+                    transition={{ duration: 0.14 }}
+                    role="menu"
+                    className="absolute right-0 mt-1.5 w-56 rounded-xl border border-[#E2E8F0] bg-white p-1.5 shadow-lg z-50"
+                  >
+                    {RESOURCES_DROPDOWN_LINKS.map((item) => {
+                      const active =
+                        location.pathname === item.to ||
+                        (item.to !== '/' && location.pathname.startsWith(`${item.to}/`));
+                      const label = item.labelKey
+                        ? t(item.labelKey, undefined, item.fallbackLabel)
+                        : item.fallbackLabel;
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          role="menuitem"
+                          onClick={() => setResourcesOpen(false)}
+                          className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
+                            active
+                              ? 'bg-emerald-50 text-[#065F46] font-semibold'
+                              : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
+                          }`}
+                        >
+                          {label}
+                        </Link>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </nav>
 
           {/* Right Zone: Language Switcher + Primary Action + Mobile Trigger */}

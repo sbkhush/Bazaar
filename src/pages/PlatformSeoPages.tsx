@@ -560,11 +560,12 @@ export const PlatformAboutPage: React.FC = () => {
             <section className="bg-white border border-[#E2E8F0] rounded-xl p-6 space-y-2.5">
               <Globe className="w-5 h-5 text-[#065F46]" />
               <h2 className="font-display text-base font-bold text-[#0F172A]">
-                12 Industry Blueprints
+                Multi-Industry Blueprints
               </h2>
               <p className="text-sm text-[#475569] leading-relaxed">
-                Tailored dashboards and public storefronts support grocery, clothing, cosmetics,
-                electronics, pharmacy, dairy delivery, gyms, clinics, car washes, showrooms, and salons.
+                Tailored dashboards and public storefronts support retail, wholesale, restaurants,
+                home &amp; professional services, real estate agencies, dairy delivery, gyms,
+                clinics, car washes, showrooms, and salons.
               </p>
             </section>
           </div>

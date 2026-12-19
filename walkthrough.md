@@ -1,19 +1,35 @@
+# SB Khush Platform Audit & Redesign Walkthrough
+
+## Changes Applied
+- **Fixed `/services` and `/properties` visibility & deep-link routing**:
+  - Added `'services'`, `'service-provider'`, `'properties'`, `'property'`, and `'agency'` to `knownAppRoots` in `public/404.html`.
+  - Updated `src/platform/components/PublicNavbar.tsx` to surface **Services** and **Properties** prominently alongside **Solutions**, **Pricing**, **Contact**, and a keyboard-accessible **Resources** dropdown (`Features`, `All Pakistan Directory`, `Merchant Guides`, `About SB Khush`, `FAQ`).
+  - Updated `PlatformFooter` (`src/platform/components/ShowcaseAndPricingSection.tsx`) with `/services`, `/properties`, `/register?accountType=service_provider`, and dynamic `SEO_SOLUTIONS.length`.
+  - Unified `src/pages/HomeServicesMarketplacePage.tsx` with `PublicNavbar` and `PlatformFooter`.
+  - Added direct marketplace spotlight cards for **Home & Professional Services** (`/services`), **Real Estate & Properties** (`/properties`), and **Restaurants & QR Ordering** (`/register?accountType=restaurant_owner`) in `src/platform/components/FeaturesAndSolutionsSection.tsx`.
+- **Removed stale solution & industry counts**:
+  - Replaced `All 20 Solutions`, `20 business solutions`, `Browse All 20 Solutions`, `Explore All 20 Solutions`, and `12 Industry Blueprints` across homepage, footer, About page, location pages, and multilingual copy.
+- **Differentiated `/register` onboarding**:
+  - Updated `src/components/onboarding/AccountTypeSelector.tsx` to ask *"How do you want to use SB Khush?"* with five visually distinct cards (**Sell Products / Run a Shop**, **Offer Services / Get Bookings**, **Real Estate / Property Business**, **Restaurant / Food Business**, and **Shop & Book as a Customer**).
+  - Kept existing `ACCOUNT_TYPE_IDS`, `BusinessType` IDs, and centralized `/register` architecture unchanged.
+- **Admin & Dashboard polish**:
+  - Updated `SuperAdminSeoLocationsPage.tsx` to report `Configured (Admin)`, `Configured (Env)`, or `Not Configured` for Google Search Console verification.
+  - Updated `SuperAdminDashboardPage.tsx` subtitle to reflect all supported verticals.
+  - Replaced the thick left border highlight in `ShopKhataPage.tsx` with a subtle inset ring and emerald tint.
+- **Regression tests**:
+  - Added `tests/platformAuditRegression.test.ts` (6 tests) covering routing fallbacks, navigation/footer links, stale copy removal, onboarding differentiation, security rule hardening, and GSC status display.
+
 # Security Summary
+Three access-control and data-integrity gaps were identified and tightened in `firestore.rules`:
+1. **Unmoderated / cross-agency writes to public property listings**: Previously, a shop admin could write directly to `/publicProperties/{propertyId}` without verifying that the matching private listing had been approved by Super Admin or that an updated listing already belonged to their shop. Rules now require both `moderationStatus == 'approved'` on the private listing and `existing().shopId == incoming().shopId` ownership on updates.
+2. **Public property inquiry stage forgery**: Anonymous visitors submitting inquiries to `/shops/{shopId}/realEstateLeads/{leadId}` could previously supply arbitrary pipeline stages such as `deal_closed`. Non-staff creation is now restricted to `new` and `site_visit_scheduled` (matching `submitPublicPropertyInquiry`).
+3. **Missing reserved route slugs**: `'properties'`, `'property'`, and `'agency'` were missing from both reserved slug lists in `firestore.rules` (leaving them claimable as tenant slugs). They are now reserved in both `shop_slugs` and `shops` create validation.
 
-A full security review of SB Khush's Firebase Firestore rules, Cloud Storage rules, Cloud Functions, and Express backend endpoints was completed without touching production data or deploying any live changes. All patched files, automated tests, and the full audit report are saved in the separate `security-audit-fixes/` directory.
-
-The audit uncovered seven concrete security gaps across rules and backend routes:
-- Low-privilege store staff (`isShopMember`) could update master store settings (`shops/{shopId}`), read private checkout receipts, read private store settings, read orders/patients/private vehicle pricing without matching permissions, and delete customer inquiries or notifications.
-- Existing Firebase Storage rules allowed overwriting uploaded payment receipts and expense slips via `uploadBytes` (because Storage treats uploads to existing paths as `create` unless `resource == null` is enforced), and permitted unauthenticated guest uploads directly to Storage.
-- Inactive/draft coupons were readable by direct document ID lookup (`allow get: if isValidId(couponId)`), and unauthenticated visitors could create fake order notifications, unlinked tracking records, or orders on suspended stores.
-- Any signed-in customer could write fabricated entries into `platform_activity_logs` and `salesAuditLogs` / `salesNotifications`.
-- Cloud Functions trusted potentially stale `super_admin` token claims without checking live disabled/admin status, omitted refresh token revocation when privileges were revoked, accepted unvalidated document IDs, and used wildcard `'*'` CORS headers.
-- Express backend routes silently fell back to `'bazaarpk'` when given invalid `shopId` inputs, trusted unverified `userId` in `/api/orders/create` without checking the Bearer token, used a predictable fallback CNIC HMAC secret in production, and prioritized client-supplied `ownerEmail` over verified token email in referral recording.
+Note: `npm audit --omit=dev` could not run because the repository does not contain a `package-lock.json`.
 
 ## PoC Verification
-
-Every security rule scenario was tested against live local Firebase Auth, Firestore, and Storage emulators using `@firebase/rules-unit-testing`:
-
-- **Baseline (original rules):** `14 PASSED, 7 FAILED` out of 21 tests — empirically reproducing draft coupon leaks, unauthenticated Storage uploads, cashier overwrite of shop master name, customer log spoofing, suspended-shop order creation, and unauthorized cashier access to private payment receipts.
-- **Hardened rules (`security-audit-fixes/`):** `21 PASSED, 0 FAILED` out of 21 tests (with allowed and denied operations verified separately across unauthenticated users, Customer A/B, Shop A/B, Cashier vs. Order Manager vs. Shop Admin vs. Shop Owner, Sales Manager, Salesman, Referral Partner, and Super Admin).
-- **Server & Cloud Functions verification:** `7 PASSED, 0 FAILED` out of 7 tests confirming strict `shopId` rejection, Bearer token checks on customer orders, fail-closed production HMAC configuration, live admin checks, token revocation on demotion, and CORS allowlist enforcement.
+- **Static rule assertions**: Verified via `tests/platformAuditRegression.test.ts` (`21/21` test files, `240/240` tests passing) that:
+  - Both reserved slug lists include `'properties', 'property', 'agency'`.
+  - `publicProperties` create/update rules enforce `moderationStatus == 'approved'`, `isShopAdmin(existing().shopId)`, and `incoming().shopId == existing().shopId`.
+  - `realEstateLeads` anonymous create rules restrict `stage` to `['new', 'site_visit_scheduled']`.
+- **Live Firebase rule deployment**: **NOT TESTED / PENDING USER DEPLOYMENT** — updated `firestore.rules` was not auto-deployed to production Firebase. Deploy manually with `firebase deploy --only firestore:rules` after reviewing.

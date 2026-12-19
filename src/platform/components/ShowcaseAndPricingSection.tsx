@@ -27,6 +27,7 @@ import { BrandLogo } from '../../components/common/BrandLogo';
 import { SafeImage } from '../../components/common/SafeImage';
 import { getConfiguredSocialLinks, SocialPlatformKey } from '../../utils/socialLinks';
 import { buildIndustryPublicPath, getIndustryMeta } from '../../config/industryConfig';
+import { SEO_SOLUTIONS } from '../../data/seoSolutionsData';
 import { trackSubscriptionSelection } from '../../utils/analytics';
 import { formatPublicPlanPriceLabel, sanitizePublicPlanDescription } from '../../utils/pricingDisplay';
 
@@ -198,17 +199,22 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
                 <Link to="/solutions" className="hover:text-[#0F172A] transition-colors font-semibold text-[#065F46]">
-                  All 20 Solutions
+                  All {SEO_SOLUTIONS.length} Solutions
+                </Link>
+              </li>
+              <li>
+                <Link to="/services" className="hover:text-[#0F172A] transition-colors">
+                  Services Marketplace
+                </Link>
+              </li>
+              <li>
+                <Link to="/properties" className="hover:text-[#0F172A] transition-colors">
+                  Properties Marketplace
                 </Link>
               </li>
               <li>
                 <Link to="/solutions/online-store-builder-pakistan" className="hover:text-[#0F172A] transition-colors">
                   Online Store Builder
-                </Link>
-              </li>
-              <li>
-                <Link to="/solutions/digital-dukaan-pakistan" className="hover:text-[#0F172A] transition-colors">
-                  Digital Dukaan Pakistan
                 </Link>
               </li>
               <li>
@@ -265,6 +271,11 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
               <li>
                 <Link to="/register" className="hover:text-[#0F172A] transition-colors">
                   Get Started Free
+                </Link>
+              </li>
+              <li>
+                <Link to="/register?accountType=service_provider" className="hover:text-[#0F172A] transition-colors">
+                  Become a Service Provider
                 </Link>
               </li>
               <li>

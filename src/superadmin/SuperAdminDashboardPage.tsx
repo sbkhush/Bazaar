@@ -98,7 +98,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
         <div>
           <h2 className="text-xl font-extrabold text-slate-900">SaaS Platform Overview</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Live multi-industry metrics across retail stores, gyms, clinics, car washes &amp; car showrooms.
+            Live multi-industry metrics across retail, wholesale, restaurants, home services, real estate, gyms, clinics &amp; automotive.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
