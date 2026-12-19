@@ -32,6 +32,7 @@ import { WhatsAppButton } from './components/common/WhatsAppButton';
 import { DynamicSeoHead } from './components/common/DynamicSeoHead';
 import { isNoIndexPath } from './utils/seoRoutes';
 import { trackPageView } from './utils/analytics';
+import { usePublicWebMcpTools } from './utils/webmcp';
 import { DEFAULT_SHOP_ID } from './data/seedData';
 import { getIndustryGroup, getIndustryMeta } from './config/industryConfig';
 import { getStorefrontTheme, resolveThemeColors } from './config/storefrontThemes';
@@ -58,6 +59,11 @@ const RouteLoader: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
     </p>
   </div>
 );
+
+const WebMcpRegistrar: React.FC = () => {
+  usePublicWebMcpTools();
+  return null;
+};
 
 const RouteSeoAndAnalyticsBridge: React.FC = () => {
   const location = useLocation();
@@ -567,6 +573,7 @@ export default function App() {
         <AuthProvider>
           <ToastProvider>
           <BrowserRouter basename={basename}>
+            <WebMcpRegistrar />
             <RouteSeoAndAnalyticsBridge />
             <PWAStatusBanner />
             <React.Suspense fallback={<RouteLoader />}>

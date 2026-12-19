@@ -353,6 +353,8 @@ export function buildPlatformSeoTags(
       '@type': 'Organization',
       '@id': `${baseUrl}/#organization`,
       name: siteName,
+      alternateName: BRAND.legalName,
+      description: clampText(defaultDesc, 220),
       url: `${baseUrl}/`,
       logo: {
         '@type': 'ImageObject',
@@ -366,6 +368,7 @@ export function buildPlatformSeoTags(
         contactType: 'customer support',
         email: supportEmail,
         telephone: safePhone,
+        areaServed: 'PK',
         availableLanguage: ['English', 'Urdu'],
       },
     },
@@ -502,12 +505,7 @@ export function buildPlatformSeoTags(
           description: clampText(description, 220),
           inLanguage,
           publisher: {
-            '@type': 'Organization',
-            name: siteName,
-            url: `${baseUrl}/`,
-            email: supportEmail,
-            telephone: safePhone,
-            sameAs: sameAs.length > 0 ? sameAs : undefined,
+            '@id': `${baseUrl}/#organization`,
           },
           offers: softwareOffers.length > 0 ? softwareOffers : undefined,
         }),
@@ -562,6 +560,7 @@ export function buildHomeServicesMarketplaceSeoTags(params: {
               areaServed: { '@type': 'Country', name: 'Pakistan' },
               provider: {
                 '@type': 'Organization',
+                '@id': 'https://sbkhush.com/#organization',
                 name: BRAND.name,
                 url: 'https://sbkhush.com/',
               },

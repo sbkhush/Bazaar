@@ -529,15 +529,20 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(linkHeader).toContain('<https://sbkhush.com/features>; rel="alternate"; type="text/markdown"');
   });
 
-  it('registers read-only WebMCP tools via document.modelContext and falls back cleanly on unsupported browsers', async () => {
+  it('registers read-only WebMCP tools via document.modelContext (with navigator fallback) and falls back cleanly on unsupported browsers', async () => {
     const webmcpSrc = fs.readFileSync(path.join(ROOT, 'src/utils/webmcp.ts'), 'utf-8');
-    expect(webmcpSrc).toContain('document');
-    expect(webmcpSrc).not.toContain('navigator.modelContext');
+    expect(webmcpSrc).toContain('document.modelContext');
+    expect(webmcpSrc).toContain('navigator.modelContext');
+    expect(webmcpSrc).toContain('waitForToolsUntil');
 
     // Unsupported environment (Node / non-WebMCP browser)
     expect(isWebMcpSupported()).toBe(false);
     const fallbackResult = await registerPublicWebMcpTools();
-    expect(fallbackResult).toEqual({ supported: false, registeredTools: [] });
+    expect(fallbackResult).toEqual({
+      supported: false,
+      surface: 'unsupported',
+      registeredTools: [],
+    });
 
     // Mocked modern document.modelContext browser support
     const registered: any[] = [];
@@ -553,11 +558,12 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
       expect(isWebMcpSupported()).toBe(true);
       const res = await registerPublicWebMcpTools();
       expect(res.supported).toBe(true);
+      expect(res.surface).toBe('document.modelContext');
       expect(res.registeredTools).toEqual([...PUBLIC_WEBMCP_TOOL_NAMES]);
       expect(registered.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
       expect(registered.every((t) => t.annotations?.consequentialHint === false)).toBe(true);
 
-      const pricingTool = registered.find((t) => t.name === 'sbkhush_get_pricing_plans');
+      const pricingTool = registered.find((t) => t.name === 'get_sbkhush_pricing');
       const pricingPayload = await pricingTool.execute({ billingCycle: 'monthly' });
       expect(pricingPayload.currency).toBe('PKR');
       expect(pricingPayload.plans.length).toBeGreaterThanOrEqual(1);

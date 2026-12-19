@@ -4,6 +4,7 @@ import { ALL_INDUSTRY_META } from '../config/industryConfig';
 import { PlatformSettings, SubscriptionPlan } from '../types';
 import { getConfiguredSocialLinks } from './socialLinks';
 import { normalizePathname } from './seoRoutes';
+import { formatPublicPlanPriceLabel, sanitizePublicPlanDescription } from './pricingDisplay';
 
 import { getSeoSolutionBySlug, SEO_SOLUTIONS } from '../data/seoSolutionsData';
 import { getSeoCityBySlug, SEO_CITIES } from '../data/seoCitiesData';
@@ -238,17 +239,15 @@ export function renderPublicPageMarkdown(
     case '/pricing': {
       const planLines = activePlans.map((p) => {
         const productCap = p.maxProducts === -1 ? 'Unlimited active products' : `Up to ${p.maxProducts} active products`;
-        const pricingLine =
-          p.id === 'free-trial' || p.slug === 'free-trial'
-            ? 'Trial available — contact us for current onboarding terms'
-            : p.monthlyPrice === 0
-              ? 'Free starter tier'
-              : 'Contact Us for Pricing';
+        const priceInfo = formatPublicPlanPriceLabel(p, 'monthly');
+        const pricingLine = priceInfo.isApproved
+          ? `${priceInfo.main}${priceInfo.sub ? ` (${priceInfo.sub})` : ''}`
+          : `${priceInfo.main} — ${priceInfo.sub}`;
         return [
           `### ${p.name}`,
           `- **Pricing**: ${pricingLine}`,
           `- **Capacity**: ${productCap}, ${p.maxStorageMB} MB storage, up to ${p.maxStaff} team member(s)`,
-          `- **Summary**: ${p.description}`,
+          `- **Summary**: ${sanitizePublicPlanDescription(p.description)}`,
         ].join('\n');
       });
 
@@ -349,11 +348,11 @@ export function renderPublicPageMarkdown(
 
     case '/solutions': {
       return [
-        `# ${brandName} Solutions – 20 Industry & Commerce Workflows Across Pakistan`,
+        `# ${brandName} Solutions – ${SEO_SOLUTIONS.length} Industry & Commerce Workflows Across Pakistan`,
         '',
         'Choose your retail or service business category for tailored storefront, POS, Khata, and inventory workflows.',
         '',
-        '## All 20 Solution Pages',
+        `## All ${SEO_SOLUTIONS.length} Solution Pages`,
         ...SEO_SOLUTIONS.map((s) => `- [${s.h1}](https://sbkhush.com/solutions/${s.slug}) — ${s.heroSummary}`),
         '',
         footerMarkdown,
