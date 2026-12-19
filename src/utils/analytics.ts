@@ -9,10 +9,12 @@ declare global {
   interface Window {
     dataLayer?: unknown[];
     gtag?: (...args: any[]) => void;
+    google_tag_manager?: Record<string, unknown>;
   }
 }
 
 export const DEFAULT_GA_MEASUREMENT_ID = 'G-GQQ2HEMF7C';
+export const DEFAULT_GTM_CONTAINER_ID = 'GTM-NDBR6WDF';
 const VALID_GA4_ID_PATTERN = /^G-[A-Z0-9]{4,20}$/i;
 const VALID_GTM_ID_PATTERN = /^GTM-[A-Z0-9]{4,12}$/i;
 let gaInitialized = false;
@@ -35,8 +37,11 @@ export function getGtmContainerId(): string {
     typeof import.meta !== 'undefined' && (import.meta as any).env
       ? String((import.meta as any).env.VITE_GTM_ID || '').trim()
       : '';
-  if (!raw || /^(disabled|off|none|false)$/i.test(raw)) return '';
-  return VALID_GTM_ID_PATTERN.test(raw) ? raw : '';
+  if (raw) {
+    if (/^(disabled|off|none|false)$/i.test(raw)) return '';
+    return VALID_GTM_ID_PATTERN.test(raw) ? raw : '';
+  }
+  return DEFAULT_GTM_CONTAINER_ID;
 }
 
 function isDoNotTrackEnabled(): boolean {
@@ -48,24 +53,62 @@ function isDoNotTrackEnabled(): boolean {
   return dnt === '1' || dnt === 'yes';
 }
 
+function hasExistingGtmInstallation(containerId: string): boolean {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+  if (document.getElementById('sbkhush-gtm-script')) return true;
+
+  const scripts = document.querySelectorAll('script[src*="googletagmanager.com/gtm.js"]');
+  for (let i = 0; i < scripts.length; i += 1) {
+    const src = scripts[i].getAttribute('src') || '';
+    if (src.includes(`id=${containerId}`) || src.includes(`id=${encodeURIComponent(containerId)}`)) {
+      return true;
+    }
+  }
+
+  if (window.google_tag_manager && window.google_tag_manager[containerId]) {
+    return true;
+  }
+
+  return false;
+}
+
+function hasGtmStartEvent(): boolean {
+  if (typeof window === 'undefined' || !Array.isArray(window.dataLayer)) return false;
+  return window.dataLayer.some(
+    (entry) =>
+      entry !== null &&
+      typeof entry === 'object' &&
+      !Array.isArray(entry) &&
+      ('gtm.start' in (entry as Record<string, unknown>))
+  );
+}
+
 export function initGtm(overrideContainerId?: string): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
   if (gtmInitialized) return true;
-  if (isDoNotTrackEnabled()) return false;
 
   const candidate = (overrideContainerId || getGtmContainerId()).trim();
   if (!candidate || !VALID_GTM_ID_PATTERN.test(candidate)) return false;
 
-  window.dataLayer = window.dataLayer || [];
-  window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
-
-  if (!document.getElementById('sbkhush-gtm-script')) {
-    const script = document.createElement('script');
-    script.id = 'sbkhush-gtm-script';
-    script.async = true;
-    script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(candidate)}`;
-    document.head.appendChild(script);
+  // If the official static HTML snippet in index.html already loaded GTM,
+  // mark initialized and never inject a duplicate script or gtm.start push.
+  if (hasExistingGtmInstallation(candidate)) {
+    gtmInitialized = true;
+    return true;
   }
+
+  if (isDoNotTrackEnabled()) return false;
+
+  window.dataLayer = window.dataLayer || [];
+  if (!hasGtmStartEvent()) {
+    window.dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+  }
+
+  const script = document.createElement('script');
+  script.id = 'sbkhush-gtm-script';
+  script.async = true;
+  script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(candidate)}`;
+  document.head.appendChild(script);
 
   gtmInitialized = true;
   return true;
@@ -73,20 +116,23 @@ export function initGtm(overrideContainerId?: string): boolean {
 
 export function initAnalytics(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-  if (isDoNotTrackEnabled()) return false;
 
-  // Optionally initialize GTM when explicitly configured via VITE_GTM_ID
+  // Detect/guard the global GTM container without duplicating index.html installation
   initGtm();
 
+  if (isDoNotTrackEnabled()) return false;
   if (gaInitialized) return true;
 
   const measurementId = getMeasurementId();
   if (!measurementId) return false;
 
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag(...args: any[]) {
-    window.dataLayer!.push(args);
-  };
+  if (typeof window.gtag !== 'function') {
+    window.gtag = function gtag() {
+      // Push official Arguments object expected by gtag.js and GTM
+      window.dataLayer!.push(arguments);
+    };
+  }
 
   window.gtag('js', new Date());
   window.gtag('config', measurementId, {
@@ -94,7 +140,13 @@ export function initAnalytics(): boolean {
     send_page_view: false,
   });
 
-  if (!document.getElementById('sbkhush-ga4-script')) {
+  const existingGaScript =
+    document.getElementById('sbkhush-ga4-script') ||
+    document.querySelector(
+      `script[src*="googletagmanager.com/gtag/js"][src*="${measurementId}"]`
+    );
+
+  if (!existingGaScript) {
     const script = document.createElement('script');
     script.id = 'sbkhush-ga4-script';
     script.async = true;

@@ -20,6 +20,7 @@ import {
   registerPublicWebMcpTools,
 } from '../src/utils/webmcp';
 import {
+  getGtmContainerId,
   getMeasurementId,
   initAnalytics,
   trackBeginCheckout,
@@ -412,6 +413,7 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
 
   it('handles GA4 analytics initialization and non-PII event helpers safely with G-GQQ2HEMF7C', () => {
     expect(getMeasurementId()).toBe('G-GQQ2HEMF7C');
+    expect(getGtmContainerId()).toBe('GTM-NDBR6WDF');
     expect(initAnalytics()).toBe(false); // SSR/Node safe when window is undefined
     expect(() => trackSignUp({ method: 'email', businessType: 'general_store', planId: 'free-trial' })).not.toThrow();
     expect(() => trackLogin({ method: 'google', portal: 'merchant' })).not.toThrow();
@@ -429,6 +431,46 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
       })
     ).not.toThrow();
     expect(() => trackContactSubmission({ scope: 'platform' })).not.toThrow();
+  });
+
+  it('installs exactly one official Google Tag Manager container (GTM-NDBR6WDF) in index.html and preserves it on prerendered routes', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf-8');
+    const headMatch = html.match(/<head>([\s\S]*?)<\/head>/i);
+    const bodyMatch = html.match(/<body>([\s\S]*?)<\/body>/i);
+    expect(headMatch).toBeTruthy();
+    expect(bodyMatch).toBeTruthy();
+
+    // Head snippet present exactly once with dataLayer init and exact container ID
+    const headGtmMatches = headMatch![1].match(/googletagmanager\.com\/gtm\.js/g) || [];
+    expect(headGtmMatches).toHaveLength(1);
+    expect(headMatch![1]).toContain("'GTM-NDBR6WDF'");
+    expect(headMatch![1]).toContain("w[l]=w[l]||[];w[l].push({'gtm.start':");
+
+    // Official noscript iframe immediately after opening <body> tag
+    expect(bodyMatch![1].trimStart()).toMatch(
+      /^<!-- Google Tag Manager \(noscript\) -->\s*<noscript><iframe src="https:\/\/www\.googletagmanager\.com\/ns\.html\?id=GTM-NDBR6WDF"/
+    );
+    const noscriptGtmMatches = bodyMatch![1].match(/googletagmanager\.com\/ns\.html\?id=GTM-NDBR6WDF/g) || [];
+    expect(noscriptGtmMatches).toHaveLength(1);
+
+    // Total GTM references strictly 2 (1 head script + 1 body noscript iframe)
+    expect((html.match(/GTM-NDBR6WDF/g) || [])).toHaveLength(2);
+
+    // Prerendered static route preserves exact single GTM installation
+    const pricingHtml = applyStaticSeoHtmlMutations(html, '/pricing', false);
+    expect((pricingHtml.match(/googletagmanager\.com\/gtm\.js/g) || [])).toHaveLength(1);
+    expect((pricingHtml.match(/googletagmanager\.com\/ns\.html\?id=GTM-NDBR6WDF/g) || [])).toHaveLength(1);
+    expect((pricingHtml.match(/GTM-NDBR6WDF/g) || [])).toHaveLength(2);
+
+    // Private/noindex route also retains global GTM container (no duplicate)
+    const privateHtml = applyStaticSeoHtmlMutations(html, '/missing-page', true);
+    expect((privateHtml.match(/googletagmanager\.com\/gtm\.js/g) || [])).toHaveLength(1);
+    expect((privateHtml.match(/GTM-NDBR6WDF/g) || [])).toHaveLength(2);
+
+    // Verify GA4 helper prevents duplicate page_view (send_page_view: false)
+    const analyticsSrc = fs.readFileSync(path.join(ROOT, 'src/utils/analytics.ts'), 'utf-8');
+    expect(analyticsSrc).toContain('send_page_view: false');
+    expect(analyticsSrc).toContain('hasExistingGtmInstallation');
   });
 
   it('prevents 5-to-3 pricing card flash by avoiding eager DEFAULT_SUBSCRIPTION_PLANS state and supporting localStorage cache', async () => {
