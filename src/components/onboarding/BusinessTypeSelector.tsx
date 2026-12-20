@@ -14,10 +14,10 @@ import {
 } from 'lucide-react';
 import { BusinessType } from '../../types';
 import {
-  MAIN_BUSINESS_CATEGORIES,
   MainBusinessCategory,
   MainBusinessCategoryId,
   getMainCategoryForBusinessType,
+  getVisibleMainBusinessCategories,
   searchMainBusinessCategories,
 } from '../../config/businessCategories';
 
@@ -66,7 +66,7 @@ export const BusinessTypeSelector: React.FC<BusinessTypeSelectorProps> = ({
   ]);
 
   const results = useMemo(
-    () => searchMainBusinessCategories(searchQuery, options),
+    () => searchMainBusinessCategories(searchQuery, options, false),
     [searchQuery, options]
   );
 
@@ -87,30 +87,30 @@ export const BusinessTypeSelector: React.FC<BusinessTypeSelectorProps> = ({
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+          <h2 className="font-display text-base sm:text-lg font-extrabold text-[#111317] dark:text-[#F4EFE6]">
             1. Select Your Business Type
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Choose from {MAIN_BUSINESS_CATEGORIES.length} categories covering {options.length} tailored workspaces. Your dashboard and public page adapt automatically.
+          <p className="text-xs text-[#545861] dark:text-[#A3A8B2] mt-0.5">
+            Choose from {getVisibleMainBusinessCategories().length} categories covering {options.length} tailored workspaces. Your dashboard and public page adapt automatically.
           </p>
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#78756C] dark:text-[#A3A8B2] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search retail, restaurant, property, salon..."
+            placeholder="Search retail, restaurant, clinic, salon..."
             aria-label="Search business categories and types"
-            className="w-full pl-9 pr-8 py-2.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#065F46] focus:border-[#065F46]"
+            className="w-full pl-9 pr-8 py-2.5 text-xs bg-[#FFFDFA] dark:bg-[#12161C] text-[#111317] dark:text-[#F4EFE6] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0B6B54] focus:border-[#0B6B54]"
           />
           {isSearching && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#78756C] hover:text-[#111317] dark:hover:text-[#F4EFE6]"
             >
               <X className="w-3.5 h-3.5" />
             </button>

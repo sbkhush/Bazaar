@@ -37,6 +37,8 @@ import { DEFAULT_SHOP_ID } from './data/seedData';
 import { getIndustryGroup, getIndustryMeta } from './config/industryConfig';
 import { getStorefrontTheme, resolveThemeColors } from './config/storefrontThemes';
 import { getAccessibleContrastText } from './utils/storefrontHero';
+import { FEATURE_FLAGS } from './config/featureFlags';
+import { RealEstateUnavailablePage } from './components/common/RealEstateUnavailablePage';
 
 function lazyNamed<T extends React.ComponentType<any>>(
   loader: () => Promise<Record<string, unknown>>,
@@ -51,10 +53,10 @@ const RouteLoader: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
   <div
     className={`${
       compact ? 'min-h-[55vh]' : 'min-h-screen'
-    } flex flex-col items-center justify-center bg-slate-50 gap-3 p-6`}
+    } flex flex-col items-center justify-center bg-[#F7F3EC] dark:bg-[#0B0D10] gap-3 p-6`}
   >
-    <Loader2 className="w-8 h-8 animate-spin text-emerald-700" />
-    <p className="text-xs font-semibold text-slate-600 tracking-wide">
+    <Loader2 className="w-7 h-7 animate-spin text-[#0B6B54] dark:text-[#18B88C]" />
+    <p className="text-xs font-medium text-[#545861] dark:text-[#A3A8B2] tracking-wide">
       Loading {BRAND.name}...
     </p>
   </div>
@@ -639,10 +641,37 @@ export default function App() {
               <Route path="/service-provider/:providerSlug/book" element={<ServiceProviderStorefrontPage mode="book" />} />
               <Route path="/service-provider/:providerSlug/service/:serviceId" element={<ServiceProviderStorefrontPage mode="service" />} />
               <Route path="/service-provider/:providerSlug/track" element={<ServiceProviderStorefrontPage mode="track" />} />
-              {/* Real Estate & Property Marketplace (Public) */}
-              <Route path="/properties" element={<RealEstateMarketplacePage />} />
-              <Route path="/property/:propertyId" element={<RealEstateDetailPage />} />
-              <Route path="/agency/:agencySlug" element={<RealEstateAgencyStorefrontPage />} />
+              {/* Real Estate & Property Marketplace (Feature-Flagged Until Verified) */}
+              <Route
+                path="/properties"
+                element={
+                  FEATURE_FLAGS.REAL_ESTATE_ENABLED ? (
+                    <RealEstateMarketplacePage />
+                  ) : (
+                    <RealEstateUnavailablePage />
+                  )
+                }
+              />
+              <Route
+                path="/property/:propertyId"
+                element={
+                  FEATURE_FLAGS.REAL_ESTATE_ENABLED ? (
+                    <RealEstateDetailPage />
+                  ) : (
+                    <RealEstateUnavailablePage />
+                  )
+                }
+              />
+              <Route
+                path="/agency/:agencySlug"
+                element={
+                  FEATURE_FLAGS.REAL_ESTATE_ENABLED ? (
+                    <RealEstateAgencyStorefrontPage />
+                  ) : (
+                    <RealEstateUnavailablePage />
+                  )
+                }
+              />
 
               {/* Layer 2B: Individual Salesman Portal (Strict Role Guard) */}
               <Route path="/salesman/login" element={<SalesmanLoginPage />} />
@@ -793,10 +822,46 @@ export default function App() {
                 <Route path="home-services/reports" element={<HomeServicesReportsPage />} />
                 <Route path="home-services/profile" element={<HomeServicesProfilePage />} />
                 <Route path="home-services/settings" element={<HomeServicesSettingsPage />} />
-                <Route path="real-estate/properties" element={<RealEstatePropertiesPage />} />
-                <Route path="real-estate/leads" element={<RealEstateLeadsPage />} />
-                <Route path="real-estate/deals" element={<RealEstateDealsPage />} />
-                <Route path="real-estate/settings" element={<RealEstateSettingsPage />} />
+                <Route
+                  path="real-estate/properties"
+                  element={
+                    FEATURE_FLAGS.REAL_ESTATE_ENABLED ? (
+                      <RealEstatePropertiesPage />
+                    ) : (
+                      <RealEstateUnavailablePage compact />
+                    )
+                  }
+                />
+                <Route
+                  path="real-estate/leads"
+                  element={
+                    FEATURE_FLAGS.REAL_ESTATE_ENABLED ? (
+                      <RealEstateLeadsPage />
+                    ) : (
+                      <RealEstateUnavailablePage compact />
+                    )
+                  }
+                />
+                <Route
+                  path="real-estate/deals"
+                  element={
+                    FEATURE_FLAGS.REAL_ESTATE_ENABLED ? (
+                      <RealEstateDealsPage />
+                    ) : (
+                      <RealEstateUnavailablePage compact />
+                    )
+                  }
+                />
+                <Route
+                  path="real-estate/settings"
+                  element={
+                    FEATURE_FLAGS.REAL_ESTATE_ENABLED ? (
+                      <RealEstateSettingsPage />
+                    ) : (
+                      <RealEstateUnavailablePage compact />
+                    )
+                  }
+                />
               </Route>
 
               {/* Layer 4: Multi-Tenant Public Storefronts (/s/:shopSlug, /shop/:shopSlug, /dairy/:shopSlug) */}

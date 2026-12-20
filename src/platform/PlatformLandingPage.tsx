@@ -57,7 +57,7 @@ export const PlatformLandingPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+    <div className="min-h-screen bg-[#F7F3EC] dark:bg-[#0B0D10] text-[#111317] dark:text-[#F4EFE6] flex flex-col transition-colors">
       <DynamicSeoHead
         mode="platform"
         platformSettings={platformSettings}

@@ -4,9 +4,11 @@ import { ChevronDown, Menu, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PlatformSettings } from '../../types';
 import { BRAND } from '../../config/brand';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { SafeImage } from '../../components/common/SafeImage';
 import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
+import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { useLanguage } from '../../i18n';
 
 interface NavLinkItem {
@@ -18,7 +20,9 @@ interface NavLinkItem {
 const PRIMARY_NAV_LINKS: NavLinkItem[] = [
   { to: '/solutions', fallbackLabel: 'Solutions' },
   { to: '/services', fallbackLabel: 'Services' },
-  { to: '/properties', fallbackLabel: 'Properties' },
+  ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED
+    ? [{ to: '/properties', fallbackLabel: 'Properties' }]
+    : []),
   { to: '/pricing', labelKey: 'nav.pricing', fallbackLabel: 'Pricing' },
   { to: '/contact', labelKey: 'nav.contact', fallbackLabel: 'Contact' },
 ];
@@ -33,7 +37,9 @@ const RESOURCES_DROPDOWN_LINKS: NavLinkItem[] = [
 
 const MOBILE_NAV_LINKS: NavLinkItem[] = [
   { to: '/services', fallbackLabel: 'Services Marketplace' },
-  { to: '/properties', fallbackLabel: 'Properties Marketplace' },
+  ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED
+    ? [{ to: '/properties', fallbackLabel: 'Properties Marketplace' }]
+    : []),
   { to: '/solutions', fallbackLabel: 'Solutions' },
   { to: '/features', labelKey: 'nav.features', fallbackLabel: 'Features' },
   { to: '/pricing', labelKey: 'nav.pricing', fallbackLabel: 'Pricing' },
@@ -116,12 +122,12 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
       <header
         className={`sticky top-0 inset-x-0 z-50 h-16 transition-colors duration-200 border-b ${
           scrolled
-            ? 'bg-white/95 backdrop-blur-md border-[#E2E8F0]'
-            : 'bg-[#F8FAFC]/90 backdrop-blur-md border-[#E2E8F0]/70'
+            ? 'bg-[#FFFDFA]/95 dark:bg-[#0B0D10]/95 backdrop-blur-md border-[#DFD7C8] dark:border-[#252C36]'
+            : 'bg-[#F7F3EC]/90 dark:bg-[#0B0D10]/88 backdrop-blur-md border-[#DFD7C8]/70 dark:border-[#252C36]/70'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-6">
-          {/* Left Zone: Brand Wordmark */}
+          {/* Zone 1: Brand Wordmark */}
           <Link
             to="/"
             onClick={() => {
@@ -137,18 +143,18 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                 alt={`${brandName} logo`}
                 width={32}
                 height={32}
-                className="w-8 h-8 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
+                className="w-8 h-8 rounded-lg object-cover border border-[#DFD7C8] dark:border-[#252C36] shrink-0"
               />
             ) : (
               <BrandLogo variant="icon" tone="dark" size="sm" />
             )}
-            <span className="font-display font-bold text-lg tracking-tight text-[#0F172A] whitespace-nowrap">
+            <span className="font-display font-bold text-lg tracking-[-0.02em] text-[#111317] dark:text-[#F4EFE6] whitespace-nowrap">
               {brandName}
             </span>
           </Link>
 
-          {/* Center Zone: Crawlable Single-Line SEO Navigation Links */}
-          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-5 xl:gap-6">
+          {/* Zone 2: Concise Single-Line Navigation */}
+          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 xl:gap-7">
             {PRIMARY_NAV_LINKS.map((item) => {
               const isActive =
                 location.pathname === item.to ||
@@ -158,11 +164,19 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`text-sm font-medium transition-colors py-2 whitespace-nowrap shrink-0 ${
-                    isActive ? 'text-[#065F46] font-semibold' : 'text-[#475569] hover:text-[#0F172A]'
+                  className={`relative text-sm font-medium transition-colors py-2 whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'text-[#0B6B54] dark:text-[#18B88C] font-semibold'
+                      : 'text-[#545861] dark:text-[#A3A8B2] hover:text-[#111317] dark:hover:text-[#F4EFE6]'
                   }`}
                 >
                   {label}
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[#B89452] dark:bg-[#C9A76A] rounded-full"
+                    />
+                  )}
                 </Link>
               );
             })}
@@ -175,12 +189,16 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                 aria-haspopup="menu"
                 className={`inline-flex items-center gap-1 text-sm font-medium transition-colors py-2 whitespace-nowrap shrink-0 cursor-pointer ${
                   isResourceActive || resourcesOpen
-                    ? 'text-[#065F46] font-semibold'
-                    : 'text-[#475569] hover:text-[#0F172A]'
+                    ? 'text-[#0B6B54] dark:text-[#18B88C] font-semibold'
+                    : 'text-[#545861] dark:text-[#A3A8B2] hover:text-[#111317] dark:hover:text-[#F4EFE6]'
                 }`}
               >
                 Resources
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${resourcesOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                    resourcesOpen ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
               <AnimatePresence>
                 {resourcesOpen && (
@@ -190,7 +208,7 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                     exit={{ opacity: 0, y: 4 }}
                     transition={{ duration: 0.14 }}
                     role="menu"
-                    className="absolute right-0 mt-1.5 w-56 rounded-xl border border-[#E2E8F0] bg-white p-1.5 shadow-lg z-50"
+                    className="absolute right-0 mt-2 w-56 rounded-xl border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] p-1.5 shadow-xl z-50"
                   >
                     {RESOURCES_DROPDOWN_LINKS.map((item) => {
                       const active =
@@ -207,8 +225,8 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                           onClick={() => setResourcesOpen(false)}
                           className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
                             active
-                              ? 'bg-emerald-50 text-[#065F46] font-semibold'
-                              : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
+                              ? 'bg-[#0B6B54]/10 dark:bg-[#149B78]/15 text-[#0B6B54] dark:text-[#18B88C] font-semibold'
+                              : 'text-[#545861] dark:text-[#A3A8B2] hover:bg-[#F7F3EC] dark:hover:bg-[#191F27] hover:text-[#111317] dark:hover:text-[#F4EFE6]'
                           }`}
                         >
                           {label}
@@ -221,15 +239,16 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
             </div>
           </nav>
 
-          {/* Right Zone: Language Switcher + Primary Action + Mobile Trigger */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          {/* Zone 3: Theme + Language + Primary Action */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <ThemeToggle />
             <div className="hidden sm:block">
               <LanguageSwitcher />
             </div>
 
             <Link
               to="/register"
-              className="px-4 py-2 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+              className="px-4 py-2 rounded-lg bg-[#0B6B54] hover:bg-[#085442] dark:bg-[#149B78] dark:hover:bg-[#18B88C] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               {t('common.getStarted')}
             </Link>
@@ -239,7 +258,7 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={mobileOpen}
-              className="lg:hidden w-11 h-11 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#0F172A] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="lg:hidden w-10 h-10 rounded-lg border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] hover:border-[#B89452] text-[#111317] dark:text-[#F4EFE6] flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -257,7 +276,7 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+              className="fixed inset-0 bg-[#0B0D10]/60 backdrop-blur-xs"
             />
             <motion.aside
               initial={prefersReducedMotion ? { opacity: 0 } : { x: isRtl ? '-100%' : '100%' }}
@@ -265,32 +284,33 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
               exit={prefersReducedMotion ? { opacity: 0 } : { x: isRtl ? '-100%' : '100%' }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               aria-label="Mobile Navigation"
-              className="fixed end-0 top-0 bottom-0 w-full max-w-xs bg-white border-s border-[#E2E8F0] p-6 flex flex-col justify-between shadow-xl overflow-y-auto"
+              className="fixed end-0 top-0 bottom-0 w-full max-w-xs bg-[#FFFDFA] dark:bg-[#12161C] border-s border-[#DFD7C8] dark:border-[#252C36] p-6 flex flex-col justify-between shadow-2xl overflow-y-auto"
             >
               <div>
-                <div className="flex items-center justify-between pb-5 border-b border-[#E2E8F0]">
-                  <span className="font-display font-bold text-lg text-[#0F172A] tracking-tight">
+                <div className="flex items-center justify-between pb-5 border-b border-[#DFD7C8] dark:border-[#252C36]">
+                  <span className="font-display font-bold text-lg text-[#111317] dark:text-[#F4EFE6] tracking-tight">
                     {brandName}
                   </span>
                   <button
                     type="button"
                     onClick={() => setMobileOpen(false)}
                     aria-label="Close navigation menu"
-                    className="w-11 h-11 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-[#0F172A] flex items-center justify-center transition-colors cursor-pointer"
+                    className="w-10 h-10 rounded-lg border border-[#DFD7C8] dark:border-[#252C36] bg-[#F7F3EC] dark:bg-[#191F27] text-[#111317] dark:text-[#F4EFE6] flex items-center justify-center transition-colors cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
 
-                <div className="mt-4 pb-4 border-b border-[#E2E8F0]">
+                <div className="mt-4 pb-4 border-b border-[#DFD7C8] dark:border-[#252C36] flex items-center justify-between gap-2">
                   <LanguageSwitcher />
+                  <ThemeToggle compact={false} />
                 </div>
 
-                <div className="mt-4 flex flex-col gap-1">
+                <div className="mt-4 flex flex-col gap-0.5">
                   <Link
                     to="/"
                     onClick={() => setMobileOpen(false)}
-                    className="w-full text-start px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
+                    className="w-full text-start px-3 py-2.5 rounded-lg text-sm font-medium text-[#545861] dark:text-[#A3A8B2] hover:text-[#111317] dark:hover:text-[#F4EFE6] hover:bg-[#F7F3EC] dark:hover:bg-[#191F27] transition-colors"
                   >
                     {t('common.home')}
                   </Link>
@@ -301,7 +321,7 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                         key={item.to}
                         to={item.to}
                         onClick={() => setMobileOpen(false)}
-                        className="w-full text-start px-3 py-3 rounded-lg text-sm font-medium text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC] transition-colors"
+                        className="w-full text-start px-3 py-2.5 rounded-lg text-sm font-medium text-[#545861] dark:text-[#A3A8B2] hover:text-[#111317] dark:hover:text-[#F4EFE6] hover:bg-[#F7F3EC] dark:hover:bg-[#191F27] transition-colors"
                       >
                         {label}
                       </Link>
@@ -310,11 +330,11 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
                 </div>
               </div>
 
-              <div className="pt-5 border-t border-[#E2E8F0]">
+              <div className="pt-5 border-t border-[#DFD7C8] dark:border-[#252C36]">
                 <Link
                   to="/register"
                   onClick={() => setMobileOpen(false)}
-                  className="w-full py-3 px-4 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold flex items-center justify-center transition-colors"
+                  className="w-full py-3 px-4 rounded-lg bg-[#0B6B54] hover:bg-[#085442] dark:bg-[#149B78] dark:hover:bg-[#18B88C] text-white text-sm font-semibold flex items-center justify-center transition-colors"
                 >
                   {t('common.getStarted')}
                 </Link>

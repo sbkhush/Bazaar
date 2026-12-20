@@ -9,6 +9,11 @@ interface BrandLogoProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
+/**
+ * SB Khush — Obsidian Luxe Signature Mark.
+ * Deep Obsidian architectural tile framed with a muted burnished-gold hairline,
+ * sculpted ivory monogram, and controlled electric jade precision dot.
+ */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   variant = 'full',
   tone = 'dark',
@@ -17,46 +22,62 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   size = 'md',
 }) => {
   const iconDim =
-    size === 'lg' ? 'w-11 h-11 rounded-2xl' : size === 'sm' ? 'w-8 h-8 rounded-lg' : 'w-9 h-9 rounded-xl';
+    size === 'lg'
+      ? 'w-11 h-11 rounded-xl'
+      : size === 'sm'
+        ? 'w-8 h-8 rounded-lg'
+        : 'w-9 h-9 rounded-lg';
   const titleSize =
     size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-sm' : 'text-[17px]';
 
-  const textColor = tone === 'light' ? 'text-white' : 'text-slate-900';
-  const accentColor = tone === 'light' ? 'text-emerald-300' : 'text-[#065F46]';
-  const subColor = tone === 'light' ? 'text-slate-300/90' : 'text-slate-500';
+  const textColor = tone === 'light' ? 'text-[#F4EFE6]' : 'text-[#111317] dark:text-[#F4EFE6]';
+  const accentColor = tone === 'light' ? 'text-[#C9A76A]' : 'text-[#9A793E] dark:text-[#C9A76A]';
+  const subColor = tone === 'light' ? 'text-[#A3A8B2]' : 'text-[#545861] dark:text-[#A3A8B2]';
 
   return (
     <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
       <span
-        className={`${iconDim} relative inline-flex items-center justify-center shrink-0 overflow-hidden shadow-md shadow-emerald-950/15 ring-1 ring-white/20`}
-        style={{
-          background: 'linear-gradient(135deg, #065F46 0%, #0F766E 58%, #3730A3 100%)',
-        }}
+        className={`${iconDim} relative inline-flex items-center justify-center shrink-0 overflow-hidden bg-[#0E1116] ring-1 ring-[#C9A76A]/45 shadow-sm`}
         aria-hidden="true"
       >
-        <svg viewBox="0 0 64 64" className="w-[78%] h-[78%]" fill="none">
-          <path
-            d="M20 22.5C20 17.8 24.5 14.5 31 14.5C37 14.5 41 17.2 41.6 21.4H35.1C34.6 19.8 33.2 19 31 19C28.2 19 26.5 20.3 26.5 22.1C26.5 24.1 28.6 24.9 32.6 25.8C38.4 27 42.5 29 42.5 34.8C42.5 40.3 37.8 44 30.8 44C24.1 44 19.6 40.8 19.1 35.8H25.7C26.2 38.1 28.1 39.4 31 39.4C34.2 39.4 36.1 38 36.1 35.7C36.1 33.4 34 32.5 29.7 31.6C24.2 30.3 20 28.3 20 22.5Z"
-            fill="#FFFFFF"
+        <svg viewBox="0 0 64 64" className="w-[82%] h-[82%]" fill="none">
+          <rect
+            x="5"
+            y="5"
+            width="54"
+            height="54"
+            rx="10"
+            stroke="#C9A76A"
+            strokeOpacity="0.32"
+            strokeWidth="1.5"
           />
-          <circle cx="45" cy="18.5" r="4.5" fill="#F59E0B" />
-          <path d="M17 49H47" stroke="#F59E0B" strokeWidth="3.5" strokeLinecap="round" />
+          <path
+            d="M21 22.8C21 18.2 25.2 15 31.4 15C37 15 40.9 17.5 41.5 21.4H35.3C34.8 19.9 33.4 19.1 31.4 19.1C28.8 19.1 27.1 20.3 27.1 22.1C27.1 24 29.1 24.8 32.9 25.6C38.4 26.8 42.3 28.7 42.3 34.3C42.3 39.6 37.8 43.2 31.1 43.2C24.8 43.2 20.5 40.1 20 35.4H26.3C26.8 37.6 28.6 38.9 31.3 38.9C34.3 38.9 36.1 37.5 36.1 35.3C36.1 33.1 34.1 32.2 30 31.4C24.8 30.2 21 28.2 21 22.8Z"
+            fill="#F4EFE6"
+          />
+          <circle cx="45.5" cy="18.5" r="3.6" fill="#149B78" />
+          <path
+            d="M18.5 48.5H45.5"
+            stroke="#C9A76A"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+          />
         </svg>
       </span>
 
       {variant !== 'icon' && (
         <span className="flex flex-col leading-none text-left">
-          <span className={`${titleSize} font-extrabold tracking-tight ${textColor}`}>
+          <span className={`${titleSize} font-display font-bold tracking-[-0.02em] ${textColor}`}>
             <span>SB </span>
             <span className={accentColor}>Khush</span>
           </span>
           {variant === 'full' && subtitle && (
-            <span className={`text-[10px] font-semibold tracking-wide mt-0.5 ${subColor}`}>
+            <span className={`text-[10px] font-medium tracking-[0.06em] mt-1 ${subColor}`}>
               {subtitle}
             </span>
           )}
           {variant === 'compact' && subtitle && (
-            <span className={`text-[9px] font-semibold tracking-wider uppercase mt-0.5 ${subColor}`}>
+            <span className={`text-[9px] font-semibold tracking-[0.1em] uppercase mt-1 ${subColor}`}>
               {subtitle}
             </span>
           )}

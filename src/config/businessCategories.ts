@@ -1,5 +1,6 @@
 import { BusinessType } from '../types';
 import { normalizeBusinessType } from './industryConfig';
+import { FEATURE_FLAGS } from './featureFlags';
 
 export type MainBusinessCategoryId =
   | 'retail_shopping'
@@ -96,14 +97,28 @@ export interface BusinessTypeSearchOption {
   description: string;
 }
 
+export function getVisibleMainBusinessCategories(
+  includeHidden = false
+): MainBusinessCategory[] {
+  if (includeHidden || FEATURE_FLAGS.REAL_ESTATE_ENABLED) {
+    return MAIN_BUSINESS_CATEGORIES;
+  }
+  return MAIN_BUSINESS_CATEGORIES.filter((cat) => cat.id !== 'property_real_estate');
+}
+
 export function searchMainBusinessCategories(
   query: string,
-  options: BusinessTypeSearchOption[]
+  options: BusinessTypeSearchOption[],
+  includeHidden = true
 ): { category: MainBusinessCategory; matchingOptions: BusinessTypeSearchOption[] }[] {
   const q = query.trim().toLowerCase();
   const optionMap = new Map(options.map((o) => [o.value, o]));
+  const categories =
+    includeHidden || FEATURE_FLAGS.REAL_ESTATE_ENABLED
+      ? MAIN_BUSINESS_CATEGORIES
+      : MAIN_BUSINESS_CATEGORIES.filter((cat) => cat.id !== 'property_real_estate');
 
-  return MAIN_BUSINESS_CATEGORIES.map((category) => {
+  return categories.map((category) => {
     const categoryOptions = category.businessTypes
       .map((bt) => optionMap.get(bt))
       .filter((o): o is BusinessTypeSearchOption => Boolean(o));

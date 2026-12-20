@@ -21,8 +21,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PlatformSettings, ShopPublic, SubscriptionPlan } from '../../types';
-import { formatPKR } from '../../data/seedData';
 import { BRAND } from '../../config/brand';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { SafeImage } from '../../components/common/SafeImage';
 import { getConfiguredSocialLinks, SocialPlatformKey } from '../../utils/socialLinks';
@@ -98,7 +98,7 @@ const BENEFIT_ITEMS = [
   },
   {
     icon: Lock,
-    title: '60-Second Storefront Setup',
+    title: 'Rapid Storefront Launch',
     desc: 'Publish a responsive storefront with SEO schema, order tracking, and mobile installability without coding.',
   },
 ];
@@ -111,10 +111,10 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
   const platformName = (platformSettings?.platformName || BRAND.name).trim();
 
   return (
-    <footer className="bg-[#F8FAFC] text-[#475569] py-12 sm:py-16 border-t border-[#E2E8F0]">
+    <footer className="bg-[#0B0D10] text-[#A3A8B2] py-14 sm:py-16 border-t border-[#252C36]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-[#E2E8F0]">
-          <div className="md:col-span-4 space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-10 border-b border-[#252C36]">
+          <div className="md:col-span-4 space-y-3.5">
             <Link to="/" className="inline-flex items-center gap-2.5">
               {platformSettings?.logoUrl ? (
                 <SafeImage
@@ -122,70 +122,70 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
                   alt={platformName}
                   width={32}
                   height={32}
-                  className="w-8 h-8 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
+                  className="w-8 h-8 rounded-lg object-cover border border-[#C9A76A]/40 shrink-0"
                 />
               ) : (
-                <BrandLogo variant="icon" tone="dark" size="sm" />
+                <BrandLogo variant="icon" tone="light" size="sm" />
               )}
-              <span className="font-display font-bold text-base text-[#0F172A] tracking-tight">
+              <span className="font-display font-bold text-base text-[#F4EFE6] tracking-tight">
                 {platformName}
               </span>
             </Link>
-            <p className="text-xs sm:text-sm text-[#475569] leading-relaxed max-w-sm">
+            <p className="text-xs sm:text-sm text-[#A3A8B2] leading-relaxed max-w-sm">
               {platformSettings?.tagline ||
-                'Multi-tenant ecommerce management software, POS billing, and online storefront cloud engineered for Pakistani and global merchants.'}
+                'Multi-tenant business management software, POS billing, QR restaurant ordering, and online storefront cloud engineered for Pakistani merchants.'}
             </p>
-            <p className="text-xs text-[#475569]">
+            <p className="text-xs text-[#A3A8B2]">
               Support:{' '}
               <a
                 href={`mailto:${platformSettings?.supportEmail || BRAND.supportEmail}`}
-                className="font-semibold text-[#065F46] hover:underline"
+                className="font-semibold text-[#C9A76A] hover:underline"
               >
                 {platformSettings?.supportEmail || BRAND.supportEmail}
               </a>
             </p>
             <div className="flex flex-wrap gap-3 text-xs pt-1">
-              <Link to="/en" className="text-[#065F46] font-semibold hover:underline">
+              <Link to="/en" className="text-[#C9A76A] font-semibold hover:underline">
                 English
               </Link>
               <span aria-hidden="true">·</span>
-              <Link to="/ur" dir="rtl" lang="ur" className="text-[#065F46] font-semibold hover:underline">
+              <Link to="/ur" dir="rtl" lang="ur" className="text-[#C9A76A] font-semibold hover:underline">
                 اردو
               </Link>
               <span aria-hidden="true">·</span>
-              <Link to="/roman-urdu" className="text-[#065F46] font-semibold hover:underline">
+              <Link to="/roman-urdu" className="text-[#C9A76A] font-semibold hover:underline">
                 Roman Urdu
               </Link>
             </div>
           </div>
 
           <div className="md:col-span-2 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F4EFE6]">
               Platform
             </p>
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
-                <Link to="/features" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/features" className="hover:text-[#F4EFE6] transition-colors">
                   Features
                 </Link>
               </li>
               <li>
-                <Link to="/pricing" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/pricing" className="hover:text-[#F4EFE6] transition-colors">
                   PKR Pricing Plans
                 </Link>
               </li>
               <li>
-                <Link to="/about" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/about" className="hover:text-[#F4EFE6] transition-colors">
                   About SB Khush
                 </Link>
               </li>
               <li>
-                <Link to="/faq" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/faq" className="hover:text-[#F4EFE6] transition-colors">
                   Frequently Asked Questions
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/contact" className="hover:text-[#F4EFE6] transition-colors">
                   Contact Sales &amp; Support
                 </Link>
               </li>
@@ -193,37 +193,39 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
           </div>
 
           <div className="md:col-span-2 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F4EFE6]">
               Solutions
             </p>
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
-                <Link to="/solutions" className="hover:text-[#0F172A] transition-colors font-semibold text-[#065F46]">
+                <Link to="/solutions" className="hover:text-[#DEC18A] transition-colors font-semibold text-[#C9A76A]">
                   All {SEO_SOLUTIONS.length} Solutions
                 </Link>
               </li>
               <li>
-                <Link to="/services" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/services" className="hover:text-[#F4EFE6] transition-colors">
                   Services Marketplace
                 </Link>
               </li>
+              {FEATURE_FLAGS.REAL_ESTATE_ENABLED && (
+                <li>
+                  <Link to="/properties" className="hover:text-[#F4EFE6] transition-colors">
+                    Properties Marketplace
+                  </Link>
+                </li>
+              )}
               <li>
-                <Link to="/properties" className="hover:text-[#0F172A] transition-colors">
-                  Properties Marketplace
-                </Link>
-              </li>
-              <li>
-                <Link to="/solutions/online-store-builder-pakistan" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/solutions/online-store-builder-pakistan" className="hover:text-[#F4EFE6] transition-colors">
                   Online Store Builder
                 </Link>
               </li>
               <li>
-                <Link to="/solutions/pos-and-sales-management" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/solutions/pos-and-sales-management" className="hover:text-[#F4EFE6] transition-colors">
                   POS &amp; Inventory
                 </Link>
               </li>
               <li>
-                <Link to="/guides" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/guides" className="hover:text-[#F4EFE6] transition-colors">
                   Merchant Guides
                 </Link>
               </li>
@@ -231,32 +233,32 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
           </div>
 
           <div className="md:col-span-2 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F4EFE6]">
               All Pakistan
             </p>
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
-                <Link to="/business-software" className="hover:text-[#0F172A] transition-colors font-semibold text-[#065F46]">
+                <Link to="/business-software" className="hover:text-[#DEC18A] transition-colors font-semibold text-[#C9A76A]">
                   All Pakistan Directory
                 </Link>
               </li>
               <li>
-                <Link to="/business-software/punjab" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/business-software/punjab" className="hover:text-[#F4EFE6] transition-colors">
                   Punjab
                 </Link>
               </li>
               <li>
-                <Link to="/business-software/sindh" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/business-software/sindh" className="hover:text-[#F4EFE6] transition-colors">
                   Sindh
                 </Link>
               </li>
               <li>
-                <Link to="/business-software/khyber-pakhtunkhwa" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/business-software/khyber-pakhtunkhwa" className="hover:text-[#F4EFE6] transition-colors">
                   Khyber Pakhtunkhwa
                 </Link>
               </li>
               <li>
-                <Link to="/business-software/balochistan" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/business-software/balochistan" className="hover:text-[#F4EFE6] transition-colors">
                   Balochistan &amp; North
                 </Link>
               </li>
@@ -264,37 +266,37 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
           </div>
 
           <div className="md:col-span-2 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#0F172A]">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F4EFE6]">
               Portals &amp; Legal
             </p>
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
-                <Link to="/register" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/register" className="hover:text-[#F4EFE6] transition-colors">
                   Get Started Free
                 </Link>
               </li>
               <li>
-                <Link to="/register?accountType=service_provider" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/register?accountType=service_provider" className="hover:text-[#F4EFE6] transition-colors">
                   Become a Service Provider
                 </Link>
               </li>
               <li>
-                <Link to="/#catalog" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/#catalog" className="hover:text-[#F4EFE6] transition-colors">
                   Storefront Blueprints
                 </Link>
               </li>
               <li>
-                <Link to="/#stores" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/#stores" className="hover:text-[#F4EFE6] transition-colors">
                   Stores Directory
                 </Link>
               </li>
               <li>
-                <Link to="/privacy-policy" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/privacy-policy" className="hover:text-[#F4EFE6] transition-colors">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link to="/terms-and-conditions" className="hover:text-[#0F172A] transition-colors">
+                <Link to="/terms-and-conditions" className="hover:text-[#F4EFE6] transition-colors">
                   Terms &amp; Conditions
                 </Link>
               </li>
@@ -302,9 +304,9 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
           </div>
         </div>
 
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#475569]">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#A3A8B2]">
           <p>
-            © {new Date().getFullYear()} {platformName}. Har Karobar Ka Digital Saathi — Ecommerce &amp; POS Platform.
+            © {new Date().getFullYear()} {platformName}. Har Karobar Ka Digital Saathi — Business &amp; POS Cloud.
           </p>
           <p>COD · EasyPaisa · JazzCash · Self-Pickup</p>
         </div>
@@ -341,21 +343,21 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
       {/* Live Published Storefronts Directory */}
       <section
         id="stores"
-        className="bg-white text-[#0F172A] py-14 sm:py-16 border-b border-[#E2E8F0]"
+        className="bg-[#FFFDFA] dark:bg-[#12161C] text-[#111317] dark:text-[#F4EFE6] py-14 sm:py-16 border-b border-[#DFD7C8] dark:border-[#252C36]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
-                Multi-Vendor Ecommerce Platform
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A793E] dark:text-[#C9A76A]">
+                Verified Merchant Network
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111317] dark:text-[#F4EFE6]">
                 Live Storefronts on {platformName}
               </h2>
             </div>
             <Link
               to="/register"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#065F46] hover:text-[#047857] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B6B54] dark:text-[#18B88C] hover:underline transition-colors whitespace-nowrap shrink-0"
             >
               Launch Your Store
               <ArrowRight className="w-4 h-4" />
@@ -366,22 +368,22 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
             {shops.length === 0 ? (
               <Link
                 to="/register"
-                className="md:col-span-2 lg:col-span-3 p-6 rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] hover:border-[#065F46] transition-colors flex items-center justify-between gap-4"
+                className="md:col-span-2 lg:col-span-3 p-6 rounded-xl border border-dashed border-[#C9BEA9] dark:border-[#353F4D] bg-[#F7F3EC] dark:bg-[#0B0D10] hover:border-[#B89452] transition-colors flex items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-10 h-10 rounded-lg bg-white border border-[#E2E8F0] text-[#065F46] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] text-[#9A793E] dark:text-[#C9A76A] flex items-center justify-center shrink-0">
                     <Store className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-[#0F172A] truncate">
+                    <p className="text-sm font-bold text-[#111317] dark:text-[#F4EFE6] truncate">
                       No public stores listed yet
                     </p>
-                    <p className="text-xs text-[#475569] truncate">
+                    <p className="text-xs text-[#545861] dark:text-[#A3A8B2] truncate">
                       Create your merchant storefront on {platformName} to publish here.
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-[#065F46] shrink-0" />
+                <ArrowRight className="w-4 h-4 text-[#0B6B54] dark:text-[#18B88C] shrink-0" />
               </Link>
             ) : (
               shops.slice(0, 6).map((s) => {
@@ -391,7 +393,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                   <Link
                     key={s.id}
                     to={publicPath}
-                    className="group p-5 rounded-xl border border-[#E2E8F0] hover:border-[#065F46] bg-[#F8FAFC] hover:bg-white transition-colors flex items-center justify-between gap-4"
+                    className="group p-5 rounded-xl border border-[#DFD7C8] dark:border-[#252C36] hover:border-[#B89452] dark:hover:border-[#C9A76A]/65 bg-[#F7F3EC] dark:bg-[#0B0D10] transition-colors flex items-center justify-between gap-4"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       {s.logoUrl ? (
@@ -401,23 +403,23 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                           width={44}
                           height={44}
                           loading="lazy"
-                          className="w-11 h-11 rounded-lg object-cover border border-[#E2E8F0] shrink-0 bg-white"
+                          className="w-11 h-11 rounded-lg object-cover border border-[#DFD7C8] dark:border-[#252C36] shrink-0 bg-white"
                         />
                       ) : (
-                        <div className="w-11 h-11 rounded-lg bg-[#065F46] text-white flex items-center justify-center font-bold text-sm shrink-0">
+                        <div className="w-11 h-11 rounded-lg bg-[#0E1116] text-[#C9A76A] border border-[#C9A76A]/40 flex items-center justify-center font-bold text-sm shrink-0">
                           {s.name.charAt(0).toUpperCase()}
                         </div>
                       )}
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-[#0F172A] truncate group-hover:text-[#065F46] transition-colors">
+                        <p className="text-sm font-bold text-[#111317] dark:text-[#F4EFE6] truncate group-hover:text-[#0B6B54] dark:group-hover:text-[#18B88C] transition-colors">
                           {s.name}
                         </p>
-                        <p className="text-xs text-[#475569] truncate mt-0.5">
+                        <p className="text-xs text-[#545861] dark:text-[#A3A8B2] truncate mt-0.5">
                           {meta.shortLabel} · {s.city || 'Pakistan'}
                         </p>
                       </div>
                     </div>
-                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#065F46] shrink-0 transition-colors" />
+                    <ArrowRight className="w-4 h-4 text-[#9A793E] dark:text-[#C9A76A] shrink-0 transition-transform group-hover:translate-x-0.5" />
                   </Link>
                 );
               })
@@ -426,23 +428,27 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
         </div>
       </section>
 
-      {/* Benefits Section */}
+      {/* Benefits / Architecture Trust Band */}
       <section
         id="benefits"
-        className="bg-[#F8FAFC] text-[#0F172A] py-14 sm:py-16 border-b border-[#E2E8F0]"
+        className="bg-[#F7F3EC] dark:bg-[#0B0D10] text-[#111317] dark:text-[#F4EFE6] py-14 sm:py-16 border-b border-[#DFD7C8] dark:border-[#252C36]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {BENEFIT_ITEMS.map((item) => (
               <div
                 key={item.title}
-                className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-2"
+                className="bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5 space-y-2.5"
               >
-                <div className="w-9 h-9 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#065F46] flex items-center justify-center">
+                <div className="w-9 h-9 rounded-lg bg-[#EFE8DC] dark:bg-[#191F27] text-[#9A793E] dark:text-[#C9A76A] flex items-center justify-center">
                   <item.icon className="w-4 h-4" />
                 </div>
-                <h3 className="font-display text-sm font-bold text-[#0F172A]">{item.title}</h3>
-                <p className="text-xs text-[#475569] leading-relaxed">{item.desc}</p>
+                <h3 className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6]">
+                  {item.title}
+                </h3>
+                <p className="text-xs text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                  {item.desc}
+                </p>
               </div>
             ))}
           </div>
@@ -452,40 +458,43 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
       {/* Pricing / Plans Comparison Section */}
       <section
         id="pricing"
-        className="bg-[#F8FAFC] text-[#0F172A] py-16 sm:py-24 border-b border-[#E2E8F0]"
+        className="bg-[#F7F3EC] dark:bg-[#0B0D10] text-[#111317] dark:text-[#F4EFE6] py-16 sm:py-24 border-b border-[#DFD7C8] dark:border-[#252C36]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-center text-center gap-5 max-w-2xl mx-auto mb-12">
             <div className="space-y-2.5">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
-                Transparent PKR Pricing
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A793E] dark:text-[#C9A76A]">
+                Transparent PKR Plans
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A] text-balance">
-                Simple Plans That Scale With Your Store
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#111317] dark:text-[#F4EFE6] text-balance">
+                Simple plans that scale with your business
               </h2>
-              <p className="text-sm sm:text-base text-[#475569]">
-                Compare plan capabilities and capacities, and contact our team for finalized pricing
-                as your catalog and team grow.{' '}
-                <Link to="/pricing" className="text-[#065F46] font-semibold hover:underline">
+              <p className="text-sm sm:text-base text-[#545861] dark:text-[#A3A8B2]">
+                Compare capacities and modules, and contact our team for finalized pricing as your
+                catalog and team expand.{' '}
+                <Link
+                  to="/pricing"
+                  className="text-[#0B6B54] dark:text-[#18B88C] font-semibold hover:underline"
+                >
                   Compare full plan details
                 </Link>
                 .
               </p>
             </div>
 
-            {/* Centered Monthly / Annual Toggle */}
+            {/* Segmented Monthly / Annual Toggle */}
             <div
               role="group"
               aria-label="Billing interval"
-              className="inline-flex items-center p-1 bg-white border border-[#E2E8F0] rounded-lg"
+              className="inline-flex items-center p-1 bg-[#EFE8DC] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-lg"
             >
               <button
                 type="button"
                 onClick={() => setBillingCycle('monthly')}
                 className={`px-4 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   billingCycle === 'monthly'
-                    ? 'bg-[#065F46] text-white'
-                    : 'text-[#475569] hover:text-[#0F172A]'
+                    ? 'bg-[#0E1116] dark:bg-[#F4EFE6] text-[#F4EFE6] dark:text-[#0B0D10]'
+                    : 'text-[#545861] dark:text-[#A3A8B2] hover:text-[#111317] dark:hover:text-[#F4EFE6]'
                 }`}
               >
                 Monthly
@@ -495,8 +504,8 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                 onClick={() => setBillingCycle('yearly')}
                 className={`px-4 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   billingCycle === 'yearly'
-                    ? 'bg-[#065F46] text-white'
-                    : 'text-[#475569] hover:text-[#0F172A]'
+                    ? 'bg-[#0E1116] dark:bg-[#F4EFE6] text-[#F4EFE6] dark:text-[#0B0D10]'
+                    : 'text-[#545861] dark:text-[#A3A8B2] hover:text-[#111317] dark:hover:text-[#F4EFE6]'
                 }`}
               >
                 Annual · Save 2 Months
@@ -514,163 +523,214 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                 <div
                   key={idx}
                   aria-hidden="true"
-                  className="rounded-xl p-6 sm:p-7 bg-white border border-[#E2E8F0] flex flex-col justify-between min-h-[420px]"
+                  className="rounded-xl p-6 sm:p-7 bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] flex flex-col justify-between min-h-[420px]"
                 >
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <div className="h-5 w-32 rounded bg-slate-100" />
-                      <div className="h-3 w-full rounded bg-slate-100" />
-                      <div className="h-3 w-3/4 rounded bg-slate-100" />
+                      <div className="h-5 w-32 rounded ol-skeleton" />
+                      <div className="h-3 w-full rounded ol-skeleton" />
+                      <div className="h-3 w-3/4 rounded ol-skeleton" />
                     </div>
-                    <div className="pt-2 pb-4 border-b border-[#E2E8F0]">
-                      <div className="h-8 w-28 rounded bg-slate-100" />
+                    <div className="pt-2 pb-4 border-b border-[#DFD7C8] dark:border-[#252C36]">
+                      <div className="h-8 w-28 rounded ol-skeleton" />
                     </div>
                     <div className="space-y-2.5 pt-1">
-                      <div className="h-3.5 w-4/5 rounded bg-slate-100" />
-                      <div className="h-3.5 w-3/4 rounded bg-slate-100" />
-                      <div className="h-3.5 w-5/6 rounded bg-slate-100" />
-                      <div className="h-3.5 w-2/3 rounded bg-slate-100" />
+                      <div className="h-3.5 w-4/5 rounded ol-skeleton" />
+                      <div className="h-3.5 w-3/4 rounded ol-skeleton" />
+                      <div className="h-3.5 w-5/6 rounded ol-skeleton" />
                     </div>
                   </div>
-                  <div className="mt-7 h-10 w-full rounded-lg bg-slate-100" />
+                  <div className="mt-7 h-10 w-full rounded-lg ol-skeleton" />
                 </div>
               ))
             ) : (
               plans.map((plan) => {
-              const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
-              const isHighlighted = Boolean(plan.isPopular);
-              return (
-                <div
-                  key={plan.id}
-                  className={`rounded-xl p-6 sm:p-7 bg-white flex flex-col justify-between transition-colors ${
-                    isHighlighted
-                      ? 'border-2 border-[#065F46] shadow-sm'
-                      : 'border border-[#E2E8F0]'
-                  }`}
-                >
-                  <div className="space-y-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-display text-lg font-bold text-[#0F172A] tracking-tight">
-                          {plan.name}
-                        </h3>
-                        {isHighlighted && (
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#065F46] shrink-0">
-                            Recommended
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[#475569] leading-relaxed min-h-[36px]">
-                        {sanitizePublicPlanDescription(plan.description)}
-                      </p>
-                    </div>
-
-                    <div className="pt-2 pb-4 border-b border-[#E2E8F0]">
-                      {(() => {
-                        const display = formatPublicPlanPriceLabel(plan, billingCycle);
-                        return (
-                          <>
-                            <span className={`font-display ${display.isApproved ? 'text-3xl' : 'text-xl'} font-extrabold text-[#0F172A] tabular-nums block`}>
-                              {display.main}
-                            </span>
-                            <span className="text-xs text-[#475569]">
-                              {display.sub}
-                            </span>
-                          </>
-                        );
-                      })()}
-                    </div>
-
-                    <ul className="space-y-2.5 text-xs text-[#475569]">
-                      <li className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-[#065F46] shrink-0 mt-0.5" />
-                        <span>
-                          {plan.maxProducts === -1 ? (
-                            <strong className="text-[#0F172A]">Unlimited Active Products</strong>
-                          ) : (
-                            <>
-                              Up to{' '}
-                              <strong className="text-[#0F172A] tabular-nums">
-                                {plan.maxProducts}
-                              </strong>{' '}
-                              Active {plan.maxProducts === 1 ? 'Product' : 'Products'}
-                            </>
-                          )}
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-[#065F46] shrink-0 mt-0.5" />
-                        <span>
-                          <strong className="text-[#0F172A] tabular-nums">
-                            {plan.maxStorageMB} MB
-                          </strong>{' '}
-                          Media Storage
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-[#065F46] shrink-0 mt-0.5" />
-                        <span>
-                          Up to{' '}
-                          <strong className="text-[#0F172A] tabular-nums">{plan.maxStaff}</strong>{' '}
-                          Team {plan.maxStaff === 1 ? 'Member' : 'Members'}
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-[#065F46] shrink-0 mt-0.5" />
-                        <span>COD, EasyPaisa, JazzCash &amp; Self-Pickup</span>
-                      </li>
-                      {plan.features?.pos && (
-                        <li className="flex items-start gap-2">
-                          <Check className="w-4 h-4 text-[#065F46] shrink-0 mt-0.5" />
-                          <span>Counter POS Billing &amp; Barcode Scan</span>
-                        </li>
-                      )}
-                      {plan.features?.khata && (
-                        <li className="flex items-start gap-2">
-                          <Check className="w-4 h-4 text-[#065F46] shrink-0 mt-0.5" />
-                          <span>Suppliers, Purchases &amp; Customer Khata</span>
-                        </li>
-                      )}
-                      {plan.features?.advancedReports && (
-                        <li className="flex items-start gap-2">
-                          <Check className="w-4 h-4 text-[#065F46] shrink-0 mt-0.5" />
-                          <span>COGS, Expenses &amp; Net Profit Reports</span>
-                        </li>
-                      )}
-                      {plan.features?.prioritySupport && (
-                        <li className="flex items-start gap-2">
-                          <Check className="w-4 h-4 text-[#065F46] shrink-0 mt-0.5" />
-                          <span>Priority Merchant Support</span>
-                        </li>
-                      )}
-                    </ul>
-                  </div>
-
-                  <Link
-                    to={`/register?plan=${plan.id}&cycle=${billingCycle}`}
-                    onClick={() =>
-                      trackSubscriptionSelection({
-                        planId: plan.id,
-                        planName: plan.name,
-                        billingCycle,
-                        pricePkr: price,
-                        source: 'landing_pricing',
-                      })
-                    }
-                    className={`mt-7 w-full py-2.5 px-4 rounded-lg text-xs font-semibold text-center transition-colors ${
+                const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
+                const isHighlighted = Boolean(plan.isPopular);
+                const display = formatPublicPlanPriceLabel(plan, billingCycle);
+                return (
+                  <div
+                    key={plan.id}
+                    className={`rounded-xl p-6 sm:p-7 flex flex-col justify-between transition-colors ${
                       isHighlighted
-                        ? 'bg-[#065F46] hover:bg-[#047857] text-white'
-                        : 'bg-[#0F172A] hover:bg-[#065F46] text-white'
+                        ? 'bg-[#0E1116] text-[#F4EFE6] border border-[#C9A76A] shadow-xl'
+                        : 'bg-[#FFFDFA] dark:bg-[#12161C] text-[#111317] dark:text-[#F4EFE6] border border-[#DFD7C8] dark:border-[#252C36]'
                     }`}
                   >
-                    {price === 0
-                      ? plan.id === 'free-trial' || plan.slug === 'free-trial'
-                        ? 'Start Free Trial'
-                        : 'Get Started Free'
-                      : `Choose ${plan.name}`}
-                  </Link>
-                </div>
-              );
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-display text-lg font-bold tracking-tight">
+                            {plan.name}
+                          </h3>
+                          {isHighlighted && (
+                            <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#C9A76A] shrink-0">
+                              Recommended
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className={`text-xs leading-relaxed min-h-[36px] ${
+                            isHighlighted ? 'text-[#A3A8B2]' : 'text-[#545861] dark:text-[#A3A8B2]'
+                          }`}
+                        >
+                          {sanitizePublicPlanDescription(plan.description)}
+                        </p>
+                      </div>
+
+                      <div
+                        className={`pt-2 pb-4 border-b ${
+                          isHighlighted
+                            ? 'border-white/12'
+                            : 'border-[#DFD7C8] dark:border-[#252C36]'
+                        }`}
+                      >
+                        <span
+                          className={`font-display ${
+                            display.isApproved ? 'text-3xl' : 'text-xl'
+                          } font-extrabold tabular-nums block`}
+                        >
+                          {display.main}
+                        </span>
+                        <span
+                          className={`text-xs ${
+                            isHighlighted ? 'text-[#A3A8B2]' : 'text-[#545861] dark:text-[#A3A8B2]'
+                          }`}
+                        >
+                          {display.sub}
+                        </span>
+                      </div>
+
+                      <ul
+                        className={`space-y-2.5 text-xs ${
+                          isHighlighted ? 'text-[#D4CEC2]' : 'text-[#545861] dark:text-[#D4CEC2]'
+                        }`}
+                      >
+                        <li className="flex items-start gap-2">
+                          <Check
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                              isHighlighted ? 'text-[#C9A76A]' : 'text-[#0B6B54] dark:text-[#18B88C]'
+                            }`}
+                          />
+                          <span>
+                            {plan.maxProducts === -1 ? (
+                              <strong className={isHighlighted ? 'text-[#F4EFE6]' : 'text-[#111317] dark:text-[#F4EFE6]'}>
+                                Unlimited Active Products
+                              </strong>
+                            ) : (
+                              <>
+                                Up to{' '}
+                                <strong className={`tabular-nums ${isHighlighted ? 'text-[#F4EFE6]' : 'text-[#111317] dark:text-[#F4EFE6]'}`}>
+                                  {plan.maxProducts}
+                                </strong>{' '}
+                                Active {plan.maxProducts === 1 ? 'Product' : 'Products'}
+                              </>
+                            )}
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Check
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                              isHighlighted ? 'text-[#C9A76A]' : 'text-[#0B6B54] dark:text-[#18B88C]'
+                            }`}
+                          />
+                          <span>
+                            <strong className={`tabular-nums ${isHighlighted ? 'text-[#F4EFE6]' : 'text-[#111317] dark:text-[#F4EFE6]'}`}>
+                              {plan.maxStorageMB} MB
+                            </strong>{' '}
+                            Media Storage
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Check
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                              isHighlighted ? 'text-[#C9A76A]' : 'text-[#0B6B54] dark:text-[#18B88C]'
+                            }`}
+                          />
+                          <span>
+                            Up to{' '}
+                            <strong className={`tabular-nums ${isHighlighted ? 'text-[#F4EFE6]' : 'text-[#111317] dark:text-[#F4EFE6]'}`}>
+                              {plan.maxStaff}
+                            </strong>{' '}
+                            Team {plan.maxStaff === 1 ? 'Member' : 'Members'}
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Check
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                              isHighlighted ? 'text-[#C9A76A]' : 'text-[#0B6B54] dark:text-[#18B88C]'
+                            }`}
+                          />
+                          <span>COD, EasyPaisa, JazzCash &amp; Self-Pickup</span>
+                        </li>
+                        {plan.features?.pos && (
+                          <li className="flex items-start gap-2">
+                            <Check
+                              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                isHighlighted ? 'text-[#C9A76A]' : 'text-[#0B6B54] dark:text-[#18B88C]'
+                              }`}
+                            />
+                            <span>Counter POS Billing &amp; Barcode Scan</span>
+                          </li>
+                        )}
+                        {plan.features?.khata && (
+                          <li className="flex items-start gap-2">
+                            <Check
+                              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                isHighlighted ? 'text-[#C9A76A]' : 'text-[#0B6B54] dark:text-[#18B88C]'
+                              }`}
+                            />
+                            <span>Suppliers, Purchases &amp; Customer Khata</span>
+                          </li>
+                        )}
+                        {plan.features?.advancedReports && (
+                          <li className="flex items-start gap-2">
+                            <Check
+                              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                isHighlighted ? 'text-[#C9A76A]' : 'text-[#0B6B54] dark:text-[#18B88C]'
+                              }`}
+                            />
+                            <span>COGS, Expenses &amp; Net Profit Reports</span>
+                          </li>
+                        )}
+                        {plan.features?.prioritySupport && (
+                          <li className="flex items-start gap-2">
+                            <Check
+                              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                isHighlighted ? 'text-[#C9A76A]' : 'text-[#0B6B54] dark:text-[#18B88C]'
+                              }`}
+                            />
+                            <span>Priority Merchant Support</span>
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+
+                    <Link
+                      to={`/register?plan=${plan.id}&cycle=${billingCycle}`}
+                      onClick={() =>
+                        trackSubscriptionSelection({
+                          planId: plan.id,
+                          planName: plan.name,
+                          billingCycle,
+                          pricePkr: price,
+                          source: 'landing_pricing',
+                        })
+                      }
+                      className={`mt-7 w-full py-2.5 px-4 rounded-lg text-xs font-semibold text-center transition-colors ${
+                        isHighlighted
+                          ? 'bg-[#C9A76A] hover:bg-[#DEC18A] text-[#0B0D10]'
+                          : 'bg-[#0E1116] dark:bg-[#149B78] hover:bg-[#0B6B54] dark:hover:bg-[#18B88C] text-white'
+                      }`}
+                    >
+                      {price === 0
+                        ? plan.id === 'free-trial' || plan.slug === 'free-trial'
+                          ? 'Start Free Trial'
+                          : 'Get Started Free'
+                        : `Choose ${plan.name}`}
+                    </Link>
+                  </div>
+                );
               })
             )}
           </div>
@@ -680,41 +740,40 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
       {/* Contact & FAQ Section */}
       <section
         id="contact"
-        className="bg-white text-[#0F172A] py-16 sm:py-24"
+        className="bg-[#FFFDFA] dark:bg-[#12161C] text-[#111317] dark:text-[#F4EFE6] py-16 sm:py-24"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-            {/* Left Contact Column */}
             <div className="lg:col-span-5 space-y-6">
               <div className="space-y-2.5">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
-                  Contact &amp; Support
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A793E] dark:text-[#C9A76A]">
+                  Onboarding &amp; Support
                 </p>
-                <h2 className="font-display text-3xl font-extrabold tracking-tight text-[#0F172A] text-balance">
-                  Questions Before Launching?
+                <h2 className="font-display text-3xl font-extrabold tracking-tight text-[#111317] dark:text-[#F4EFE6] text-balance">
+                  Questions before launching?
                 </h2>
-                <p className="text-sm text-[#475569] leading-relaxed">
-                  Reach our onboarding team for guidance on migrating your product catalog,
-                  configuring payment wallets, or selecting the right store category.
+                <p className="text-sm text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                  Reach our onboarding desk for guidance on migrating your catalog, configuring
+                  payment wallets, or choosing the right industry workspace.
                 </p>
               </div>
 
-              <div className="space-y-3 text-sm text-[#475569] pt-2 border-t border-[#E2E8F0]">
+              <div className="space-y-3 text-sm pt-2 border-t border-[#DFD7C8] dark:border-[#252C36]">
                 {(platformSettings?.supportEmail || BRAND.supportEmail) && (
                   <a
                     href={`mailto:${platformSettings?.supportEmail || BRAND.supportEmail}`}
-                    className="flex items-center gap-2.5 text-[#0F172A] hover:text-[#065F46] transition-colors"
+                    className="flex items-center gap-2.5 text-[#111317] dark:text-[#F4EFE6] hover:text-[#0B6B54] dark:hover:text-[#18B88C] transition-colors"
                   >
-                    <Mail className="w-4 h-4 text-[#065F46] shrink-0" />
+                    <Mail className="w-4 h-4 text-[#9A793E] dark:text-[#C9A76A] shrink-0" />
                     <span>{platformSettings?.supportEmail || BRAND.supportEmail}</span>
                   </a>
                 )}
                 {validPhone && (
                   <a
                     href={`tel:${validPhone.replace(/\s+/g, '')}`}
-                    className="flex items-center gap-2.5 text-[#0F172A] hover:text-[#065F46] transition-colors tabular-nums"
+                    className="flex items-center gap-2.5 text-[#111317] dark:text-[#F4EFE6] hover:text-[#0B6B54] dark:hover:text-[#18B88C] transition-colors tabular-nums"
                   >
-                    <Phone className="w-4 h-4 text-[#065F46] shrink-0" />
+                    <Phone className="w-4 h-4 text-[#9A793E] dark:text-[#C9A76A] shrink-0" />
                     <span>{validPhone}</span>
                   </a>
                 )}
@@ -723,9 +782,9 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                     href={platformSettings.websiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-2.5 text-[#0F172A] hover:text-[#065F46] transition-colors"
+                    className="flex items-center gap-2.5 text-[#111317] dark:text-[#F4EFE6] hover:text-[#0B6B54] dark:hover:text-[#18B88C] transition-colors"
                   >
-                    <Globe className="w-4 h-4 text-[#065F46] shrink-0" />
+                    <Globe className="w-4 h-4 text-[#9A793E] dark:text-[#C9A76A] shrink-0" />
                     <span>{platformSettings.websiteUrl.replace(/^https?:\/\//i, '')}</span>
                   </a>
                 )}
@@ -741,7 +800,7 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                       rel="noopener noreferrer"
                       aria-label={`${platformName} on ${entry.label}`}
                       title={entry.label}
-                      className="w-9 h-9 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#065F46] text-[#475569] hover:text-[#065F46] flex items-center justify-center transition-colors"
+                      className="w-9 h-9 rounded-lg border border-[#DFD7C8] dark:border-[#252C36] bg-[#F7F3EC] dark:bg-[#0B0D10] hover:border-[#B89452] text-[#545861] dark:text-[#A3A8B2] hover:text-[#111317] dark:hover:text-[#F4EFE6] flex items-center justify-center transition-colors"
                     >
                       {renderPlatformSocialIcon(entry.platform)}
                     </a>
@@ -752,34 +811,33 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
                   to="/register"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-semibold transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0B6B54] hover:bg-[#085442] dark:bg-[#149B78] dark:hover:bg-[#18B88C] text-white text-sm font-semibold transition-colors"
                 >
                   Create Your Storefront
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
                   to="/contact"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#065F46] text-[#0F172A] text-sm font-semibold transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#DFD7C8] dark:border-[#252C36] bg-[#F7F3EC] dark:bg-[#0B0D10] hover:border-[#B89452] text-[#111317] dark:text-[#F4EFE6] text-sm font-semibold transition-colors"
                 >
                   Contact Support
                 </Link>
               </div>
             </div>
 
-            {/* Right Clean Hairline FAQ Accordion */}
             <div id="faq" className="lg:col-span-7 space-y-4">
               <div className="flex items-center justify-between gap-4">
-                <h2 className="font-display text-xl font-bold text-[#0F172A]">
+                <h2 className="font-display text-xl font-bold text-[#111317] dark:text-[#F4EFE6]">
                   Frequently Asked Questions
                 </h2>
                 <Link
                   to="/faq"
-                  className="text-xs font-semibold text-[#065F46] hover:underline whitespace-nowrap"
+                  className="text-xs font-semibold text-[#0B6B54] dark:text-[#18B88C] hover:underline whitespace-nowrap"
                 >
                   View all FAQs
                 </Link>
               </div>
-              <div className="divide-y divide-[#E2E8F0] border-y border-[#E2E8F0]">
+              <div className="divide-y divide-[#DFD7C8] dark:divide-[#252C36] border-y border-[#DFD7C8] dark:border-[#252C36]">
                 {PLATFORM_FAQ_ITEMS.map((item, idx) => {
                   const isOpen = openFaqIdx === idx;
                   return (
@@ -790,12 +848,12 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                         onClick={() => setOpenFaqIdx(isOpen ? null : idx)}
                         className="w-full py-4 text-left flex items-center justify-between gap-4 cursor-pointer"
                       >
-                        <span className="font-display text-sm sm:text-base font-bold text-[#0F172A]">
+                        <span className="font-display text-sm sm:text-base font-bold text-[#111317] dark:text-[#F4EFE6]">
                           {item.q}
                         </span>
                         <ChevronDown
-                          className={`w-4 h-4 text-[#475569] shrink-0 transition-transform duration-200 ${
-                            isOpen ? 'rotate-180 text-[#065F46]' : ''
+                          className={`w-4 h-4 text-[#545861] dark:text-[#A3A8B2] shrink-0 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180 text-[#9A793E] dark:text-[#C9A76A]' : ''
                           }`}
                         />
                       </button>
@@ -806,10 +864,12 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                             initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
                             animate={{ height: 'auto', opacity: 1 }}
                             exit={prefersReducedMotion ? undefined : { height: 0, opacity: 0 }}
-                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                             className="overflow-hidden"
                           >
-                            <p className="pb-4 text-sm text-[#475569] leading-relaxed">{item.a}</p>
+                            <p className="pb-4 text-sm text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                              {item.a}
+                            </p>
                           </motion.div>
                         )}
                       </AnimatePresence>

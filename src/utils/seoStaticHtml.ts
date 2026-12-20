@@ -38,6 +38,7 @@ import {
 } from './seo';
 import { DEFAULT_HOME_SERVICE_CATEGORIES } from './homeServicesDomain';
 import { isNoIndexPath, normalizePathname } from './seoRoutes';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 
 export interface StaticSeoRouteSpec {
   path: string;
@@ -51,7 +52,9 @@ const CORE_NOSCRIPT_LINKS = [
   { href: '/features', label: 'Features' },
   { href: '/solutions', label: 'Solutions' },
   { href: '/services', label: 'Services Marketplace' },
-  { href: '/properties', label: 'Properties Marketplace' },
+  ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED
+    ? [{ href: '/properties', label: 'Properties Marketplace' }]
+    : []),
   { href: '/business-software', label: 'All Pakistan Locations' },
   { href: '/guides', label: 'Merchant Guides' },
   { href: '/pricing', label: 'Pricing' },
@@ -697,7 +700,7 @@ export function getAllStaticPrerenderPaths(): string[] {
     '/solutions',
     ...SEO_SOLUTIONS.map((s) => `/solutions/${s.slug}`),
     '/services',
-    '/properties',
+    ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED ? ['/properties'] : []),
     ...DEFAULT_HOME_SERVICE_CATEGORIES.map((c) => `/services/${c.slug}`),
     '/business-software',
     ...ALL_PAKISTAN_PROVINCES.map((p) => buildProvincePath(p.slug)),

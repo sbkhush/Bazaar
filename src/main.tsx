@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { initAnalytics } from './utils/analytics';
+import { ThemeProvider } from './context/ThemeContext';
 
 declare global {
   interface Window {
@@ -16,7 +17,11 @@ const rootEl = document.getElementById('root');
 
 if (rootEl) {
   try {
-    createRoot(rootEl).render(<App />);
+    createRoot(rootEl).render(
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
+    );
     window.__SBKHUSH_BOOTED__ = true;
     window.__BAZAARPK_BOOTED__ = true;
   } catch (err) {

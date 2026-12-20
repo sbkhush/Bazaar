@@ -94,8 +94,8 @@ const RetailOverviewContent: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="py-20 flex justify-center text-xs text-slate-500 gap-2">
-        <Loader2 className="w-5 h-5 animate-spin text-[#065F46]" /> Loading shop metrics...
+      <div className="py-20 flex justify-center text-xs text-[#545861] dark:text-[#A3A8B2] gap-2">
+        <Loader2 className="w-5 h-5 animate-spin text-[#0B6B54] dark:text-[#149B78]" /> Loading shop metrics...
       </div>
     );
   }
@@ -216,10 +216,10 @@ const RetailOverviewContent: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+          <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#111317] dark:text-[#F4EFE6] tracking-tight">
             Store Overview
           </h2>
-          <p className="text-xs text-[#475569] mt-0.5">
+          <p className="text-xs text-[#545861] dark:text-[#A3A8B2] mt-0.5">
             Real-time storefront &amp; POS sales, stock thresholds, quota usage, and setup progress.
           </p>
         </div>
@@ -229,49 +229,49 @@ const RetailOverviewContent: React.FC = () => {
             {canUseFeature('pos') && (
               <Link
                 to="/dashboard/pos"
-                className="px-4 py-2 bg-[#0F172A] hover:bg-slate-800 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                className="px-4 py-2 bg-[#0E1116] dark:bg-[#F4EFE6] hover:bg-[#191F27] dark:hover:bg-[#EFE8DC] text-[#F4EFE6] dark:text-[#0E1116] rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <Calculator className="w-3.5 h-3.5" /> Open POS
               </Link>
             )}
             <Link
               to="/dashboard/products"
-              className="px-4 py-2 bg-[#065F46] hover:bg-[#047857] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-4 py-2 bg-[#0B6B54] hover:bg-[#085341] dark:bg-[#149B78] dark:hover:bg-[#18B88C] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <Plus className="w-3.5 h-3.5" /> Add Product
             </Link>
             <Link
               to="/dashboard/marketing"
-              className="px-4 py-2 border border-[#E2E8F0] bg-white hover:border-[#065F46] text-[#0F172A] rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-4 py-2 border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] hover:border-[#9A793E] dark:hover:border-[#C9A76A] text-[#111317] dark:text-[#F4EFE6] rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
-              <QrCode className="w-3.5 h-3.5 text-[#065F46]" /> Shop QR &amp; Poster
+              <QrCode className="w-3.5 h-3.5 text-[#9A793E] dark:text-[#C9A76A]" /> Shop QR &amp; Poster
             </Link>
             <Link
               to="/dashboard/settings"
-              className="px-4 py-2 border border-[#E2E8F0] bg-white hover:border-[#065F46] text-[#0F172A] rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-4 py-2 border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] hover:border-[#9A793E] dark:hover:border-[#C9A76A] text-[#111317] dark:text-[#F4EFE6] rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
-              <Settings className="w-3.5 h-3.5 text-[#475569]" /> Payment &amp; Pickup
+              <Settings className="w-3.5 h-3.5 text-[#545861] dark:text-[#A3A8B2]" /> Payment &amp; Pickup
             </Link>
           </div>
         )}
       </div>
 
       {trialInfo.isTrial && (
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
-            <p className="font-bold text-[#0F172A] tabular-nums">
+            <p className="font-bold text-[#111317] dark:text-[#F4EFE6] tabular-nums">
               {trialInfo.isTrialExpired
                 ? 'Free Trial Expired — Upgrade to Resume Editing'
                 : `Free Trial Active · ${trialInfo.daysRemaining} ${trialInfo.daysRemaining === 1 ? 'day' : 'days'} remaining`}
             </p>
-            <p className="text-[#475569] mt-0.5 tabular-nums">
+            <p className="text-[#545861] dark:text-[#A3A8B2] mt-0.5 tabular-nums">
               Started {trialInfo.trialStartDate ? new Date(trialInfo.trialStartDate).toLocaleDateString('en-PK') : 'N/A'} · Ends{' '}
               {trialInfo.trialEndDate ? new Date(trialInfo.trialEndDate).toLocaleDateString('en-PK') : 'N/A'} · All store data stays preserved after trial.
             </p>
           </div>
           <Link
             to="/dashboard/subscription"
-            className="px-3.5 py-2 bg-[#065F46] hover:bg-[#047857] text-white rounded-lg font-semibold whitespace-nowrap transition-colors"
+            className="px-3.5 py-2 bg-[#0B6B54] hover:bg-[#085341] dark:bg-[#149B78] dark:hover:bg-[#18B88C] text-white rounded-lg font-semibold whitespace-nowrap transition-colors"
           >
             Upgrade Plan
           </Link>
@@ -280,16 +280,16 @@ const RetailOverviewContent: React.FC = () => {
 
       {/* Interactive Onboarding Checklist */}
       {completedSteps < checklistSteps.length && (
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
+        <div className="bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-display text-sm font-bold text-[#0F172A]">
+              <h3 className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6]">
                 Store Launch Checklist ·{' '}
-                <span className="tabular-nums text-[#065F46]">
+                <span className="tabular-nums text-[#0B6B54] dark:text-[#18B88C]">
                   {completedSteps}/{checklistSteps.length} Complete
                 </span>
               </h3>
-              <p className="text-xs text-[#475569] mt-0.5">
+              <p className="text-xs text-[#545861] dark:text-[#A3A8B2] mt-0.5">
                 Complete these essentials so shoppers can browse and place orders cleanly.
               </p>
             </div>
@@ -297,9 +297,9 @@ const RetailOverviewContent: React.FC = () => {
               <Link
                 to={publicStorePath}
                 target="_blank"
-                className="px-3.5 py-2 bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#065F46] text-[#0F172A] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                className="px-3.5 py-2 bg-[#EFE8DC]/70 dark:bg-[#191F27] border border-[#DFD7C8] dark:border-[#252C36] hover:border-[#9A793E] dark:hover:border-[#C9A76A] text-[#111317] dark:text-[#F4EFE6] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
               >
-                Open Public Storefront <ExternalLink className="w-3.5 h-3.5 text-[#065F46]" />
+                Open Public Storefront <ExternalLink className="w-3.5 h-3.5 text-[#9A793E] dark:text-[#C9A76A]" />
               </Link>
             )}
           </div>
@@ -310,14 +310,14 @@ const RetailOverviewContent: React.FC = () => {
                 to={step.to}
                 className={`p-3 rounded-lg border flex items-center gap-2 transition-colors ${
                   step.done
-                    ? 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569]'
-                    : 'bg-white border-[#E2E8F0] hover:border-[#065F46] text-[#0F172A] font-semibold'
+                    ? 'bg-[#EFE8DC]/50 dark:bg-[#191F27]/70 border-[#DFD7C8] dark:border-[#252C36] text-[#545861] dark:text-[#A3A8B2]'
+                    : 'bg-[#FFFDFA] dark:bg-[#12161C] border-[#DFD7C8] dark:border-[#252C36] hover:border-[#0B6B54] dark:hover:border-[#149B78] text-[#111317] dark:text-[#F4EFE6] font-semibold'
                 }`}
               >
                 {step.done ? (
-                  <CheckCircle2 className="w-4 h-4 text-[#065F46] shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-[#0B6B54] dark:text-[#18B88C] shrink-0" />
                 ) : (
-                  <Circle className="w-4 h-4 text-slate-400 shrink-0" />
+                  <Circle className="w-4 h-4 text-[#9A793E] dark:text-[#C9A76A] shrink-0" />
                 )}
                 <span className={step.done ? 'line-through opacity-75' : ''}>{step.label}</span>
               </Link>
@@ -354,44 +354,47 @@ const RetailOverviewContent: React.FC = () => {
             icon: Package,
           },
         ].map((kpi, idx) => (
-          <div key={idx} className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-2">
-            <div className="flex items-center justify-between text-[#475569]">
-              <span className="text-[11px] font-semibold uppercase tracking-wider">{kpi.label}</span>
-              <kpi.icon className="w-4 h-4 text-[#065F46]" strokeWidth={1.75} />
+          <div
+            key={idx}
+            className="bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5 space-y-2 shadow-[0_1px_2px_rgba(11,13,16,0.04)]"
+          >
+            <div className="flex items-center justify-between text-[#545861] dark:text-[#A3A8B2]">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.08em]">{kpi.label}</span>
+              <kpi.icon className="w-4 h-4 text-[#9A793E] dark:text-[#C9A76A]" strokeWidth={1.75} />
             </div>
-            <p className="font-display text-2xl font-extrabold text-[#0F172A] tabular-nums">{kpi.value}</p>
-            <p className="text-[11px] text-[#475569] tabular-nums">{kpi.sub}</p>
+            <p className="font-display text-2xl font-extrabold text-[#111317] dark:text-[#F4EFE6] tabular-nums">{kpi.value}</p>
+            <p className="text-[11px] text-[#545861] dark:text-[#A3A8B2] tabular-nums">{kpi.sub}</p>
           </div>
         ))}
       </div>
 
       {/* 2-Column Primary Split: Sales Chart & Plan Quotas */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-xl p-5">
-          <h3 className="font-display text-sm font-bold text-[#0F172A] mb-1">7-Day Combined Revenue (PKR)</h3>
-          <p className="text-[11px] text-[#475569] mb-4">Online storefront orders · POS counter billing</p>
-          <SimpleBarChart data={salesChart} barColor="#065F46" valuePrefix="Rs. " />
+        <div className="lg:col-span-7 bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5">
+          <h3 className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6] mb-1">7-Day Combined Revenue (PKR)</h3>
+          <p className="text-[11px] text-[#545861] dark:text-[#A3A8B2] mb-4">Online storefront orders · POS counter billing</p>
+          <SimpleBarChart data={salesChart} barColor="#0B6B54" valuePrefix="Rs. " />
         </div>
 
-        <div className="lg:col-span-5 bg-white border border-[#E2E8F0] rounded-xl p-5 flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-5 bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5 flex flex-col justify-between space-y-4">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-[#0F172A]">Plan Limits &amp; Usage</h3>
-              <span className="text-xs font-semibold text-[#065F46]">{plan.name}</span>
+              <h3 className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6]">Plan Limits &amp; Usage</h3>
+              <span className="text-xs font-semibold text-[#9A793E] dark:text-[#C9A76A]">{plan.name}</span>
             </div>
 
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between">
-                <span className="text-[#475569]">Active Products Used</span>
-                <span className="font-bold text-[#0F172A] tabular-nums">
+                <span className="text-[#545861] dark:text-[#A3A8B2]">Active Products Used</span>
+                <span className="font-bold text-[#111317] dark:text-[#F4EFE6] tabular-nums">
                   {activeCount} / {isUnlimitedProducts ? 'Unlimited' : plan.maxProducts}
                 </span>
               </div>
-              <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-[#065F46]" style={{ width: `${prodPct}%` }} />
+              <div className="h-2 bg-[#EFE8DC] dark:bg-[#191F27] rounded-full overflow-hidden">
+                <div className="h-full bg-[#0B6B54] dark:bg-[#149B78]" style={{ width: `${prodPct}%` }} />
               </div>
               {!isUnlimitedProducts && activeCount >= plan.maxProducts && (
-                <p className="text-[11px] text-amber-700 font-semibold">
+                <p className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold">
                   Limit reached — upgrade to publish more products.
                 </p>
               )}
@@ -399,57 +402,57 @@ const RetailOverviewContent: React.FC = () => {
 
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between">
-                <span className="text-[#475569]">Cloud Storage Used</span>
-                <span className="font-bold text-[#0F172A] tabular-nums">{usedStorageMB} MB / {plan.maxStorageMB} MB</span>
+                <span className="text-[#545861] dark:text-[#A3A8B2]">Cloud Storage Used</span>
+                <span className="font-bold text-[#111317] dark:text-[#F4EFE6] tabular-nums">{usedStorageMB} MB / {plan.maxStorageMB} MB</span>
               </div>
-              <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-[#0F172A]" style={{ width: `${storPct}%` }} />
+              <div className="h-2 bg-[#EFE8DC] dark:bg-[#191F27] rounded-full overflow-hidden">
+                <div className="h-full bg-[#9A793E] dark:bg-[#C9A76A]" style={{ width: `${storPct}%` }} />
               </div>
             </div>
 
             {suppliers.length > 0 && (
-              <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-between text-xs">
-                <span className="text-[#475569]">Supplier Payables Due</span>
-                <span className="font-bold text-rose-700 tabular-nums">{formatPKR(totalPayables)}</span>
+              <div className="pt-3 border-t border-[#DFD7C8] dark:border-[#252C36] flex items-center justify-between text-xs">
+                <span className="text-[#545861] dark:text-[#A3A8B2]">Supplier Payables Due</span>
+                <span className="font-bold text-rose-700 dark:text-rose-400 tabular-nums">{formatPKR(totalPayables)}</span>
               </div>
             )}
           </div>
 
           <Link
             to="/dashboard/subscription"
-            className="w-full py-2.5 border border-[#E2E8F0] hover:border-[#065F46] rounded-lg text-xs font-semibold text-[#0F172A] flex items-center justify-center gap-1.5 transition-colors"
+            className="w-full py-2.5 border border-[#DFD7C8] dark:border-[#252C36] hover:border-[#9A793E] dark:hover:border-[#C9A76A] rounded-lg text-xs font-semibold text-[#111317] dark:text-[#F4EFE6] flex items-center justify-center gap-1.5 transition-colors"
           >
-            <CreditCard className="w-3.5 h-3.5 text-[#065F46]" /> Upgrade or Renew Plan
+            <CreditCard className="w-3.5 h-3.5 text-[#9A793E] dark:text-[#C9A76A]" /> Upgrade or Renew Plan
           </Link>
         </div>
       </div>
 
       {/* Low Stock & Top Selling */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3">
+        <div className="bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-bold text-[#0F172A] flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4 text-amber-600" /> Low-Stock Alerts
+            <h3 className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6] flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-[#9A793E] dark:text-[#C9A76A]" /> Low-Stock Alerts
             </h3>
-            <Link to="/dashboard/inventory" className="text-xs font-semibold text-[#065F46] hover:underline">
+            <Link to="/dashboard/inventory" className="text-xs font-semibold text-[#0B6B54] dark:text-[#18B88C] hover:underline">
               Adjust Stock
             </Link>
           </div>
           {lowStockProducts.length === 0 ? (
-            <p className="text-xs text-[#475569] py-4 text-center">All active products are healthy in stock.</p>
+            <p className="text-xs text-[#545861] dark:text-[#A3A8B2] py-4 text-center">All active products are healthy in stock.</p>
           ) : (
-            <div className="divide-y divide-[#E2E8F0] text-xs">
+            <div className="divide-y divide-[#DFD7C8] dark:divide-[#252C36] text-xs">
               {lowStockProducts.slice(0, 5).map((p) => (
                 <div key={p.id} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#0F172A] truncate">{p.title}</p>
-                    <p className="text-[11px] text-[#475569] font-mono tabular-nums">
+                    <p className="font-semibold text-[#111317] dark:text-[#F4EFE6] truncate">{p.title}</p>
+                    <p className="text-[11px] text-[#545861] dark:text-[#A3A8B2] font-mono tabular-nums">
                       SKU: {p.sku} · Threshold: {p.minStockAlert ?? 5}
                     </p>
                   </div>
                   <span
                     className={`font-bold tabular-nums shrink-0 ${
-                      p.stock <= 0 ? 'text-rose-700' : 'text-amber-700'
+                      p.stock <= 0 ? 'text-rose-700 dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
                     {p.stock} {p.unit || 'pcs'}
@@ -460,24 +463,24 @@ const RetailOverviewContent: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3">
+        <div className="bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-bold text-[#0F172A]">Top-Selling Products</h3>
-            <Link to="/dashboard/reports" className="text-xs font-semibold text-[#065F46] hover:underline">
+            <h3 className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6]">Top-Selling Products</h3>
+            <Link to="/dashboard/reports" className="text-xs font-semibold text-[#0B6B54] dark:text-[#18B88C] hover:underline">
               View Reports
             </Link>
           </div>
           {topSelling.length === 0 ? (
-            <p className="text-xs text-[#475569] py-4 text-center">Sales rankings appear after your first order or POS sale.</p>
+            <p className="text-xs text-[#545861] dark:text-[#A3A8B2] py-4 text-center">Sales rankings appear after your first order or POS sale.</p>
           ) : (
-            <div className="divide-y divide-[#E2E8F0] text-xs">
+            <div className="divide-y divide-[#DFD7C8] dark:divide-[#252C36] text-xs">
               {topSelling.map((item, idx) => (
                 <div key={idx} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#0F172A] truncate">{item.title}</p>
-                    <p className="text-[11px] text-[#475569] tabular-nums">{item.qty} units sold</p>
+                    <p className="font-semibold text-[#111317] dark:text-[#F4EFE6] truncate">{item.title}</p>
+                    <p className="text-[11px] text-[#545861] dark:text-[#A3A8B2] tabular-nums">{item.qty} units sold</p>
                   </div>
-                  <span className="font-bold text-[#065F46] tabular-nums shrink-0">
+                  <span className="font-bold text-[#0B6B54] dark:text-[#18B88C] tabular-nums shrink-0">
                     {formatPKR(item.revenue)}
                   </span>
                 </div>
@@ -489,30 +492,30 @@ const RetailOverviewContent: React.FC = () => {
 
       {/* Recent Orders & Recent Purchases */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3">
+        <div className="bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-bold text-[#0F172A]">Recent Store Orders</h3>
-            <Link to="/dashboard/orders" className="text-xs font-semibold text-[#065F46] hover:underline">
+            <h3 className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6]">Recent Store Orders</h3>
+            <Link to="/dashboard/orders" className="text-xs font-semibold text-[#0B6B54] dark:text-[#18B88C] hover:underline">
               Manage All
             </Link>
           </div>
           {orders.length === 0 ? (
-            <p className="text-xs text-[#475569] py-6 text-center">No orders placed in this shop yet.</p>
+            <p className="text-xs text-[#545861] dark:text-[#A3A8B2] py-6 text-center">No orders placed in this shop yet.</p>
           ) : (
-            <div className="divide-y divide-[#E2E8F0] text-xs">
+            <div className="divide-y divide-[#DFD7C8] dark:divide-[#252C36] text-xs">
               {orders.slice(0, 5).map((o) => (
                 <div key={o.id} className="py-3 flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#0F172A] truncate">
+                    <p className="font-semibold text-[#111317] dark:text-[#F4EFE6] truncate">
                       {o.orderNumber} · {o.customer.name}
                     </p>
-                    <p className="text-[11px] text-[#475569] truncate">
+                    <p className="text-[11px] text-[#545861] dark:text-[#A3A8B2] truncate">
                       {o.customer.city} · {o.paymentMethod.toUpperCase()} ({o.paymentStatus}) · {o.fulfillmentMethod === 'self_pickup' ? 'Self-Pickup' : 'Delivery'}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-bold text-[#0F172A] tabular-nums">{formatPKR(o.total)}</p>
-                    <span className="text-[11px] font-medium text-[#065F46]">{o.orderStatus}</span>
+                    <p className="font-bold text-[#111317] dark:text-[#F4EFE6] tabular-nums">{formatPKR(o.total)}</p>
+                    <span className="text-[11px] font-medium text-[#0B6B54] dark:text-[#18B88C]">{o.orderStatus}</span>
                   </div>
                 </div>
               ))}
@@ -520,30 +523,30 @@ const RetailOverviewContent: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3">
+        <div className="bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-bold text-[#0F172A]">Recent Supplier Purchases</h3>
-            <Link to="/dashboard/purchases" className="text-xs font-semibold text-[#065F46] hover:underline">
+            <h3 className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6]">Recent Supplier Purchases</h3>
+            <Link to="/dashboard/purchases" className="text-xs font-semibold text-[#0B6B54] dark:text-[#18B88C] hover:underline">
               Purchase Desk
             </Link>
           </div>
           {purchases.length === 0 ? (
-            <p className="text-xs text-[#475569] py-6 text-center">No wholesaler purchase bills recorded yet.</p>
+            <p className="text-xs text-[#545861] dark:text-[#A3A8B2] py-6 text-center">No wholesaler purchase bills recorded yet.</p>
           ) : (
-            <div className="divide-y divide-[#E2E8F0] text-xs">
+            <div className="divide-y divide-[#DFD7C8] dark:divide-[#252C36] text-xs">
               {purchases.slice(0, 5).map((pr) => (
                 <div key={pr.id} className="py-3 flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#0F172A] truncate">
+                    <p className="font-semibold text-[#111317] dark:text-[#F4EFE6] truncate">
                       {pr.invoiceNumber} · {pr.supplierName}
                     </p>
-                    <p className="text-[11px] text-[#475569] tabular-nums">
+                    <p className="text-[11px] text-[#545861] dark:text-[#A3A8B2] tabular-nums">
                       {pr.purchaseDate?.slice(0, 10)} · {pr.items.length} items
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-bold text-[#0F172A] tabular-nums">{formatPKR(pr.total)}</p>
-                    <span className={`text-[11px] font-medium tabular-nums ${pr.remainingPayable > 0 ? 'text-rose-700' : 'text-[#065F46]'}`}>
+                    <p className="font-bold text-[#111317] dark:text-[#F4EFE6] tabular-nums">{formatPKR(pr.total)}</p>
+                    <span className={`text-[11px] font-medium tabular-nums ${pr.remainingPayable > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#0B6B54] dark:text-[#18B88C]'}`}>
                       {pr.remainingPayable > 0 ? `Due ${formatPKR(pr.remainingPayable)}` : 'Paid'}
                     </span>
                   </div>

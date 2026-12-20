@@ -13,23 +13,24 @@ describe('SB Khush Full Platform Audit Regression Guards', () => {
     }
   });
 
-  it('exposes /services and /properties in PublicNavbar and PlatformFooter with zero stale solution counts', () => {
+  it('exposes /services in PublicNavbar and PlatformFooter and gates /properties behind FEATURE_FLAGS.REAL_ESTATE_ENABLED', () => {
     const navbar = read('src/platform/components/PublicNavbar.tsx');
     expect(navbar).toContain("to: '/services'");
-    expect(navbar).toContain("to: '/properties'");
+    expect(navbar).toContain('FEATURE_FLAGS.REAL_ESTATE_ENABLED');
     expect(navbar).toContain('Resources');
     expect(navbar).toContain('RESOURCES_DROPDOWN_LINKS');
+    expect(navbar).not.toContain('to="/login"');
 
     const footerFile = read('src/platform/components/ShowcaseAndPricingSection.tsx');
     expect(footerFile).toContain('to="/services"');
-    expect(footerFile).toContain('to="/properties"');
+    expect(footerFile).toContain('FEATURE_FLAGS.REAL_ESTATE_ENABLED');
     expect(footerFile).toContain('to="/register?accountType=service_provider"');
     expect(footerFile).toContain('All {SEO_SOLUTIONS.length} Solutions');
     expect(footerFile).not.toContain('All 20 Solutions');
 
     const features = read('src/platform/components/FeaturesAndSolutionsSection.tsx');
     expect(features).toContain('to="/services"');
-    expect(features).toContain('to="/properties"');
+    expect(features).toContain('FEATURE_FLAGS.REAL_ESTATE_ENABLED');
     expect(features).toContain('to="/register?accountType=restaurant_owner"');
     expect(features).not.toContain('12 Industry Blueprints');
     expect(features).not.toContain('20 business solutions');
@@ -51,23 +52,36 @@ describe('SB Khush Full Platform Audit Regression Guards', () => {
     expect(src).not.toContain('<footer className="mt-12 border-t border-slate-200 bg-white">');
   });
 
-  it('differentiates Shop, Service Provider, Real Estate, Restaurant, and Customer onboarding cards', () => {
+  it('differentiates Shop, Service Provider, Restaurant, and Customer cards and gates Real Estate behind FEATURE_FLAGS', () => {
     const selector = read('src/components/onboarding/AccountTypeSelector.tsx');
     expect(selector).toContain('How do you want to use SB Khush?');
     expect(selector).toContain('Sell Products / Run a Shop');
     expect(selector).toContain('Offer Services / Get Bookings');
-    expect(selector).toContain('Real Estate / Property Business');
+    expect(selector).toContain('FEATURE_FLAGS.REAL_ESTATE_ENABLED');
     expect(selector).toContain('Restaurant / Food Business');
     expect(selector).toContain('Shop & Book as a Customer');
     expect(selector).toContain('Start Selling');
     expect(selector).toContain('Become a Service Provider');
-    expect(selector).toContain('Start Property Business');
     expect(selector).toContain('Register Restaurant');
     expect(selector).toContain('Create Customer Account');
 
     const registerPage = read('src/platform/RegisterShopPage.tsx');
     expect(registerPage).toContain('handleSelectRealEstate');
     expect(registerPage).toContain('Real Estate Agency Onboarding');
+    expect(registerPage).toContain('FEATURE_FLAGS.REAL_ESTATE_ENABLED');
+  });
+
+  it('wires Obsidian Luxe theme tokens, persistent ThemeProvider, and Real Estate default-off flag', () => {
+    const css = read('src/index.css');
+    expect(css).toContain('@custom-variant dark');
+    expect(css).toContain('data-industry-accent');
+
+    const main = read('src/main.tsx');
+    expect(main).toContain('ThemeProvider');
+
+    const flags = read('src/config/featureFlags.ts');
+    expect(flags).toContain('REAL_ESTATE_ENABLED');
+    expect(flags).toContain('VITE_ENABLE_REAL_ESTATE');
   });
 
   it('hardens firestore.rules reserved slugs, publicProperties moderation/ownership, and realEstateLeads public stage', () => {

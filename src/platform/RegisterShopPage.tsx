@@ -28,6 +28,7 @@ import {
   getIndustryPublicPrefix,
   isKnownBusinessType,
 } from '../config/industryConfig';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 import { BillingCycle, BusinessType, PlatformSettings, Shop, SubscriptionPlan } from '../types';
 import {
   checkSlugAvailability,
@@ -109,7 +110,7 @@ export const RegisterShopPage: React.FC = () => {
     const initAcct = resolveInitialAccountType(searchParams);
     const typeParam = searchParams.get('type');
     if (initAcct === 'restaurant_owner') return 2;
-    if (typeParam === 'real_estate') return 2;
+    if (typeParam === 'real_estate' && FEATURE_FLAGS.REAL_ESTATE_ENABLED) return 2;
     return 1;
   });
 
@@ -121,6 +122,7 @@ export const RegisterShopPage: React.FC = () => {
     const initAcct = resolveInitialAccountType(searchParams);
     if (initAcct === 'restaurant_owner') return 'restaurant';
     const typeParam = searchParams.get('type');
+    if (typeParam === 'real_estate' && !FEATURE_FLAGS.REAL_ESTATE_ENABLED) return 'general_store';
     return isKnownBusinessType(typeParam) ? typeParam : 'general_store';
   });
   const [shopName, setShopName] = useState('');

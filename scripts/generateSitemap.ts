@@ -18,6 +18,7 @@ import {
 } from '../src/data/seoMultilingualData';
 import { SEO_SOLUTIONS } from '../src/data/seoSolutionsData';
 import { DEFAULT_HOME_SERVICE_CATEGORIES } from '../src/utils/homeServicesDomain';
+import { FEATURE_FLAGS } from '../src/config/featureFlags';
 
 const LASTMOD = '2026-12-20';
 const BASE = 'https://sbkhush.com';
@@ -53,7 +54,9 @@ const INDUSTRY_ENTRIES: SitemapEntry[] = SEO_SOLUTIONS.map((s) => ({
 
 const SERVICES_ENTRIES: SitemapEntry[] = [
   { loc: `${BASE}/services`, lastmod: LASTMOD, changefreq: 'daily', priority: '0.9' },
-  { loc: `${BASE}/properties`, lastmod: LASTMOD, changefreq: 'daily', priority: '0.9' },
+  ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED
+    ? [{ loc: `${BASE}/properties`, lastmod: LASTMOD, changefreq: 'daily', priority: '0.9' }]
+    : []),
   ...DEFAULT_HOME_SERVICE_CATEGORIES.map((cat) => ({
     loc: `${BASE}/services/${cat.slug}`,
     lastmod: LASTMOD,

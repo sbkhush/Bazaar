@@ -20,16 +20,21 @@ import fitnessGymImg from '../../assets/images/solution_fitness_gym_179709296459
 import clinicMedicalImg from '../../assets/images/solution_clinic_medical_1797092962984.webp';
 import barberSalonImg from '../../assets/images/solution_barber_salon_1797092963086.webp';
 import specialtyRetailImg from '../../assets/images/solution_specialty_retail_1797093000000.webp';
+import restaurantFoodImg from '../../assets/images/cat_food_restaurant_1797096974415.webp';
+import carCareImg from '../../assets/images/cat_car_care_1797096974116.webp';
 import { SafeImage } from '../../components/common/SafeImage';
 import { ALL_INDUSTRY_META } from '../../config/industryConfig';
+import { FEATURE_FLAGS } from '../../config/featureFlags';
 import { getPrimarySolutionSlugForBusinessType, SEO_SOLUTIONS } from '../../data/seoSolutionsData';
 
-type CatalogFilter = 'all' | 'retail' | 'health_beauty' | 'services';
+type CatalogFilter = 'all' | 'retail' | 'food_health' | 'services_auto';
 
 interface CatalogCategoryItem {
   id: string;
   filterGroup: Exclude<CatalogFilter, 'all'>;
   categoryLabel: string;
+  accentLabel: string;
+  accentColor: string;
   title: string;
   description: string;
   routeLabel: string;
@@ -38,113 +43,6 @@ interface CatalogCategoryItem {
   visual?: React.ReactNode;
 }
 
-const CarWashBayIllustration: React.FC = () => (
-  <svg
-    viewBox="0 0 640 480"
-    role="img"
-    aria-label="Architectural illustration of a modern car wash and detailing bay"
-    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300 select-none"
-  >
-    <rect width="640" height="480" fill="#F8FAFC" />
-
-    {/* Subtle architectural bay elevation grid */}
-    <g stroke="#E2E8F0" strokeWidth="1">
-      <line x1="64" y1="72" x2="576" y2="72" />
-      <line x1="64" y1="168" x2="576" y2="168" />
-      <line x1="64" y1="264" x2="576" y2="264" />
-      <line x1="64" y1="360" x2="576" y2="360" />
-      <line x1="128" y1="56" x2="128" y2="416" />
-      <line x1="320" y1="56" x2="320" y2="416" />
-      <line x1="512" y1="56" x2="512" y2="416" />
-    </g>
-
-    {/* Overhead Wash Bay Arch & LED Light Gantry */}
-    <path
-      d="M84 360 V132 C84 102 108 82 138 82 H502 C532 82 556 102 556 132 V360"
-      fill="none"
-      stroke="#0F172A"
-      strokeWidth="3"
-    />
-    <rect x="136" y="102" width="368" height="10" rx="5" fill="#065F46" />
-    <line x1="176" y1="128" x2="464" y2="128" stroke="#94A3B8" strokeWidth="1.5" strokeDasharray="6 6" />
-
-    {/* Diagonal high-pressure spray & foam curtain lines */}
-    <g stroke="#065F46" strokeOpacity="0.28" strokeWidth="1.75" strokeDasharray="4 6" strokeLinecap="round">
-      <line x1="176" y1="128" x2="152" y2="246" />
-      <line x1="224" y1="128" x2="208" y2="232" />
-      <line x1="272" y1="128" x2="264" y2="218" />
-      <line x1="320" y1="128" x2="320" y2="212" />
-      <line x1="368" y1="128" x2="376" y2="218" />
-      <line x1="416" y1="128" x2="432" y2="232" />
-      <line x1="464" y1="128" x2="488" y2="246" />
-    </g>
-
-    {/* Wet bay floor drain strip & shadow */}
-    <rect x="116" y="360" width="408" height="8" rx="4" fill="#E2E8F0" />
-    <ellipse cx="320" cy="356" rx="188" ry="12" fill="#0F172A" fillOpacity="0.1" />
-
-    {/* Side-profile modern sedan silhouette */}
-    <path
-      d="M144 334
-         L150 296
-         C153 284 166 276 184 274
-         L232 268
-         L276 232
-         C292 222 316 218 346 218
-         L406 220
-         C428 222 448 238 468 266
-         L502 276
-         C516 280 524 290 524 304
-         L522 334
-         C522 340 516 344 508 344
-         H482
-         A34 34 0 0 0 414 344
-         H246
-         A34 34 0 0 0 178 344
-         H154
-         C148 344 144 340 144 334 Z"
-      fill="#0F172A"
-    />
-
-    {/* Cabin side glass */}
-    <path
-      d="M244 268 L282 237 C296 229 314 226 344 226 L398 227 C416 228 432 241 446 268 Z"
-      fill="#FFFFFF"
-      fillOpacity="0.92"
-    />
-    <line x1="342" y1="226" x2="338" y2="268" stroke="#0F172A" strokeWidth="3" />
-
-    {/* Emerald ceramic gloss accent line along body shoulder */}
-    <path
-      d="M180 288 C258 282 390 282 486 288"
-      fill="none"
-      stroke="#10B981"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-    />
-
-    {/* Wheels */}
-    <g>
-      <circle cx="212" cy="344" r="28" fill="#0F172A" stroke="#FFFFFF" strokeWidth="4" />
-      <circle cx="212" cy="344" r="14" fill="#F8FAFC" />
-      <circle cx="212" cy="344" r="5" fill="#065F46" />
-
-      <circle cx="448" cy="344" r="28" fill="#0F172A" stroke="#FFFFFF" strokeWidth="4" />
-      <circle cx="448" cy="344" r="14" fill="#F8FAFC" />
-      <circle cx="448" cy="344" r="5" fill="#065F46" />
-    </g>
-
-    {/* Clean architectural telemetry footer */}
-    <line x1="64" y1="406" x2="576" y2="406" stroke="#CBD5E1" strokeWidth="1" />
-    <text x="64" y="434" fill="#0F172A" fontSize="13" fontWeight="700" fontFamily="monospace">
-      BAY 02 · FOAM + CERAMIC DETAILING
-    </text>
-    <text x="576" y="434" textAnchor="end" fill="#065F46" fontSize="13" fontWeight="700" fontFamily="monospace">
-      LIVE JOB QUEUE
-    </text>
-  </svg>
-);
-
 const CarShowroomIllustration: React.FC = () => (
   <svg
     viewBox="0 0 640 480"
@@ -152,79 +50,43 @@ const CarShowroomIllustration: React.FC = () => (
     aria-label="Architectural illustration of an automotive dealership showroom floor"
     className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300 select-none"
   >
-    <rect width="640" height="480" fill="#F8FAFC" />
-
-    {/* Modern Showroom Glass Facade */}
-    <rect x="64" y="68" width="512" height="292" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.5" />
-    <rect x="64" y="68" width="512" height="22" fill="#0F172A" />
-    <rect x="64" y="90" width="512" height="4" fill="#065F46" />
-
-    {/* Vertical glass mullions */}
-    <g stroke="#E2E8F0" strokeWidth="1.5">
-      <line x1="166" y1="94" x2="166" y2="360" />
-      <line x1="268" y1="94" x2="268" y2="360" />
-      <line x1="372" y1="94" x2="372" y2="360" />
-      <line x1="474" y1="94" x2="474" y2="360" />
+    <rect width="640" height="480" fill="#13161B" />
+    <g stroke="#262C35" strokeWidth="1">
+      <line x1="64" y1="72" x2="576" y2="72" />
+      <line x1="64" y1="168" x2="576" y2="168" />
+      <line x1="64" y1="264" x2="576" y2="264" />
+      <line x1="64" y1="360" x2="576" y2="360" />
+      <line x1="166" y1="68" x2="166" y2="360" />
+      <line x1="320" y1="68" x2="320" y2="360" />
+      <line x1="474" y1="68" x2="474" y2="360" />
     </g>
-
-    {/* Architectural gallery lighting beams */}
-    <polygon points="154,94 186,94 218,354 122,354" fill="#065F46" fillOpacity="0.04" />
-    <polygon points="454,94 486,94 518,354 422,354" fill="#065F46" fillOpacity="0.04" />
-
-    {/* Showroom display plinth */}
-    <rect x="108" y="346" width="424" height="14" rx="2" fill="#E2E8F0" />
-    <rect x="132" y="342" width="376" height="4" fill="#065F46" />
-
-    {/* Executive fastback coupe profile */}
+    <rect x="64" y="68" width="512" height="292" fill="none" stroke="#3D4654" strokeWidth="1.5" />
+    <rect x="64" y="68" width="512" height="5" fill="#C9A76A" />
+    <polygon points="154,73 200,73 230,348 118,348" fill="#C5CDD8" fillOpacity="0.06" />
+    <polygon points="440,73 486,73 522,348 410,348" fill="#C5CDD8" fillOpacity="0.06" />
+    <rect x="108" y="346" width="424" height="14" rx="2" fill="#232830" />
+    <rect x="132" y="342" width="376" height="3" fill="#9AA6B7" />
     <path
-      d="M140 324
-         L146 286
-         C149 272 164 264 188 262
-         L238 258
-         L292 222
-         C312 210 342 208 378 212
-         C412 216 442 234 468 262
-         L506 270
-         C518 274 526 286 526 300
-         L524 324
-         C524 330 518 334 510 334
-         H482
-         A33 33 0 0 0 416 334
-         H244
-         A33 33 0 0 0 178 334
-         H150
-         C144 334 140 330 140 324 Z"
-      fill="#0F172A"
+      d="M140 324 L146 286 C149 272 164 264 188 262 L238 258 L292 222 C312 210 342 208 378 212 C412 216 442 234 468 262 L506 270 C518 274 526 286 526 300 L524 324 C524 330 518 334 510 334 H482 A33 33 0 0 0 416 334 H244 A33 33 0 0 0 178 334 H150 C144 334 140 330 140 324 Z"
+      fill="#C5CDD8"
     />
-
-    {/* Coupe daylight opening / cabin glass */}
-    <path
-      d="M250 258 L296 227 C314 218 340 216 374 220 C398 223 422 237 444 258 Z"
-      fill="#F8FAFC"
-    />
-    <line x1="348" y1="217" x2="344" y2="258" stroke="#0F172A" strokeWidth="3" />
-
-    {/* Headlight & sill detail */}
-    <path d="M494 277 L518 282 L512 290 L488 286 Z" fill="#10B981" />
-    <line x1="252" y1="316" x2="408" y2="316" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
-
-    {/* Alloy wheels */}
+    <path d="M250 258 L296 227 C314 218 340 216 374 220 C398 223 422 237 444 258 Z" fill="#13161B" />
+    <line x1="348" y1="217" x2="344" y2="258" stroke="#C5CDD8" strokeWidth="3" />
+    <path d="M494 277 L518 282 L512 290 L488 286 Z" fill="#C9A76A" />
+    <line x1="252" y1="316" x2="408" y2="316" stroke="#13161B" strokeOpacity="0.4" strokeWidth="2" strokeLinecap="round" />
     <g>
-      <circle cx="211" cy="334" r="27" fill="#0F172A" stroke="#FFFFFF" strokeWidth="4" />
-      <circle cx="211" cy="334" r="14" fill="#FFFFFF" />
-      <circle cx="211" cy="334" r="5" fill="#065F46" />
-
-      <circle cx="449" cy="334" r="27" fill="#0F172A" stroke="#FFFFFF" strokeWidth="4" />
-      <circle cx="449" cy="334" r="14" fill="#FFFFFF" />
-      <circle cx="449" cy="334" r="5" fill="#065F46" />
+      <circle cx="211" cy="334" r="27" fill="#0B0D10" stroke="#C5CDD8" strokeWidth="3.5" />
+      <circle cx="211" cy="334" r="13" fill="#232830" />
+      <circle cx="211" cy="334" r="4.5" fill="#C9A76A" />
+      <circle cx="449" cy="334" r="27" fill="#0B0D10" stroke="#C5CDD8" strokeWidth="3.5" />
+      <circle cx="449" cy="334" r="13" fill="#232830" />
+      <circle cx="449" cy="334" r="4.5" fill="#C9A76A" />
     </g>
-
-    {/* Architectural specification strip */}
-    <line x1="64" y1="406" x2="576" y2="406" stroke="#CBD5E1" strokeWidth="1" />
-    <text x="64" y="434" fill="#0F172A" fontSize="13" fontWeight="700" fontFamily="monospace">
+    <line x1="64" y1="406" x2="576" y2="406" stroke="#262C35" strokeWidth="1" />
+    <text x="64" y="434" fill="#F4EFE6" fontSize="12" fontWeight="600" fontFamily="monospace">
       CERTIFIED SHOWROOM INVENTORY
     </text>
-    <text x="576" y="434" textAnchor="end" fill="#065F46" fontSize="13" fontWeight="700" fontFamily="monospace">
+    <text x="576" y="434" textAnchor="end" fill="#C9A76A" fontSize="12" fontWeight="600" fontFamily="monospace">
       PKR DEAL LEDGER
     </text>
   </svg>
@@ -232,57 +94,63 @@ const CarShowroomIllustration: React.FC = () => (
 
 const CAPABILITY_ITEMS = [
   {
+    index: '01',
     icon: Boxes,
-    title: 'Inventory Management Software',
-    desc: 'Track Piece, KG, Litre, and Carton units, shade or size variants, batch alerts, and automatic stock deductions across counter and online orders.',
+    title: 'Inventory & Multi-Unit Control',
+    desc: 'Track Piece, KG, Litre, and Carton units, shade or size variants, batch alerts, and automatic stock deductions across counter and web orders.',
   },
   {
+    index: '02',
     icon: CreditCard,
-    title: 'POS Software Pakistan',
-    desc: 'Process walk-in counter billing with barcode lookup, cash or mobile wallet settlements, and thermal invoice printing in seconds.',
+    title: 'Counter POS & Restaurant Billing',
+    desc: 'Process walk-in retail invoices with barcode lookup, or run dedicated dine-in, takeaway, and table-transfer restaurant POS bills.',
   },
   {
+    index: '03',
     icon: Store,
-    title: 'Online Store Management Software',
-    desc: 'Launch an independent store URL with EasyPaisa, JazzCash, COD, courier tracking, and timed self-pickup slots.',
+    title: 'Independent Storefront & QR URLs',
+    desc: 'Publish a permanent brand link with EasyPaisa, JazzCash, COD, courier tracking, QR menus, and timed counter self-pickup.',
   },
   {
+    index: '04',
     icon: BarChart3,
-    title: 'Khata & Ecommerce Admin Dashboard',
-    desc: 'Manage customer Udhaar ledgers, wholesaler purchases, COGS expenses, staff roles, and live net profit in PKR.',
+    title: 'Khata, Expenses & Net Profit',
+    desc: 'Maintain customer Udhaar ledgers, wholesaler purchases, COGS expenses, staff permissions, and live PKR profitability reports.',
   },
 ];
 
 const HOW_IT_WORKS_STEPS = [
   {
-    step: '01',
+    step: '01.',
     title: 'Select Your Industry Blueprint',
-    desc: 'Pick from 12 retail and service templates—general store, clothing, cosmetics, chemist & medical, dairy, gym, clinic, salon, or showroom.',
+    desc: 'Choose from 22 tailored retail, food, health, automotive, and service business modules with matching dashboards and URLs.',
   },
   {
-    step: '02',
+    step: '02.',
     title: 'Configure Catalog, POS & Wallets',
-    desc: 'Add SKUs or service packages, assign team seats, and enable Cash on Delivery, EasyPaisa, JazzCash, IBFT, or Self-Pickup.',
+    desc: 'Upload products, menus, or services, assign team roles, and enable Cash on Delivery, EasyPaisa, JazzCash, IBFT, or Self-Pickup.',
   },
   {
-    step: '03',
+    step: '03.',
     title: 'Sell Online & at the Counter',
-    desc: 'Share your storefront link, print counter POS bills, track courier dispatch, and review live PKR profit reports from one workspace.',
+    desc: 'Share your storefront or QR link, print bills, track orders or bookings, and monitor daily PKR performance from one workspace.',
   },
 ];
 
 const FILTER_TABS: Array<{ id: CatalogFilter; label: string }> = [
-  { id: 'all', label: 'All Categories' },
+  { id: 'all', label: 'All Industries' },
   { id: 'retail', label: 'Retail & Stores' },
-  { id: 'health_beauty', label: 'Health & Beauty' },
-  { id: 'services', label: 'Service Centers' },
+  { id: 'food_health', label: 'Food & Health' },
+  { id: 'services_auto', label: 'Services & Auto' },
 ];
 
 const CATALOG_ITEMS: CatalogCategoryItem[] = [
   {
     id: 'general_store',
     filterGroup: 'retail',
-    categoryLabel: 'Retail & Stores',
+    categoryLabel: 'Retail & Shopping',
+    accentLabel: 'Champagne · Jade',
+    accentColor: '#0B6B54',
     title: 'General Stores & Kiryana',
     description:
       'Barcode counter billing, multi-unit groceries (Piece, KG, Gram, Litre), supplier bills, and customer Khata.',
@@ -291,20 +159,24 @@ const CATALOG_ITEMS: CatalogCategoryItem[] = [
     imageAlt: 'Pakistani general store shelves with staples, spices, and clear price labels',
   },
   {
-    id: 'cosmetics',
-    filterGroup: 'health_beauty',
-    categoryLabel: 'Health & Beauty',
-    title: 'Cosmetics & Beauty Stores',
+    id: 'restaurant',
+    filterGroup: 'food_health',
+    categoryLabel: 'Food & Hospitality',
+    accentLabel: 'Espresso · Copper',
+    accentColor: '#A0522D',
+    title: 'Restaurants & Cafes',
     description:
-      'Apothecary storefront designed for skincare, makeup shades, serums, fragrances, and nationwide wallet checkout.',
-    routeLabel: '/s/your-store',
-    image: cosmeticsStoreImg,
-    imageAlt: 'Skincare and cosmetics retail display with glass serum bottles and matte lipsticks',
+      'Dedicated dine-in & takeaway POS, per-table QR ordering, kitchen display tickets, modifiers, and receipt printing.',
+    routeLabel: '/r/your-kitchen/menu',
+    image: restaurantFoodImg,
+    imageAlt: 'Restaurant dishes arranged cleanly for digital menu and table QR ordering',
   },
   {
     id: 'clothing',
     filterGroup: 'retail',
-    categoryLabel: 'Retail & Stores',
+    categoryLabel: 'Retail & Shopping',
+    accentLabel: 'Champagne · Jade',
+    accentColor: '#0B6B54',
     title: 'Clothing & Garments',
     description:
       'Editorial lookbook storefront with portrait cards, size/color/fabric variants, and parcel courier tracking.',
@@ -313,9 +185,24 @@ const CATALOG_ITEMS: CatalogCategoryItem[] = [
     imageAlt: 'Apparel display featuring folded tailored kurtas and leather footwear',
   },
   {
+    id: 'cosmetics',
+    filterGroup: 'retail',
+    categoryLabel: 'Retail & Shopping',
+    accentLabel: 'Champagne · Jade',
+    accentColor: '#0B6B54',
+    title: 'Cosmetics & Beauty Stores',
+    description:
+      'Apothecary storefront designed for skincare, makeup shades, serums, fragrances, and wallet checkout.',
+    routeLabel: '/s/your-store',
+    image: cosmeticsStoreImg,
+    imageAlt: 'Skincare and cosmetics retail display with glass serum bottles and matte lipsticks',
+  },
+  {
     id: 'electronics',
     filterGroup: 'retail',
-    categoryLabel: 'Retail & Stores',
+    categoryLabel: 'Retail & Shopping',
+    accentLabel: 'Champagne · Jade',
+    accentColor: '#0B6B54',
     title: 'Electronics & Accessories',
     description:
       'Specification-driven hardware storefront with warranty tracking, serialized SKU inventory, and counter invoicing.',
@@ -325,19 +212,23 @@ const CATALOG_ITEMS: CatalogCategoryItem[] = [
   },
   {
     id: ALL_INDUSTRY_META[4].id,
-    filterGroup: 'health_beauty',
-    categoryLabel: 'Health & Beauty',
+    filterGroup: 'food_health',
+    categoryLabel: 'Health & Fitness',
+    accentLabel: 'Calm Emerald · Ivory',
+    accentColor: '#0F6A52',
     title: 'Chemist & Medical Stores',
     description:
       'Calm clinical storefront with batch and expiry alerts, dosage categorization, and rapid counter pickup.',
     routeLabel: '/s/your-store',
     image: chemistMedicalImg,
-    imageAlt: 'Bright chemist and medical wellness counter with packaged supplements, apothecary bottles, and digital thermometer',
+    imageAlt: 'Bright chemist and medical wellness counter with packaged supplements and apothecary bottles',
   },
   {
     id: 'milk_shop',
-    filterGroup: 'retail',
-    categoryLabel: 'Retail & Stores',
+    filterGroup: 'food_health',
+    categoryLabel: 'Food & Hospitality',
+    accentLabel: 'Espresso · Copper',
+    accentColor: '#A0522D',
     title: 'Milk Shops & Dairy Stores',
     description:
       'Morning and evening delivery sheets, recurring daily milk plans, customer balances, and fresh dairy checkout.',
@@ -346,9 +237,24 @@ const CATALOG_ITEMS: CatalogCategoryItem[] = [
     imageAlt: 'Fresh glass bottles of whole milk, artisanal butter, and yogurt bowl on a marble dairy counter',
   },
   {
+    id: 'clinic',
+    filterGroup: 'food_health',
+    categoryLabel: 'Health & Fitness',
+    accentLabel: 'Calm Emerald · Ivory',
+    accentColor: '#0F6A52',
+    title: 'Clinics & Medical Centers',
+    description:
+      'OPD doctor schedules, online appointment booking, privacy-isolated patient visit records, and fee receipts.',
+    routeLabel: '/clinic/your-clinic',
+    image: clinicMedicalImg,
+    imageAlt: 'Clean modern medical clinic reception desk with appointment tablet and bright waiting lounge',
+  },
+  {
     id: 'gym',
-    filterGroup: 'services',
-    categoryLabel: 'Service Centers',
+    filterGroup: 'food_health',
+    categoryLabel: 'Health & Fitness',
+    accentLabel: 'Calm Emerald · Ivory',
+    accentColor: '#0F6A52',
     title: 'Gyms & Fitness Centers',
     description:
       'Athletic public page with membership plans, freeze and renewal tracking, QR attendance check-ins, and trainer rosters.',
@@ -357,40 +263,11 @@ const CATALOG_ITEMS: CatalogCategoryItem[] = [
     imageAlt: 'Modern strength training studio with dumbbell racks, power cages, and warm architectural lighting',
   },
   {
-    id: 'clinic',
-    filterGroup: 'health_beauty',
-    categoryLabel: 'Health & Beauty',
-    title: 'Clinics & Medical Centers',
-    description:
-      'OPD doctor schedules, online appointment booking, privacy-isolated patient visit records, and fee receipts.',
-    routeLabel: '/clinic/your-clinic',
-    image: clinicMedicalImg,
-    imageAlt: 'Clean modern medical clinic reception desk with appointment tablet, stethoscope, and bright waiting lounge',
-  },
-  {
-    id: 'carwash',
-    filterGroup: 'services',
-    categoryLabel: 'Service Centers',
-    title: 'Car Wash & Detailing',
-    description:
-      'Live bay queue board, vehicle plate job cards, detailing package tiers, and online bay reservations.',
-    routeLabel: '/carwash/your-station',
-    visual: <CarWashBayIllustration />,
-  },
-  {
-    id: 'car_dealer',
-    filterGroup: 'services',
-    categoryLabel: 'Service Centers',
-    title: 'Car Dealers & Showrooms',
-    description:
-      'Vehicle showroom listings, test drive inquiries, private purchase cost tracking, and showroom deal ledger.',
-    routeLabel: '/dealer/your-showroom',
-    visual: <CarShowroomIllustration />,
-  },
-  {
     id: 'barber_shop',
-    filterGroup: 'services',
-    categoryLabel: 'Service Centers',
+    filterGroup: 'services_auto',
+    categoryLabel: 'Services & Grooming',
+    accentLabel: 'Graphite · Teal',
+    accentColor: '#0E7490',
     title: 'Barber Shops & Salons',
     description:
       'Grooming service menu, barber profiles, chair booking queue, and repeat client history tracking.',
@@ -399,15 +276,42 @@ const CATALOG_ITEMS: CatalogCategoryItem[] = [
     imageAlt: 'Upscale barber shop and grooming salon with walnut mirrors, leather chairs, and warm lighting',
   },
   {
+    id: 'carwash',
+    filterGroup: 'services_auto',
+    categoryLabel: 'Automotive',
+    accentLabel: 'Graphite · Silver',
+    accentColor: '#64748B',
+    title: 'Car Wash & Detailing',
+    description:
+      'Live bay queue board, vehicle plate job cards, detailing package tiers, and online bay reservations.',
+    routeLabel: '/carwash/your-station',
+    image: carCareImg,
+    imageAlt: 'Automotive detailing and car care bay with polishing supplies and clean vehicle finish',
+  },
+  {
+    id: 'car_dealer',
+    filterGroup: 'services_auto',
+    categoryLabel: 'Automotive',
+    accentLabel: 'Graphite · Silver',
+    accentColor: '#64748B',
+    title: 'Car Dealers & Showrooms',
+    description:
+      'Vehicle showroom listings, test drive inquiries, private purchase cost tracking, and showroom deal ledger.',
+    routeLabel: '/dealer/your-showroom',
+    visual: <CarShowroomIllustration />,
+  },
+  {
     id: 'other_retail',
     filterGroup: 'retail',
-    categoryLabel: 'Retail & Stores',
+    categoryLabel: 'Retail & Shopping',
+    accentLabel: 'Champagne · Jade',
+    accentColor: '#0B6B54',
     title: 'Specialty & Custom Retail',
     description:
       'Warm boutique storefront layout tailored for gifts, books, stationery, home goods, and specialty crafts.',
     routeLabel: '/s/your-store',
     image: specialtyRetailImg,
-    imageAlt: 'Specialty boutique retail shelves stocked with gift boxes, ceramic goods, folded linens, and counter terminal',
+    imageAlt: 'Specialty boutique retail shelves stocked with gift boxes, ceramic goods, and folded linens',
   },
 ];
 
@@ -424,27 +328,27 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
       {/* Band 1: Core Platform Capabilities */}
       <section
         id="capabilities"
-        className="bg-white text-[#0F172A] py-16 sm:py-24 border-y border-[#E2E8F0]"
+        className="bg-[#FFFDFA] dark:bg-[#12161C] text-[#111317] dark:text-[#F4EFE6] py-16 sm:py-24 border-y border-[#DFD7C8] dark:border-[#252C36]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
             <div className="max-w-2xl space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
-                Business Management Software
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A793E] dark:text-[#C9A76A]">
+                Platform Architecture
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A] text-balance">
-                Everything Your Business Needs in One Workspace
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#111317] dark:text-[#F4EFE6] text-balance">
+                Operational discipline built into every workspace
               </h2>
-              <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
-                Replace scattered paper registers and disconnected tools with a unified multi-vendor
-                ecommerce platform engineered for retail and service operations.
+              <p className="text-sm sm:text-base text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                Replace scattered paper registers and disconnected apps with one secure multi-tenant
+                cloud built for Pakistani retail, hospitality, health, automotive, and local services.
               </p>
             </div>
             <Link
               to="/features"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#065F46] hover:text-[#047857] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B6B54] dark:text-[#18B88C] hover:underline transition-colors whitespace-nowrap shrink-0"
             >
-              Explore All Platform Features
+              Explore All Features
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -453,36 +357,41 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
             {CAPABILITY_ITEMS.map((item) => (
               <div
                 key={item.title}
-                className="bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#065F46]/40 rounded-xl p-6 flex flex-col gap-3.5 transition-colors"
+                className="bg-[#F7F3EC] dark:bg-[#0B0D10] border border-[#DFD7C8] dark:border-[#252C36] hover:border-[#B89452] dark:hover:border-[#C9A76A]/65 rounded-xl p-6 flex flex-col gap-3.5 transition-colors"
               >
-                <div className="w-10 h-10 rounded-lg bg-white border border-[#E2E8F0] text-[#065F46] flex items-center justify-center">
-                  <item.icon className="w-5 h-5" strokeWidth={1.75} />
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-semibold text-[#9A793E] dark:text-[#C9A76A] tabular-nums">
+                    {item.index}.
+                  </span>
+                  <item.icon className="w-5 h-5 text-[#0B6B54] dark:text-[#18B88C]" strokeWidth={1.65} />
                 </div>
-                <h3 className="font-display text-base font-bold text-[#0F172A] tracking-tight">
+                <h3 className="font-display text-base font-bold text-[#111317] dark:text-[#F4EFE6] tracking-tight">
                   {item.title}
                 </h3>
-                <p className="text-sm text-[#475569] leading-relaxed">{item.desc}</p>
+                <p className="text-sm text-[#545861] dark:text-[#A3A8B2] leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>
 
           {/* About & How It Works Strip */}
-          <div id="about" className="mt-14 pt-12 border-t border-[#E2E8F0] grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div
+            id="about"
+            className="mt-14 pt-12 border-t border-[#DFD7C8] dark:border-[#252C36] grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+          >
             <div className="lg:col-span-5 space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A793E] dark:text-[#C9A76A]">
                 About SB Khush
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0F172A]">
-                Built for Pakistani Merchants Ready to Scale
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[#111317] dark:text-[#F4EFE6]">
+                One brand standard across every Pakistani trade
               </h2>
-              <p className="text-sm text-[#475569] leading-relaxed">
-                SB Khush combines an intuitive ecommerce admin dashboard, inventory management
-                software, and counter POS software Pakistan retailers trust—giving every business an
-                isolated tenant database and storefront without agency overhead.
+              <p className="text-sm text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                Every merchant receives an isolated database workspace, a dedicated public URL,
+                native PKR workflows, and role-based team controls without agency overhead.
               </p>
               <Link
                 to="/about"
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#065F46] hover:text-[#047857] pt-1"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B6B54] dark:text-[#18B88C] hover:underline pt-1"
               >
                 Read About SB Khush <ArrowRight className="w-4 h-4" />
               </Link>
@@ -492,11 +401,15 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
               {HOW_IT_WORKS_STEPS.map((s) => (
                 <div
                   key={s.step}
-                  className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-5 space-y-2"
+                  className="bg-[#F7F3EC] dark:bg-[#0B0D10] border border-[#DFD7C8] dark:border-[#252C36] rounded-xl p-5 space-y-2"
                 >
-                  <p className="text-xs font-mono font-bold text-[#065F46] tabular-nums">{s.step}</p>
-                  <h3 className="font-display text-sm font-bold text-[#0F172A]">{s.title}</h3>
-                  <p className="text-xs text-[#475569] leading-relaxed">{s.desc}</p>
+                  <p className="font-mono text-xs font-bold text-[#9A793E] dark:text-[#C9A76A] tabular-nums">
+                    {s.step}
+                  </p>
+                  <h3 className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6]">
+                    {s.title}
+                  </h3>
+                  <p className="text-xs text-[#545861] dark:text-[#A3A8B2] leading-relaxed">{s.desc}</p>
                 </div>
               ))}
             </div>
@@ -504,39 +417,45 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
         </div>
       </section>
 
-      {/* Band 2: Filterable Industry Storefront Catalog */}
+      {/* Band 2: Marketplaces & Industry Blueprints */}
       <section
         id="catalog"
-        className="bg-[#F8FAFC] text-[#0F172A] py-16 sm:py-24 border-b border-[#E2E8F0]"
+        className="bg-[#F7F3EC] dark:bg-[#0B0D10] text-[#111317] dark:text-[#F4EFE6] py-16 sm:py-24 border-b border-[#DFD7C8] dark:border-[#252C36]"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
             <div className="max-w-2xl space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#065F46]">
-                Multi-Industry Blueprints
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9A793E] dark:text-[#C9A76A]">
+                Category Personalities
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0F172A] text-balance">
-                Storefront &amp; Operations Tailored to Your Trade
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#111317] dark:text-[#F4EFE6] text-balance">
+                Storefronts tailored to your industry
               </h2>
-              <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
-                Select your category during registration to provision a dedicated storefront layout
-                and matching management dashboard, or explore our{' '}
-                <Link to="/solutions" className="text-[#065F46] font-semibold hover:underline">
+              <p className="text-sm sm:text-base text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                Each industry pairs the Obsidian Luxe foundation with its own functional workflow
+                and coordinated accent palette. Browse our{' '}
+                <Link
+                  to="/solutions"
+                  className="text-[#0B6B54] dark:text-[#18B88C] font-semibold hover:underline"
+                >
                   {SEO_SOLUTIONS.length} business solutions
                 </Link>{' '}
                 and{' '}
-                <Link to="/business-software" className="text-[#065F46] font-semibold hover:underline">
-                  nationwide location playbooks across Pakistan
+                <Link
+                  to="/business-software"
+                  className="text-[#0B6B54] dark:text-[#18B88C] font-semibold hover:underline"
+                >
+                  nationwide Pakistan directory
                 </Link>
                 .
               </p>
             </div>
 
-            {/* Interactive Filter Tabs */}
+            {/* Interactive Segmented Filter Control */}
             <div
               role="tablist"
               aria-label="Filter industry catalog"
-              className="flex items-center gap-2 overflow-x-auto pb-1 self-start lg:self-auto"
+              className="inline-flex items-center p-1 rounded-lg border border-[#DFD7C8] dark:border-[#252C36] bg-[#EFE8DC] dark:bg-[#12161C] overflow-x-auto self-start lg:self-auto"
             >
               {FILTER_TABS.map((tab) => {
                 const isActive = activeFilter === tab.id;
@@ -547,10 +466,10 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActiveFilter(tab.id)}
-                    className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 border ${
+                    className={`px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       isActive
-                        ? 'bg-[#065F46] border-[#065F46] text-white'
-                        : 'bg-white border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:border-slate-300'
+                        ? 'bg-[#0E1116] dark:bg-[#F4EFE6] text-[#F4EFE6] dark:text-[#0B0D10]'
+                        : 'text-[#545861] dark:text-[#A3A8B2] hover:text-[#111317] dark:hover:text-[#F4EFE6]'
                     }`}
                   >
                     {tab.label}
@@ -560,77 +479,123 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
             </div>
           </div>
 
-          {/* Public Marketplaces & Dedicated Verticals */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Dedicated Active Verticals (Real Estate hidden when feature-flagged off) */}
+          <div
+            className={`grid grid-cols-1 ${
+              FEATURE_FLAGS.REAL_ESTATE_ENABLED ? 'md:grid-cols-3' : 'md:grid-cols-3'
+            } gap-4`}
+          >
             <Link
               to="/services"
-              className="group flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#065F46]"
+              className="group flex flex-col justify-between gap-4 rounded-xl border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] p-6 transition-colors hover:border-[#0E7490] dark:hover:border-[#22B3C8]"
             >
-              <div className="space-y-2">
-                <div className="w-10 h-10 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
-                  <Wrench className="w-5 h-5" />
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-lg bg-[#0E7490]/10 text-[#0E7490] dark:text-[#22B3C8] flex items-center justify-center">
+                    <Wrench className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-medium text-[#545861] dark:text-[#A3A8B2]">
+                    Graphite · Teal
+                  </span>
                 </div>
-                <h3 className="font-display text-base font-bold text-[#0F172A] group-hover:text-[#065F46]">
+                <h3 className="font-display text-base font-bold text-[#111317] dark:text-[#F4EFE6] group-hover:text-[#0E7490] dark:group-hover:text-[#22B3C8] transition-colors">
                   Home &amp; Professional Services
                 </h3>
-                <p className="text-xs text-[#475569] leading-relaxed">
-                  Browse verified plumbers, electricians, AC technicians, solar installers &amp; more across Pakistan.
+                <p className="text-xs text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                  Browse verified plumbers, electricians, AC technicians, solar installers, and local
+                  specialists across Pakistan.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#065F46]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E7490] dark:text-[#22B3C8]">
                 Explore Services <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
               </span>
             </Link>
 
             <Link
-              to="/properties"
-              className="group flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#065F46]"
-            >
-              <div className="space-y-2">
-                <div className="w-10 h-10 rounded-lg bg-sky-50 text-sky-700 flex items-center justify-center">
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <h3 className="font-display text-base font-bold text-[#0F172A] group-hover:text-[#065F46]">
-                  Real Estate &amp; Properties
-                </h3>
-                <p className="text-xs text-[#475569] leading-relaxed">
-                  Discover admin-approved houses, plots, apartments &amp; commercial listings from registered agencies.
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#065F46]">
-                Browse Properties <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </Link>
-
-            <Link
               to="/register?accountType=restaurant_owner"
-              className="group flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white p-5 transition-colors hover:border-[#065F46]"
+              className="group flex flex-col justify-between gap-4 rounded-xl border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] p-6 transition-colors hover:border-[#A0522D] dark:hover:border-[#D17A4A]"
             >
-              <div className="space-y-2">
-                <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                  <UtensilsCrossed className="w-5 h-5" />
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-lg bg-[#A0522D]/12 text-[#A0522D] dark:text-[#D17A4A] flex items-center justify-center">
+                    <UtensilsCrossed className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-medium text-[#545861] dark:text-[#A3A8B2]">
+                    Espresso · Copper
+                  </span>
                 </div>
-                <h3 className="font-display text-base font-bold text-[#0F172A] group-hover:text-[#065F46]">
+                <h3 className="font-display text-base font-bold text-[#111317] dark:text-[#F4EFE6] group-hover:text-[#A0522D] dark:group-hover:text-[#D17A4A] transition-colors">
                   Restaurants &amp; QR Ordering
                 </h3>
-                <p className="text-xs text-[#475569] leading-relaxed">
-                  Launch table QR menus, kitchen tickets, pickup &amp; manual wallet checkout with proof uploads.
+                <p className="text-xs text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                  Launch table QR menus, dedicated counter POS, kitchen tickets, pickup, and verified
+                  payment receipts.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#065F46]">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#A0522D] dark:text-[#D17A4A]">
                 Register Restaurant <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
               </span>
             </Link>
+
+            {FEATURE_FLAGS.REAL_ESTATE_ENABLED ? (
+              <Link
+                to="/properties"
+                className="group flex flex-col justify-between gap-4 rounded-xl border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] p-6 transition-colors hover:border-[#9A793E] dark:hover:border-[#C9A76A]"
+              >
+                <div className="space-y-2.5">
+                  <div className="w-10 h-10 rounded-lg bg-[#9A793E]/12 text-[#9A793E] dark:text-[#C9A76A] flex items-center justify-center">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <h3 className="font-display text-base font-bold text-[#111317] dark:text-[#F4EFE6]">
+                    Real Estate &amp; Properties
+                  </h3>
+                  <p className="text-xs text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                    Discover admin-approved houses, plots, apartments, and commercial listings from
+                    registered agencies.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A793E] dark:text-[#C9A76A]">
+                  Browse Properties <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </Link>
+            ) : (
+              <Link
+                to="/register?type=general_store"
+                className="group flex flex-col justify-between gap-4 rounded-xl border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] p-6 transition-colors hover:border-[#0B6B54] dark:hover:border-[#18B88C]"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-lg bg-[#0B6B54]/10 text-[#0B6B54] dark:text-[#18B88C] flex items-center justify-center">
+                      <Store className="w-5 h-5" />
+                    </div>
+                    <span className="text-[11px] font-medium text-[#545861] dark:text-[#A3A8B2]">
+                      Champagne · Jade
+                    </span>
+                  </div>
+                  <h3 className="font-display text-base font-bold text-[#111317] dark:text-[#F4EFE6] group-hover:text-[#0B6B54] dark:group-hover:text-[#18B88C] transition-colors">
+                    Retail Stores &amp; POS Billing
+                  </h3>
+                  <p className="text-xs text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                    Manage grocery, clothing, cosmetics, electronics, daily essentials, and wholesale catalogs
+                    with live POS and Khata.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B6B54] dark:text-[#18B88C]">
+                  Launch Retail Store <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </Link>
+            )}
           </div>
 
+          {/* Filterable Industry Showcase Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {visibleCatalog.map((item) => (
               <article
                 key={item.id}
-                className="group bg-white border border-[#E2E8F0] hover:border-[#065F46]/45 rounded-xl overflow-hidden flex flex-col justify-between transition-colors"
+                className="group bg-[#FFFDFA] dark:bg-[#12161C] border border-[#DFD7C8] dark:border-[#252C36] hover:border-[#B89452] dark:hover:border-[#C9A76A]/65 rounded-xl overflow-hidden flex flex-col justify-between transition-colors"
               >
                 <div>
-                  <div className="aspect-[4/3] overflow-hidden bg-slate-100 border-b border-[#E2E8F0]">
+                  <div className="aspect-[4/3] overflow-hidden bg-[#EFE8DC] dark:bg-[#191F27] border-b border-[#DFD7C8] dark:border-[#252C36]">
                     {item.image ? (
                       <SafeImage
                         src={item.image}
@@ -648,28 +613,40 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
                   </div>
 
                   <div className="p-6 space-y-2.5">
-                    <p className="text-xs font-medium text-[#475569]">
-                      {item.categoryLabel} · <span className="font-mono">{item.routeLabel}</span>
+                    <p className="text-xs text-[#545861] dark:text-[#A3A8B2]">
+                      <span>{item.categoryLabel}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span className="font-medium" style={{ color: item.accentColor }}>
+                        {item.accentLabel}
+                      </span>
+                      <span aria-hidden="true"> · </span>
+                      <span className="font-mono text-[11px]">{item.routeLabel}</span>
                     </p>
-                    <h3 className="font-display text-lg font-bold text-[#0F172A] tracking-tight">
+                    <h3 className="font-display text-lg font-bold text-[#111317] dark:text-[#F4EFE6] tracking-tight">
                       {item.title}
                     </h3>
-                    <p className="text-sm text-[#475569] leading-relaxed">{item.description}</p>
+                    <p className="text-sm text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
+                      {item.description}
+                    </p>
                   </div>
                 </div>
 
                 <div className="px-6 pb-6 pt-1 flex items-center justify-between gap-3 flex-wrap">
                   <Link
-                    to={`/register?type=${item.id}`}
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#065F46] hover:text-[#047857] transition-colors"
+                    to={
+                      item.id === 'restaurant'
+                        ? '/register?accountType=restaurant_owner'
+                        : `/register?type=${item.id}`
+                    }
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B6B54] dark:text-[#18B88C] hover:underline transition-colors"
                   >
-                    Launch Storefront
+                    Launch Workspace
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                   </Link>
                   {getPrimarySolutionSlugForBusinessType(item.id) && (
                     <Link
                       to={`/solutions/${getPrimarySolutionSlugForBusinessType(item.id)}`}
-                      className="text-xs font-semibold text-[#475569] hover:text-[#065F46] hover:underline transition-colors"
+                      className="text-xs font-medium text-[#545861] dark:text-[#A3A8B2] hover:text-[#9A793E] dark:hover:text-[#C9A76A] hover:underline transition-colors"
                     >
                       Workflow Details
                     </Link>
@@ -683,4 +660,3 @@ export const FeaturesAndSolutionsSection: React.FC = () => {
     </>
   );
 };
-
