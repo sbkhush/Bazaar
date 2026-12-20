@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, ChevronDown, Globe } from 'lucide-react';
 import { BRAND } from '../config/brand';
-import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS, formatPKR } from '../data/seedData';
+import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS } from '../data/seedData';
 import {
   getHreflangAlternatesForSubPage,
   getMultilingualSeoPage,
@@ -17,6 +17,10 @@ import { PublicNavbar } from '../platform/components/PublicNavbar';
 import { PlatformFooter } from '../platform/components/ShowcaseAndPricingSection';
 import { trackSeoLandingCta } from '../utils/analytics';
 import { usePublicWebMcpTools } from '../utils/webmcp';
+import {
+  formatPublicPlanPriceLabel,
+  sanitizePublicPlanDescription,
+} from '../utils/pricingDisplay';
 
 interface MultilingualSeoPageProps {
   localeSlug: SeoLocaleSlug;
@@ -241,18 +245,26 @@ export const MultilingualSeoPage: React.FC<MultilingualSeoPageProps> = ({
                 </Link>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {plans.map((p) => (
-                  <div
-                    key={p.id}
-                    className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2"
-                  >
-                    <h3 className="font-display text-base font-bold text-[#0F172A]">{p.name}</h3>
-                    <p className="text-xl font-extrabold text-[#065F46] tabular-nums">
-                      {p.monthlyPrice === 0 ? 'Rs. 0' : formatPKR(p.monthlyPrice)}
-                    </p>
-                    <p className="text-xs text-[#475569] leading-relaxed">{p.description}</p>
-                  </div>
-                ))}
+                {plans.map((p) => {
+                  const priceLabel = formatPublicPlanPriceLabel(p, 'monthly');
+                  return (
+                    <div
+                      key={p.id}
+                      className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2"
+                    >
+                      <h3 className="font-display text-base font-bold text-[#0F172A]">{p.name}</h3>
+                      <p className="text-lg font-extrabold text-[#065F46] tabular-nums">
+                        {priceLabel.main}
+                        {priceLabel.isApproved && priceLabel.sub.startsWith('/') ? (
+                          <span className="text-xs font-medium text-[#475569]"> {priceLabel.sub}</span>
+                        ) : null}
+                      </p>
+                      <p className="text-xs text-[#475569] leading-relaxed">
+                        {sanitizePublicPlanDescription(p.description)}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}

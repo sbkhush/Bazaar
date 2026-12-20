@@ -166,7 +166,7 @@ export const PlatformFeaturesPage: React.FC = () => {
         platformSettings={platformSettings}
         hreflangAlternates={getHreflangAlternatesForSubPage('features')}
         pageTitle={`Features – Ecommerce Admin Dashboard, POS & Inventory Software | ${brandName}`}
-        pageDescription="Explore SB Khush ecommerce management software features: POS software Pakistan, inventory management, customer Khata, EasyPaisa/JazzCash/COD checkout, and 12 industry storefronts."
+        pageDescription="Explore SB Khush ecommerce management software features: POS software Pakistan, inventory management, customer Khata, EasyPaisa/JazzCash/COD checkout, and 22 industry modules."
         breadcrumbs={[
           { name: 'Home', url: 'https://sbkhush.com/' },
           { name: 'Features', url: 'https://sbkhush.com/features' },

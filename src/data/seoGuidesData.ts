@@ -551,6 +551,263 @@ export const SEO_GUIDES: SeoGuideData[] = [
     recommendedSolutionSlug: 'business-management-software-pakistan',
     relatedCitySlugs: ['lahore', 'gujranwala', 'islamabad'],
   },
+  {
+    slug: 'best-pos-software-in-pakistan',
+    category: 'POS & Billing',
+    metaTitle: 'How to Choose the Best POS Software in Pakistan (2026) | SB Khush',
+    metaDescription:
+      'Compare essential POS software features for Pakistani shops: offline-friendly billing, barcode scanning, PKR receipts, stock deduction, khata, and multi-staff permissions.',
+    h1: 'How to Choose the Best POS Software in Pakistan for Your Shop',
+    summary:
+      'A practical checklist for evaluating cloud POS billing systems in Pakistan—covering counter speed, inventory sync, PKR receipts, khata ledgers, and staff controls.',
+    datePublished: '2026-12-20',
+    dateModified: '2026-12-20',
+    readTimeMinutes: 7,
+    keywords: [
+      'best POS software in Pakistan',
+      'POS billing system Pakistan',
+      'shop billing software PKR',
+      'barcode POS Pakistan',
+    ],
+    sections: [
+      {
+        heading: '1. Fast Counter Billing with Real Stock Deduction',
+        paragraphs: [
+          'The best POS software for a Pakistani retail store or mart reduces checkout time while keeping inventory accurate. Every completed invoice should immediately deduct stock counts across variants so shelf balances match your ledger.',
+          'Look for keyboard shortcuts, quick search by product name or SKU, barcode scanner compatibility, and clear PKR totals including optional discounts.',
+        ],
+      },
+      {
+        heading: '2. Built-in Customer Khata and Supplier Tracking',
+        paragraphs: [
+          'Unlike foreign POS apps designed only for card-only checkouts, Pakistani businesses rely on cash sales, bank transfers, mobile wallets, and recurring customer credit (udhaar/khata). Keeping invoices and khata balances in one dashboard prevents missed recoveries.',
+        ],
+      },
+      {
+        heading: '3. Staff Roles, Reports, and Online Store Sync',
+        paragraphs: [
+          'As your shop grows, cashiers need billing access without exposing supplier costs or profit reports. Choose a system with role permissions, daily closing summaries, and a connected online storefront so walk-in and online orders share one catalog.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: 'Do I need expensive desktop hardware to start using SB Khush POS?',
+        a: 'No. SB Khush runs in modern web browsers on laptops, tablets, and phones, and works alongside standard USB barcode scanners and thermal printers.',
+      },
+      {
+        q: 'Can one POS manage both cash and credit (khata) customers?',
+        a: 'Yes. On plans with khata enabled, merchants can record partial or full payments, maintain running balances, and review daily summaries in PKR.',
+      },
+    ],
+    recommendedSolutionSlug: 'pos-and-sales-management',
+    relatedCitySlugs: ['lahore', 'karachi', 'islamabad'],
+  },
+  {
+    slug: 'restaurant-digital-ordering-system-pakistan',
+    category: 'Restaurants & Cafes',
+    metaTitle: 'Restaurant Digital Ordering System in Pakistan | SB Khush',
+    metaDescription:
+      'Unify dine-in table orders, QR menus, takeaway counter POS, and pickup workflows in one restaurant digital ordering system built for Pakistan.',
+    h1: 'Complete Guide to Restaurant Digital Ordering Systems in Pakistan',
+    summary:
+      'How Pakistani restaurants, cafes, and fast-food outlets combine QR table ordering, dedicated counter POS, kitchen order status, and online pickup menus.',
+    datePublished: '2026-12-20',
+    dateModified: '2026-12-20',
+    readTimeMinutes: 6,
+    keywords: [
+      'restaurant digital ordering system Pakistan',
+      'restaurant POS Pakistan',
+      'cafe management software Pakistan',
+      'QR ordering Pakistan',
+    ],
+    sections: [
+      {
+        heading: '1. Stop Juggling Paper Slips Across Dine-In and Takeaway',
+        paragraphs: [
+          'Busy dinner hours often break down when waiters handwrite slips, cashiers recalculate modifiers manually, and takeaway orders pile up beside dine-in tickets. A unified digital ordering system routes every dine-in, takeaway, and pickup ticket into one structured workflow.',
+        ],
+      },
+      {
+        heading: '2. Dedicated Counter POS with Hold, Resume, and Table Transfers',
+        paragraphs: [
+          'Front-counter staff need rapid item modifiers, held draft bills for customers still deciding, clean table transfers when guests move seats, and printable receipts showing accurate PKR totals.',
+          'For manual bank or wallet transfers, keeping payments in a pending verification state until confirmed by authorized staff helps prevent reconciliation mistakes.',
+        ],
+      },
+      {
+        heading: '3. Connect Kitchen Visibility with Direct Online Menus',
+        paragraphs: [
+          'When customers scan a table QR or open your direct restaurant link, orders appear with exact item notes and sizes. Menu updates and sold-out toggles apply immediately across both customer menus and counter POS.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: 'Can SB Khush handle both dine-in tables and takeaway counter orders?',
+        a: 'Yes. The dedicated Restaurant POS supports dine-in, takeaway, and pickup orders alongside table selection, modifiers, table transfers, and printable receipts.',
+      },
+      {
+        q: 'Are manual bank or wallet transfers marked paid automatically?',
+        a: 'No. Manual transfers stay pending verification until authorized staff confirm receipt.',
+      },
+    ],
+    recommendedSolutionSlug: 'restaurant-pos-qr-ordering',
+    relatedCitySlugs: ['lahore', 'karachi', 'rawalpindi'],
+  },
+  {
+    slug: 'how-qr-menu-ordering-works',
+    category: 'Restaurants & Cafes',
+    metaTitle: 'How QR Menu Ordering Works for Restaurants & Cafes | SB Khush',
+    metaDescription:
+      'Step-by-step guide explaining how QR menu ordering works from table scan to kitchen ticket, price updates, modifiers, and billing in PKR.',
+    h1: 'How QR Menu Ordering Works: From Table Scan to Kitchen Ticket',
+    summary:
+      'A clear walkthrough of QR table menus for Pakistani restaurants and cafes—no app download required for guests, instant menu updates for owners.',
+    datePublished: '2026-12-20',
+    dateModified: '2026-12-20',
+    readTimeMinutes: 5,
+    keywords: [
+      'how QR menu ordering works',
+      'QR code menu Pakistan',
+      'digital restaurant menu QR',
+      'table ordering system',
+    ],
+    sections: [
+      {
+        heading: '1. Generate Unique QR Codes for Every Table',
+        paragraphs: [
+          'Each table in your dining area gets its own printed QR code linked to your restaurant menu and table identifier. When guests scan with any smartphone camera, the menu opens directly in their browser with no app download required.',
+        ],
+      },
+      {
+        heading: '2. Guests Browse Categories, Photos, and Modifiers',
+        paragraphs: [
+          'Diners browse your live menu with PKR prices, descriptions, portion sizes, and add-ons. If a dish runs out during service, marking it unavailable updates the live menu immediately so waiters do not have to apologize later.',
+        ],
+      },
+      {
+        heading: '3. Orders Sync to Staff POS and Billing',
+        paragraphs: [
+          'Submitted table orders attach to the correct table record for staff review, kitchen preparation, and final settlement. You avoid reprinting paper menus every time ingredient costs change.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: 'Do customers need to install an app to scan a QR menu?',
+        a: 'No. Standard mobile cameras open the browser-based menu immediately.',
+      },
+      {
+        q: 'Can I update dish prices without reprinting table QR stands?',
+        a: 'Yes. The QR code links to your live digital menu, so price and availability edits reflect right away.',
+      },
+    ],
+    recommendedSolutionSlug: 'restaurant-pos-qr-ordering',
+    relatedCitySlugs: ['islamabad', 'lahore', 'faisalabad'],
+  },
+  {
+    slug: 'property-dealer-management-software-pakistan',
+    category: 'Real Estate & Property',
+    metaTitle: 'Property Dealer Management Software in Pakistan | SB Khush',
+    metaDescription:
+      'Organize residential and commercial property listings, agency storefront pages, sale or rent filters, and inquiry leads with property dealer software in Pakistan.',
+    h1: 'How Property Dealer Management Software Organizes Real Estate Agencies in Pakistan',
+    summary:
+      'Move beyond scattered WhatsApp photos and spreadsheets—manage verified property listings, sale/rent catalogs, and shareable agency links in one workspace.',
+    datePublished: '2026-12-20',
+    dateModified: '2026-12-20',
+    readTimeMinutes: 6,
+    keywords: [
+      'property dealer software Pakistan',
+      'real estate management software Pakistan',
+      'property listing system Pakistan',
+      'estate agency website Pakistan',
+    ],
+    sections: [
+      {
+        heading: '1. Replace Scattered WhatsApp Chats with Structured Listings',
+        paragraphs: [
+          'Pakistani property dealers frequently lose track of active plots, houses, and commercial rentals across hundreds of forwarded chat messages. A dedicated property workspace stores purpose (sale or rent), category, area size, location, and PKR asking price in structured fields.',
+        ],
+      },
+      {
+        heading: '2. Give Buyers a Shareable Agency Storefront Link',
+        paragraphs: [
+          'Instead of forwarding twenty separate photos to a serious buyer, share your dedicated SB Khush agency link or individual property page. Buyers can filter available listings by purpose, category, city, and budget range directly.',
+        ],
+      },
+      {
+        heading: '3. Control Public Visibility and Agency Approval Status',
+        paragraphs: [
+          'Draft listings remain private inside your agency dashboard until ready to publish, while approved listings appear cleanly in the public Properties Marketplace and on your agency page.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: 'Can real estate agencies list both properties for sale and for rent?',
+        a: 'Yes. Listings support sale and rent purposes alongside residential and commercial categories, price filters, and agency storefront pages.',
+      },
+      {
+        q: 'Are draft or internal agency notes visible to the public?',
+        a: 'No. Only published/approved public listing fields appear in the marketplace and agency storefront.',
+      },
+    ],
+    recommendedSolutionSlug: 'real-estate-management-software',
+    relatedCitySlugs: ['islamabad', 'rawalpindi', 'lahore'],
+  },
+  {
+    slug: 'manual-vs-digital-business-management-pakistan',
+    category: 'Business Operations',
+    metaTitle: 'Manual Registers vs Digital Business Management in Pakistan | SB Khush',
+    metaDescription:
+      'Compare paper registers and spreadsheets against cloud business management software in Pakistan—stock accuracy, khata recovery, daily profit, and multi-staff visibility.',
+    h1: 'Manual Registers vs. Digital Business Management Software in Pakistan',
+    summary:
+      'An honest side-by-side comparison of paper registers, Excel sheets, and unified cloud software for Pakistani shops, wholesalers, restaurants, and service businesses.',
+    datePublished: '2026-12-20',
+    dateModified: '2026-12-20',
+    readTimeMinutes: 6,
+    keywords: [
+      'manual vs digital business management Pakistan',
+      'paper register vs POS software',
+      'small business digitization Pakistan',
+      'cloud shop management Pakistan',
+    ],
+    sections: [
+      {
+        heading: '1. Stock Counts and Leakage Visibility',
+        paragraphs: [
+          'Paper registers record what staff remember to write down. When busy hours hit, missing entries create blind spots between purchased stock and remaining shelves. Digital billing updates stock automatically on every completed sale and highlights low-stock items before fast movers run out.',
+        ],
+      },
+      {
+        heading: '2. Khata Recovery and Audit History',
+        paragraphs: [
+          'Lost notebook pages or overwritten spreadsheet cells make customer disputes hard to settle. Digital khata ledgers preserve timestamped entries, payment modes, and running balances so both owner and customer can verify totals cleanly.',
+        ],
+      },
+      {
+        heading: '3. Owner Access Without Being Physically Behind the Counter',
+        paragraphs: [
+          'With cloud software, owners can check daily sales, expenses, pending orders, and staff activity from a phone or laptop—whether running one neighborhood shop or managing multiple branches across cities.',
+        ],
+      },
+    ],
+    faqs: [
+      {
+        q: 'How long does it take to move from paper registers to digital management?',
+        a: 'Most shops start by listing their top-selling items and opening khata balances first, then expanding the catalog over their first week of daily billing.',
+      },
+      {
+        q: 'Can staff who prefer Urdu or Roman Urdu use a digital system?',
+        a: 'Yes. SB Khush offers English, Urdu (RTL), and Roman Urdu interfaces over the same live business records.',
+      },
+    ],
+    recommendedSolutionSlug: 'business-management-software-pakistan',
+    relatedCitySlugs: ['faisalabad', 'multan', 'peshawar'],
+  },
 ];
 
 export const SEO_GUIDE_SLUGS = SEO_GUIDES.map((g) => g.slug);

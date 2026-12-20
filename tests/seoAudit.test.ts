@@ -624,7 +624,7 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(isKnownAppRoute('/nonexistent-agent-probe')).toBe(false);
   });
 
-  it('covers all 7 Pakistan administrative units, 20 categories, 27 solutions, 15 guides, and 18 multilingual pages without 13-city restrictions', () => {
+  it('covers all 7 Pakistan administrative units, 20 categories, 27 solutions, 20 guides, and 18 multilingual pages without 13-city restrictions', () => {
     expect(SEO_SOLUTIONS).toHaveLength(27);
     expect(new Set(SEO_SOLUTIONS.map((s) => s.slug)).size).toBe(27);
     expect(new Set(SEO_SOLUTIONS.map((s) => s.metaTitle)).size).toBe(27);
@@ -637,6 +637,7 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(ALL_PAKISTAN_PROVINCES).toHaveLength(7);
     expect(ALL_PAKISTAN_LOCATION_NODES.length).toBeGreaterThanOrEqual(80);
     expect(getIndexEligibleLocations().length).toBeGreaterThanOrEqual(20);
+    expect(getIndexEligibleLocations().some((l) => l.slug === 'mardan')).toBe(true);
     expect(SEO_BUSINESS_CATEGORIES.length).toBeGreaterThanOrEqual(19);
     expect(resolveLegacyCityRedirectPath('karachi')).toBe('/business-software/sindh/karachi');
     expect(resolveLegacyCityRedirectPath('mirpur')).toBe('/business-software/azad-jammu-kashmir/mirpur-ajk');
@@ -649,9 +650,24 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     expect(llms).not.toContain('13 Pakistani City');
     expect(llms).toContain('https://sbkhush.com/business-software');
 
-    expect(SEO_GUIDES).toHaveLength(15);
-    expect(new Set(SEO_GUIDES.map((g) => g.slug)).size).toBe(15);
-    expect(new Set(SEO_GUIDES.map((g) => g.metaTitle)).size).toBe(15);
+    const multilingualSrc = fs.readFileSync(
+      path.join(ROOT, 'src/pages/MultilingualSeoPages.tsx'),
+      'utf-8'
+    );
+    expect(multilingualSrc).toContain('formatPublicPlanPriceLabel');
+    expect(multilingualSrc).not.toContain('formatPKR(p.monthlyPrice)');
+
+    const seoUtilsSrc = fs.readFileSync(path.join(ROOT, 'src/utils/seo.ts'), 'utf-8');
+    expect(seoUtilsSrc).not.toContain('19+ Industry Blueprints');
+    const seoStaticSrc = fs.readFileSync(
+      path.join(ROOT, 'src/utils/seoStaticHtml.ts'),
+      'utf-8'
+    );
+    expect(seoStaticSrc).not.toContain('12 industry storefronts');
+
+    expect(SEO_GUIDES).toHaveLength(20);
+    expect(new Set(SEO_GUIDES.map((g) => g.slug)).size).toBe(20);
+    expect(new Set(SEO_GUIDES.map((g) => g.metaTitle)).size).toBe(20);
 
     expect(MULTILINGUAL_SEO_PAGES).toHaveLength(18);
     expect(MULTILINGUAL_SEO_PAGES.filter((p) => p.dir === 'rtl')).toHaveLength(6);

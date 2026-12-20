@@ -93,7 +93,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
       'Launch an online store, manage walk-in POS billing, track multi-unit stock, handle customer Khata, or run service appointments in English, Urdu, and Roman Urdu.',
     highlightsTitle: 'Core Capabilities Across Pakistan',
     highlights: [
-      { title: '19+ Industry Blueprints', desc: 'Pre-built workspaces for retail, wholesale, dairy, gyms, clinics, car washes, showrooms, salons & repairs.' },
+      { title: '22 Industry Modules', desc: 'Pre-built workspaces for retail, restaurants, real estate, home services, wholesale, dairy, gyms, clinics, car washes, showrooms, salons & repairs.' },
       { title: 'EasyPaisa, JazzCash & COD', desc: 'Native Pakistani checkout with IBFT slip proof storage and timed OTP Store Self-Pickup.' },
       { title: 'Flexible Plans', desc: 'Explore SB Khush plans and contact us for current pricing details.' },
     ],
@@ -474,7 +474,7 @@ export const MULTILINGUAL_SEO_PAGES: LocalizedSeoPageContent[] = [
     path: '/roman-urdu/features',
     metaTitle: 'SB Khush Features Roman Urdu – POS, Khata & Inventory',
     metaDescription:
-      'SB Khush ke features Roman Urdu mein jaanein: barcode counter POS, KG/Litre/Piece inventory, customer Udhaar Khata, aur 19+ business modes.',
+      'SB Khush ke features Roman Urdu mein jaanein: barcode counter POS, KG/Litre/Piece inventory, customer Udhaar Khata, aur 22 business modules.',
     eyebrow: 'Platform Features · Roman Urdu',
     h1: 'Counter POS, Stock Control aur Customer Khata Ke Mukammal Tools',
     heroSummary:

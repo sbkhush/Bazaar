@@ -1011,6 +1011,44 @@ export const ALL_PAKISTAN_LOCATION_NODES: PakistanLocationNode[] = [
     relatedGuideSlugs: ['how-to-start-online-store-pakistan-2026', 'easypaisa-jazzcash-cod-checkout-setup'],
   }),
   makeEnrichedCity({
+    slug: 'mardan',
+    level: 'district',
+    nameEn: 'Mardan',
+    nameUr: 'مردان',
+    nameRomanUrdu: 'Mardan',
+    provinceSlug: 'khyber-pakhtunkhwa',
+    provinceName: 'Khyber Pakhtunkhwa',
+    divisionName: 'Mardan',
+    districtName: 'Mardan',
+    heroSummary:
+      'Cloud POS billing, Kiryana & retail Khata, restaurant QR ordering, pharmacies & property agency software across Bank Road, Charsadda Road, Shamsi Road & Sheikh Maltoon Town.',
+    commercialProfile:
+      'Mardan is Khyber Pakhtunkhwa’s second-largest commercial center, anchored by agricultural trade, retail bazaars, pharmacies, clinics, restaurants, and expanding residential schemes around Sheikh Maltoon Town.',
+    tradeHubs: ['Bank Road & Bicket Gunj', 'Charsadda Road Bazaar', 'Shamsi Road', 'Sheikh Maltoon Town'],
+    localWorkflows: [
+      'Replace paper Udhaar registers with digital customer Khata and PKR daily summaries.',
+      'Connect retail counter POS billing with online ordering and COD/EasyPaisa/JazzCash checkout.',
+      'Run dine-in restaurant QR menus, pharmacy batch tracking, or property listings from one dashboard.',
+    ],
+    recommendedIndustries: [
+      { categorySlug: 'shop-management-software', label: 'Retail & Kiryana POS', solutionSlug: 'retail-shop-management-software', useCase: 'Walk-in billing, multi-unit stock, and customer Khata.' },
+      { categorySlug: 'pharmacy-management-software', label: 'Pharmacies & Medical Stores', solutionSlug: 'pharmacy-management-software', useCase: 'Batch, expiry alerts, and quick counter invoicing.' },
+      { categorySlug: 'restaurant-management-software', label: 'Restaurants & Cafes', solutionSlug: 'restaurant-pos-qr-ordering', useCase: 'Counter POS, kitchen display, and dine-in QR ordering.' },
+    ],
+    faqs: [
+      {
+        q: 'Does SB Khush have a physical office in Mardan?',
+        a: 'No. SB Khush is a cloud-based platform serving businesses in Mardan and across Pakistan online with remote onboarding and support.',
+      },
+      {
+        q: 'Can Mardan shopkeepers use Urdu or Roman Urdu inside the dashboard?',
+        a: 'Yes. Staff can switch between English, Urdu (RTL), and Roman Urdu without affecting store URLs or inventory records.',
+      },
+    ],
+    relatedLocationSlugs: ['peshawar', 'abbottabad', 'mingora'],
+    relatedGuideSlugs: ['kiryana-udhaar-khata-digital-guide', 'best-pos-software-in-pakistan'],
+  }),
+  makeEnrichedCity({
     slug: 'sukkur',
     level: 'city',
     nameEn: 'Sukkur',
@@ -1288,7 +1326,6 @@ export const ALL_PAKISTAN_LOCATION_NODES: PakistanLocationNode[] = [
   makeStandardRegistryLocation({ slug: 'mithi', nameEn: 'Mithi', nameUr: 'مٹھی', provinceSlug: 'sindh', provinceName: 'Sindh', divisionName: 'Mirpur Khas', districtName: 'Tharparkar', level: 'tehsil' }),
 
   // Khyber Pakhtunkhwa Districts & Tehsils/Cities
-  makeStandardRegistryLocation({ slug: 'mardan', nameEn: 'Mardan', nameUr: 'مردان', provinceSlug: 'khyber-pakhtunkhwa', provinceName: 'Khyber Pakhtunkhwa', divisionName: 'Mardan', districtName: 'Mardan', level: 'district' }),
   makeStandardRegistryLocation({ slug: 'swabi', nameEn: 'Swabi', nameUr: 'صوابی', provinceSlug: 'khyber-pakhtunkhwa', provinceName: 'Khyber Pakhtunkhwa', divisionName: 'Mardan', districtName: 'Swabi', level: 'district' }),
   makeStandardRegistryLocation({ slug: 'nowshera', nameEn: 'Nowshera', nameUr: 'نوشہرہ', provinceSlug: 'khyber-pakhtunkhwa', provinceName: 'Khyber Pakhtunkhwa', divisionName: 'Peshawar', districtName: 'Nowshera', level: 'district' }),
   makeStandardRegistryLocation({ slug: 'charsadda', nameEn: 'Charsadda', nameUr: 'چارسدہ', provinceSlug: 'khyber-pakhtunkhwa', provinceName: 'Khyber Pakhtunkhwa', divisionName: 'Peshawar', districtName: 'Charsadda', level: 'district' }),

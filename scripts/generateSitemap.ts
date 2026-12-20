@@ -19,7 +19,7 @@ import {
 import { SEO_SOLUTIONS } from '../src/data/seoSolutionsData';
 import { DEFAULT_HOME_SERVICE_CATEGORIES } from '../src/utils/homeServicesDomain';
 
-const LASTMOD = '2026-12-19';
+const LASTMOD = '2026-12-20';
 const BASE = 'https://sbkhush.com';
 
 interface SitemapEntry {

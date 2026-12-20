@@ -397,7 +397,7 @@ export function buildPlatformSeoTags(
         'Customer Khata Credit Ledger',
         'EasyPaisa, JazzCash, Bank Transfer & COD Checkout',
         'Timed Self-Pickup Slots & OTP Verification',
-        '19+ Industry Blueprints Across Pakistan',
+        '22 Industry Business Modules Across Pakistan',
       ],
       offers: softwareOffers.length > 0 ? softwareOffers : undefined,
     },

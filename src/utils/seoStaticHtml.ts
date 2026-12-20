@@ -51,6 +51,7 @@ const CORE_NOSCRIPT_LINKS = [
   { href: '/features', label: 'Features' },
   { href: '/solutions', label: 'Solutions' },
   { href: '/services', label: 'Services Marketplace' },
+  { href: '/properties', label: 'Properties Marketplace' },
   { href: '/business-software', label: 'All Pakistan Locations' },
   { href: '/guides', label: 'Merchant Guides' },
   { href: '/pricing', label: 'Pricing' },
@@ -116,7 +117,7 @@ export function resolveStaticSeoRouteSpec(
           canonicalUrl: routeUrl,
           pageTitle: `Features – Ecommerce Admin Dashboard, POS & Inventory Software | ${brandName}`,
           pageDescription:
-            'Explore SB Khush ecommerce management software features: POS software Pakistan, inventory management, customer Khata, EasyPaisa/JazzCash/COD checkout, and 12 industry storefronts.',
+            'Explore SB Khush ecommerce management software features: POS software Pakistan, inventory management, customer Khata, EasyPaisa/JazzCash/COD checkout, and 22 industry modules.',
           breadcrumbs: [
             { name: 'Home', url: 'https://sbkhush.com/' },
             { name: 'Features', url: routeUrl },
@@ -398,7 +399,7 @@ export function resolveStaticSeoRouteSpec(
         }),
         noscriptHeading: 'Practical Digital Commerce Playbooks for Pakistani Merchants',
         noscriptSummary:
-          '15 practical guides covering store setup, digital Khata, local wallets, multi-unit pricing, dairy, gyms, clinics, and workshops.',
+          `${SEO_GUIDES.length} practical guides covering store setup, digital Khata, POS selection, QR menus, restaurants, real estate, local wallets, dairy, gyms, clinics, and workshops.`,
         noscriptLinks: [
           ...SEO_GUIDES.map((g) => ({ href: `/guides/${g.slug}`, label: g.h1 })),
           ...CORE_NOSCRIPT_LINKS,
