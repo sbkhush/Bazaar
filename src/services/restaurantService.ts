@@ -47,6 +47,7 @@ import type { Shop } from '../types';
 import type {
   RestaurantAdminConfig,
   RestaurantCategory,
+  RestaurantDiscountType,
   RestaurantGatewayStatus,
   RestaurantManualPaymentProvider,
   RestaurantMenuItem,
@@ -1040,6 +1041,264 @@ export async function confirmCashPayment(
     await batch.commit();
     return { payment, order: updatedOrder };
   }
+}
+
+export type PosOrderType = 'dine_in' | 'takeaway' | 'pickup';
+
+export async function createPosRestaurantOrder(params: {
+  shopId: string;
+  shopSlug: string;
+  orderType: PosOrderType;
+  table?: Pick<RestaurantTable, 'id' | 'name' | 'slug'> | null;
+  customerName: string;
+  customerPhone?: string;
+  notes?: string;
+  requestedLines: RequestedOrderLineInput[];
+  menuItems: RestaurantMenuItem[];
+  modifierGroups: RestaurantModifierGroup[];
+  settings: Pick<
+    RestaurantSettings,
+    'taxRatePercent' | 'serviceChargePercent' | 'discountType' | 'discountValue' | 'discountLabel' | 'estimatedPrepMinutes'
+  >;
+  discountOverride?: {
+    type: RestaurantDiscountType;
+    value: number;
+    label?: string;
+  };
+  paymentMethod: 'cash' | 'manual';
+  manualProvider?: RestaurantManualPaymentProvider;
+  paymentReference?: string;
+  collectCashNow?: boolean;
+  canConfirmCash?: boolean;
+  actorUid: string;
+  actorEmail: string;
+  idempotencyKey?: string;
+}): Promise<{ order: RestaurantOrder; payment?: RestaurantPayment }> {
+  const menuItemsById = new Map<string, RestaurantMenuItem>();
+  for (const item of params.menuItems) menuItemsById.set(item.id, item);
+
+  const modifierGroupsById = new Map<string, RestaurantModifierGroup>();
+  for (const grp of params.modifierGroups) modifierGroupsById.set(grp.id, grp);
+
+  const effectiveSettings = params.discountOverride
+    ? {
+        ...params.settings,
+        discountType: params.discountOverride.type,
+        discountValue: params.discountOverride.value,
+        discountLabel: params.discountOverride.label ?? params.settings.discountLabel,
+      }
+    : params.settings;
+
+  const totals = calculateAuthoritativeRestaurantOrder({
+    requestedLines: params.requestedLines,
+    menuItemsById,
+    modifierGroupsById,
+    settings: effectiveSettings,
+  });
+
+  if (params.orderType === 'dine_in' && !params.table) {
+    throw new Error('Please select a dining table for Dine-In orders.');
+  }
+
+  let cleanManualRef = '';
+  if (params.paymentMethod === 'manual') {
+    if (!params.manualProvider || !isManualPaymentProvider(params.manualProvider)) {
+      throw new Error('Please select a valid manual transfer method.');
+    }
+    const check = validateManualTransactionId(params.paymentReference || '');
+    if (check.ok === false) {
+      throw new Error(check.error);
+    }
+    cleanManualRef = check.value;
+  }
+
+  const nowIso = new Date().toISOString();
+  const orderId = `rord_pos_${Date.now()}_${generateSecureQrToken(4)}`;
+  const orderNumber = generateOrderNumber(
+    params.orderType === 'dine_in' ? 'POS' : params.orderType === 'takeaway' ? 'TWY' : 'PKP'
+  );
+  const trackingToken = generateSecureQrToken(24);
+  const trackingTokenHash = await sha256HexBrowser(trackingToken);
+  const trackingId = formatRestaurantTrackingDocId(trackingTokenHash);
+
+  const tableId =
+    params.orderType === 'dine_in' && params.table
+      ? params.table.id
+      : params.orderType === 'takeaway'
+      ? 'pos_takeaway'
+      : 'pos_pickup';
+  const tableName =
+    params.orderType === 'dine_in' && params.table
+      ? params.table.name
+      : params.orderType === 'takeaway'
+      ? 'Takeaway'
+      : 'Pickup';
+  const tableSlug =
+    params.orderType === 'dine_in' && params.table
+      ? params.table.slug
+      : params.orderType === 'takeaway'
+      ? 'takeaway'
+      : 'pickup';
+
+  const safeCustomerName = sanitizeRestaurantText(
+    params.customerName || (params.orderType === 'dine_in' ? 'Walk-in Guest' : `${tableName} Guest`),
+    120
+  );
+  const safePhone = sanitizeRestaurantText(params.customerPhone || '', 30);
+  const safeNotes = sanitizeRestaurantText(params.notes || '', 500);
+
+  const paymentProvider: RestaurantPaymentProvider =
+    params.paymentMethod === 'manual' && params.manualProvider
+      ? params.manualProvider
+      : 'cash';
+
+  // Firestore rules strictly enforce that manual transfers start as pending_verification
+  // and cash orders start as unpaid (never forged directly as paid on create).
+  const initialPaymentStatus =
+    params.paymentMethod === 'manual' ? 'pending_verification' : 'unpaid';
+
+  let paymentId: string | undefined;
+  let manualPaymentRecord: RestaurantPayment | undefined;
+  if (params.paymentMethod === 'manual' && params.manualProvider) {
+    paymentId = `rpay_${Date.now()}_${generateSecureQrToken(3)}`;
+    manualPaymentRecord = stripUndefinedDeep({
+      id: paymentId,
+      shopId: params.shopId,
+      orderId,
+      orderNumber,
+      tableName,
+      customerName: safeCustomerName,
+      method: 'manual',
+      provider: params.manualProvider,
+      amount: roundPkr(totals.total),
+      orderExpectedAmount: roundPkr(totals.total),
+      currency: 'PKR',
+      status: 'pending_verification',
+      transactionRef: cleanManualRef,
+      trackingTokenHash,
+      attemptNumber: 1,
+      auditHistory: [
+        {
+          id: `aud_${Date.now()}_pos_manual`,
+          action: 'proof_submitted',
+          previousStatus: 'unpaid',
+          nextStatus: 'pending_verification',
+          actorUid: params.actorUid,
+          actorEmail: params.actorEmail,
+          actorRole: 'staff',
+          note: 'Recorded at POS counter — awaiting verification',
+          at: nowIso,
+        },
+      ],
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+  }
+
+  const order: RestaurantOrder = stripUndefinedDeep({
+    id: orderId,
+    shopId: params.shopId,
+    shopSlug: params.shopSlug,
+    orderNumber,
+    idempotencyKey: params.idempotencyKey,
+    trackingId,
+    trackingTokenHash,
+    tableId,
+    tableName,
+    tableSlug,
+    customerName: safeCustomerName,
+    ...(safePhone ? { customerPhone: safePhone } : {}),
+    ...(safeNotes ? { notes: safeNotes } : {}),
+    items: totals.items,
+    subtotal: totals.subtotal,
+    discountType: totals.discountType,
+    discountValue: totals.discountValue,
+    discountAmount: totals.discountAmount,
+    ...(totals.discountLabel ? { discountLabel: totals.discountLabel } : {}),
+    taxRatePercent: totals.taxRatePercent,
+    taxAmount: totals.taxAmount,
+    serviceChargePercent: totals.serviceChargePercent,
+    serviceChargeAmount: totals.serviceChargeAmount,
+    total: totals.total,
+    currency: 'PKR',
+    status: 'new',
+    paymentMethod: params.paymentMethod,
+    paymentProvider,
+    paymentStatus: initialPaymentStatus,
+    ...(cleanManualRef ? { paymentReference: cleanManualRef } : {}),
+    ...(paymentId ? { latestPaymentId: paymentId, manualProofSubmittedAt: nowIso, manualPaymentAttemptCount: 1 } : {}),
+    statusHistory: [
+      {
+        status: 'new',
+        at: nowIso,
+        actor: params.actorEmail || 'POS Counter',
+        note: `${tableName} ticket created at POS`,
+      },
+    ],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  });
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'shops', params.shopId, 'restaurantOrders', orderId), order);
+  batch.set(
+    doc(db, 'shops', params.shopId, 'restaurantOrderTracking', trackingId),
+    buildTrackingDoc(order, params.settings.estimatedPrepMinutes)
+  );
+  if (manualPaymentRecord && paymentId) {
+    batch.set(doc(db, 'shops', params.shopId, 'restaurantPayments', paymentId), manualPaymentRecord);
+  }
+  await batch.commit();
+
+  if (params.paymentMethod === 'cash' && params.collectCashNow && params.canConfirmCash) {
+    const confirmed = await confirmCashPayment(
+      params.shopId,
+      order,
+      params.actorUid,
+      params.actorEmail,
+      'Cash collected at POS counter'
+    );
+    return { order: confirmed.order, payment: confirmed.payment };
+  }
+
+  return { order, payment: manualPaymentRecord };
+}
+
+export async function transferRestaurantOrderTable(params: {
+  shopId: string;
+  order: RestaurantOrder;
+  targetTable: Pick<RestaurantTable, 'id' | 'name' | 'slug'>;
+  actorLabel: string;
+}): Promise<RestaurantOrder> {
+  if (params.order.tableId === params.targetTable.id) {
+    return params.order;
+  }
+  const nowIso = new Date().toISOString();
+  const updated: RestaurantOrder = stripUndefinedDeep({
+    ...params.order,
+    tableId: params.targetTable.id,
+    tableName: params.targetTable.name,
+    tableSlug: params.targetTable.slug,
+    statusHistory: [
+      ...(params.order.statusHistory || []),
+      {
+        status: params.order.status,
+        at: nowIso,
+        actor: params.actorLabel,
+        note: `Transferred from ${params.order.tableName} to ${params.targetTable.name}`,
+      },
+    ],
+    updatedAt: nowIso,
+  });
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'shops', params.shopId, 'restaurantOrders', params.order.id), updated);
+  batch.set(
+    doc(db, 'shops', params.shopId, 'restaurantOrderTracking', params.order.trackingId),
+    buildTrackingDoc(updated)
+  );
+  await batch.commit();
+  return updated;
 }
 
 export async function approveManualPayment(params: {

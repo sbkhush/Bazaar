@@ -1,4 +1,5 @@
 import { BusinessType } from '../types';
+import { normalizeBusinessType } from './industryConfig';
 
 export type MainBusinessCategoryId =
   | 'retail_shopping'
@@ -75,13 +76,18 @@ export const MAIN_BUSINESS_CATEGORIES: MainBusinessCategory[] = [
   },
 ];
 
+export function findMainCategoryForBusinessType(
+  businessType?: BusinessType | string | null
+): MainBusinessCategory | null {
+  const normalized = normalizeBusinessType(businessType);
+  if (!normalized) return null;
+  return MAIN_BUSINESS_CATEGORIES.find((cat) => cat.businessTypes.includes(normalized)) || null;
+}
+
 export function getMainCategoryForBusinessType(
-  businessType: BusinessType
+  businessType: BusinessType | string
 ): MainBusinessCategory {
-  return (
-    MAIN_BUSINESS_CATEGORIES.find((cat) => cat.businessTypes.includes(businessType)) ||
-    MAIN_BUSINESS_CATEGORIES[0]
-  );
+  return findMainCategoryForBusinessType(businessType) || MAIN_BUSINESS_CATEGORIES[0];
 }
 
 export interface BusinessTypeSearchOption {

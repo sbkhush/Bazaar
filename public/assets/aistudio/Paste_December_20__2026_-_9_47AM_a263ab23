@@ -1,0 +1,1413 @@
+# SB KHUSH — FINAL PRODUCTION-READY IMPLEMENTATION, BUG FIX, RESTAURANT POS, MULTI-INDUSTRY REDESIGN, SEO & MARKETING RELEASE
+
+## ROLE
+
+Act as a Senior Full-Stack Software Architect, React/TypeScript Engineer, Firebase Engineer, SaaS Product Designer, QA Automation Engineer and Technical SEO Specialist.
+
+You are working on the existing SB Khush production project.
+
+Website: https://sbkhush.com/
+
+Source: The uploaded latest project ZIP (19).
+
+Your task is to turn the existing project into a fully functional, production-ready, premium multi-category SaaS platform and customer marketplace.
+
+This is NOT a request for a visual-only redesign.
+
+You must inspect the complete source code, identify the real causes of the bugs, implement the fixes, add the missing Restaurant POS functionality, verify all workflows and prepare the final updated ZIP.
+
+Do not stop after writing recommendations or an audit report. Implement the changes in the project files.
+
+---
+
+# 1. PRODUCT VISION — DO NOT CHANGE
+
+SB Khush is ONE unified Pakistani business ecosystem.
+
+One brand, one platform, multiple business industries.
+
+Confirmed product decisions:
+
+- One SB Khush brand.
+- One unified customer marketplace homepage.
+- Separate category-specific marketplace experiences.
+- Separate business dashboards and public storefronts.
+- English, Urdu and Roman Urdu language support.
+- Pakistan-wide business coverage.
+- Mobile-first responsive design.
+- SaaS subscriptions, free trials, paid plans, Super Admin, merchant and sales portals.
+
+The platform must support all existing business types and preserve their existing IDs.
+
+Use the existing business category configuration as the source of truth.
+
+The six main categories are:
+
+1. Retail & Shopping
+2. Food & Hospitality
+3. Property & Real Estate
+4. Home & Professional Services
+5. Health & Fitness
+6. Automotive
+
+Do not rename, delete or break existing business type IDs.
+
+---
+
+# 2. FIRST: COMPLETE SOURCE CODE AUDIT
+
+Before modifying code:
+
+Inspect:
+
+- src/App.tsx
+- src/config/businessCategories.ts
+- src/config/industryConfig.ts
+- src/config/registration.ts
+- src/config/categoryImages.ts
+- src/config/storefrontThemes.ts
+- src/config/restaurantThemes.ts
+- src/dashboard/ShopDashboardLayout.tsx
+- src/dashboard/DashboardContext.tsx
+- src/context/TenantContext.tsx
+- src/services/tenantService.ts
+- src/services/realEstateService.ts
+- src/services/restaurantService.ts
+- src/services/retailService.ts
+- src/pages/RealEstateMarketplacePage.tsx
+- src/pages/RealEstateAgencyStorefrontPage.tsx
+- src/pages/IndustryPublicPage.tsx
+- src/pages/ShopPage.tsx
+- src/dashboard/ShopPosPage.tsx
+- src/dashboard/realEstate/
+- src/services/
+- src/firebase/
+- functions/src/
+- firestore.rules
+- storage.rules
+- firebase.json
+- vite.config.ts
+- index.html
+- scripts/
+- tests/
+
+Also inspect all related components, routes, models, Firestore queries, Firebase rules, server endpoints and existing tests.
+
+Create an issue-to-file mapping.
+
+For every issue, record:
+
+- Root cause
+- Affected file/function
+- Required correction
+- Regression test
+
+Do not assume a feature works merely because its page or component exists.
+
+Do not delete existing working features to simplify the implementation.
+
+---
+
+# 3. CRITICAL BUG FIX: BUSINESS TYPE AND DASHBOARD ROUTING
+
+Current problem:
+
+Most business accounts open the General Store dashboard, even when the merchant registered a different business type.
+
+Public storefront links also frequently open General Store instead of the correct business page.
+
+Fix this at the architecture level.
+
+Inspect the current fallback logic, including:
+
+- getIndustryMeta()
+- getMainCategoryForBusinessType()
+- getIndustryPublicPrefix()
+- buildIndustryPublicPath()
+- DashboardContext
+- TenantContext
+- ShopDashboardLayout
+- registration account-type mapping
+- tenant lookup and public routing.
+
+Important existing issue to investigate:
+
+getIndustryMeta() currently falls back to INDUSTRY_MAP.general_store for unknown or missing business types.
+
+The main category resolver also falls back to the first category.
+
+Do not allow these silent fallbacks to incorrectly convert another business into General Store.
+
+Implementation requirements:
+
+1. Resolve business type from the actual saved shop record.
+2. Normalize legacy business type values safely.
+3. Validate business type against the existing supported business types.
+4. Preserve business type during signup, login, refresh, session restore and shop switching.
+5. Ensure the selected shop determines the dashboard.
+6. Ensure the selected shop determines the public storefront.
+7. Ensure the business type is not accidentally overwritten by default settings.
+8. Handle legacy records through an explicit, safe migration or compatibility mapping.
+9. Never silently change an unknown business into General Store.
+10. Show a clear configuration error for genuinely invalid records and provide a safe recovery path.
+11. Ensure staff users inherit the correct shop business type.
+12. Ensure multiple shops belonging to one account retain separate business types.
+
+Test every existing business type.
+
+A restaurant must never open a General Store dashboard.
+
+A real estate agency must never open a General Store storefront.
+
+A clinic, pharmacy, gym, barber, car dealer, car wash, dairy shop, wholesaler and service provider must all open their own correct experience.
+
+---
+
+# 4. PUBLIC STOREFRONT AND LINK ROUTING FIX
+
+Every merchant must have a correct, shareable public URL.
+
+Use the existing route architecture and industry public prefixes.
+
+Examples must be generated through the central route helper rather than hardcoded across components.
+
+Verify:
+
+- Merchant dashboard View Store button
+- Shop QR code
+- Public shop URL
+- Social sharing links
+- WhatsApp sharing
+- Product links
+- Category links
+- Restaurant menu and QR links
+- Agency links
+- Service provider links
+- Sales/referral attribution links.
+
+Requirements:
+
+- Correct business-specific route.
+- Correct tenant slug.
+- Correct public page component.
+- Correct shop logo, name and contact information.
+- Correct category-specific design.
+- Correct page refresh behavior.
+- Direct URL access must work.
+- No unexpected redirect to General Store.
+- No incorrect tenant data.
+- No broken back-navigation.
+
+Ensure public links open the intended business page even when opened in a new browser, private session or mobile device.
+
+---
+
+# 5. REAL ESTATE MARKETPLACE — CRITICAL FIX
+
+Current reported issues:
+
+- Properties are not appearing on the Real Estate & Property Listings page.
+- Store Point / agency links do not open the correct agency.
+- Agency storefront pages sometimes show no listings.
+
+Relevant existing files:
+
+- src/services/realEstateService.ts
+- src/pages/RealEstateMarketplacePage.tsx
+- src/pages/RealEstateAgencyStorefrontPage.tsx
+- src/pages/RealEstateDetailPage.tsx
+- src/dashboard/realEstate/
+- src/superadmin/SuperAdminRealEstatePage.tsx
+
+Investigate the full property lifecycle.
+
+A. Property creation
+
+- Agency creates a property.
+- Required fields are validated.
+- Images upload to Firebase Storage.
+- Property saves to the correct agency/shop.
+- Property ID remains unique.
+- Agency slug is stored correctly.
+- City, area, category, purpose and price are saved correctly.
+- Draft, pending, approved and published states are respected.
+
+B. Property approval
+
+- Super Admin can review submitted properties.
+- Approve, reject and request changes actions work.
+- Rejected properties do not appear publicly.
+- Pending properties do not appear publicly.
+- Approved and published properties appear in the marketplace.
+- Status changes update public visibility correctly.
+
+C. Public projection
+
+Inspect publicProperties projection logic.
+
+Ensure private property records and public projections stay synchronized.
+
+When an agency publishes, updates, unpublishes or deletes a property, its public listing must update safely.
+
+Do not expose private CNIC information, private owner information, internal notes, commission details or other restricted fields.
+
+D. Listing query
+
+Inspect listPublicProperties() and all Firestore query constraints.
+
+Verify:
+
+- collection and collectionGroup usage
+- correct database selection
+- correct document paths
+- where filters
+- orderBy constraints
+- required composite indexes
+- agencySlug matching
+- city filters
+- purpose filters
+- category filters
+- price filters
+- pagination
+- Firestore permissions
+- public projection creation
+- legacy data compatibility.
+
+Fix query/index/security mismatches.
+
+Do not simply remove security rules or expose private collections to make listings visible.
+
+E. Agency Store Point link
+
+Fix the agency public URL generation and click navigation.
+
+Every agency must have a stable agency slug.
+
+The Store Point / View Agency / Public Agency button must open:
+
+/agency/{correct-agency-slug}
+
+The agency page must display the correct agency identity and approved listings.
+
+Do not derive an agency name only from a slug if the actual agency record can be retrieved.
+
+Support an agency page even when the agency currently has no approved properties.
+
+Show the agency profile, contact options and a meaningful empty state.
+
+F. Property detail
+
+Every property card must open its correct detail page.
+
+Show images, price, city, area, purpose, category, features, verified agency status and contact/WhatsApp actions when available.
+
+G. Marketplace UX
+
+Add functional:
+
+- Search
+- City filter
+- Area filter where supported
+- Buy / Rent filter
+- Property category filter
+- Minimum / maximum price
+- Featured properties
+- Pagination or Load More
+- Reset filters
+- Empty state
+- Loading state
+- Error state
+- Mobile filter layout.
+
+Never display fabricated properties, prices, agencies, reviews or verification claims.
+
+Create clearly labeled sample data only in a development/test environment.
+
+---
+
+# 6. RESTAURANT POS — BUILD A DEDICATED SYSTEM
+
+The project has a retail ShopPosPage and a restaurant ordering module.
+
+Do not treat the existing retail POS as a completed Restaurant POS.
+
+Build a dedicated Restaurant POS integrated with the existing restaurant system.
+
+Do not break existing QR ordering, restaurant menu, tables, kitchen orders, payments or reports.
+
+Use existing restaurant services, models, Cloud Functions and Firestore collections wherever appropriate.
+
+Create new files only where required.
+
+Suggested routes:
+
+/dashboard/restaurant/pos
+/dashboard/restaurant/kitchen
+/dashboard/restaurant/tables
+/dashboard/restaurant/menu
+/dashboard/restaurant/orders
+/dashboard/restaurant/reports
+
+Use the existing routing and dashboard navigation architecture.
+
+## Restaurant POS modules
+
+A. POS Counter
+
+- Search menu items.
+- Browse menu categories.
+- Add items to cart.
+- Change quantity.
+- Remove items.
+- Add item notes.
+- Select modifiers and add-ons.
+- Apply authorized discounts.
+- Calculate tax and service charges from configured settings.
+- Display subtotal, discount, tax, service charge and grand total.
+- Save draft order.
+- Hold and resume order.
+- Cancel order with authorized reason.
+- Generate unique order/invoice number.
+
+B. Order Types
+
+Support:
+
+- Dine-in
+- Takeaway
+- Pickup
+- Existing QR table orders
+- Existing online orders.
+
+C. Table Management
+
+- Create more than 10 tables.
+- Respect the Super Admin configured maxTables limit.
+- Show available, occupied and reserved status.
+- Assign an order to a table.
+- Transfer an order between tables.
+- Merge table bills where supported.
+- Split bills.
+- Close table after settlement.
+- Reopen an authorized order if needed.
+- Generate unique QR code per table.
+- Print/download/share QR codes.
+
+Do not create duplicate tables when a page reloads.
+
+Preserve existing QR tokens and table records.
+
+D. Kitchen Display System
+
+- New order queue.
+- Order details.
+- Table/takeaway identification.
+- Item notes.
+- Pending, preparing, ready and completed status.
+- Preparation timers.
+- Real-time order updates.
+- Authorized order status changes.
+- Sound/visual notification with user controls.
+
+Kitchen staff must not be able to change financial settings or mark unpaid orders as paid without authorization.
+
+E. Payment and Billing
+
+Support:
+
+- Cash
+- Card/manual card recording where configured
+- Bank transfer
+- JazzCash
+- Easypaisa
+- Existing supported online providers only when properly configured.
+
+Manual payment workflow:
+
+1. Customer or cashier selects the payment method.
+2. Customer uploads payment screenshot/receipt when applicable.
+3. Payment remains pending verification.
+4. Authorized merchant confirms or rejects the payment.
+5. Only confirmed payments become paid.
+6. Keep payment history and audit logs.
+
+Never mark an order paid merely because a screenshot was uploaded.
+
+Support split payments and partial payments if the existing data model allows them safely.
+
+F. Receipt and Invoices
+
+- Printable restaurant receipt.
+- Downloadable invoice/PDF.
+- Restaurant name and logo.
+- Invoice number.
+- Date and time.
+- Table/order type.
+- Items and quantities.
+- Subtotal.
+- Discount.
+- Tax.
+- Service charge.
+- Total.
+- Payment method and payment status.
+- Optional footer message.
+
+G. Reports
+
+- Daily sales.
+- Weekly sales.
+- Monthly sales.
+- Payment method breakdown.
+- Dine-in vs takeaway.
+- Best-selling items.
+- Cancelled orders.
+- Discounts.
+- Tax summary.
+- Table utilization where data supports it.
+
+H. Inventory Integration
+
+When an order is completed, update relevant stock only where inventory tracking is configured.
+
+Avoid duplicate stock deductions.
+
+Use transaction-safe or idempotent operations.
+
+Cancelled orders and returns must follow controlled stock reversal rules.
+
+I. Restaurant Dashboard
+
+Show:
+
+- Today's sales
+- Active orders
+- Pending payments
+- Occupied tables
+- Kitchen queue
+- Top-selling items
+- Recent invoices.
+
+All metrics must come from actual records.
+
+Do not display fake numbers.
+
+J. Permissions
+
+Use existing merchant/staff RBAC.
+
+Separate permissions for:
+
+- POS access
+- Discounts
+- Payment confirmation
+- Refunds
+- Order cancellation
+- Kitchen access
+- Table management
+- Reports
+- Settings.
+
+Super Admin limits and subscription entitlements must remain respected.
+
+---
+
+# 7. CATEGORY-SPECIFIC DASHBOARDS
+
+Each business type must have an appropriate dashboard and workflow.
+
+Do not show identical General Store navigation to every merchant.
+
+Use existing industryConfig metadata and extend it only when required.
+
+Examples:
+
+Retail / General Store:
+- POS
+- Products
+- Orders
+- Customers
+- Inventory
+- Purchases
+- Suppliers
+- Khata
+- Reports
+
+Restaurant:
+- Restaurant POS
+- Tables
+- QR Menu
+- Kitchen
+- Orders
+- Menu
+- Payments
+- Restaurant Reports
+
+Real Estate:
+- Properties
+- Property Listings
+- Leads
+- Site Visits
+- Deals
+- Agency Profile
+- Commission Records
+- Reports
+
+Home Services:
+- Service Catalogue
+- Bookings
+- Customers
+- Technicians
+- Assignments
+- Quotations
+- Payments
+- Reports
+
+Clinic:
+- Appointments
+- Patients
+- Doctors
+- Services
+- Payments
+- Reports
+
+Gym:
+- Members
+- Membership Plans
+- Attendance
+- Trainers
+- Fees
+- Reports
+
+Barber / Salon:
+- Appointments
+- Services
+- Staff
+- Customers
+- Schedule
+- Payments
+- Reports
+
+Pharmacy:
+- Products
+- Batch / Expiry
+- Stock
+- Suppliers
+- Sales
+- Reports.
+
+Car Wash:
+- Service Packages
+- Vehicle Queue
+- Bookings
+- Customers
+- Payments
+- Reports.
+
+Car Dealer:
+- Vehicle Inventory
+- Leads
+- Deals
+- Customers
+- Documents
+- Reports.
+
+Dairy:
+- Products
+- Deliveries
+- Subscriptions
+- Customer Ledger
+- Payments
+- Reports.
+
+Wholesale / Distributor:
+- B2B Orders
+- Customers
+- MOQ
+- Pricing
+- Inventory
+- Suppliers
+- Invoices
+- Reports.
+
+Only enable modules relevant to the selected business type.
+
+Keep genuinely shared capabilities reusable, but do not show irrelevant navigation or duplicate modules.
+
+All sidebar links must open the correct working page.
+
+If a module is not implemented, do not present it as a completed feature.
+
+---
+
+# 8. CATEGORY-SPECIFIC PUBLIC STOREFRONTS
+
+Current problem:
+
+Many categories show the same images, similar layouts and General Store-style pages.
+
+Create distinct public storefront experiences while preserving one SB Khush brand.
+
+Required examples:
+
+Retail:
+- Product catalogue
+- Category navigation
+- Shopping cart
+- Promotions
+- Store details.
+
+Restaurant:
+- Restaurant hero
+- Menu categories
+- Food images
+- QR ordering
+- Dine-in/takeaway
+- Table ordering
+- Contact and opening hours.
+
+Real Estate:
+- Agency branding
+- Property search
+- Listing cards
+- Property detail
+- Buy/rent filters
+- Agency contact.
+
+Home Services:
+- Service catalogue
+- Service areas
+- Booking CTA
+- Provider details
+- Appointment workflow.
+
+Clinic:
+- Clinic profile
+- Doctors
+- Available services
+- Appointment booking
+- Contact information.
+
+Gym:
+- Membership plans
+- Trainers
+- Timings
+- Registration/enquiry.
+
+Barber:
+- Services
+- Staff
+- Appointment booking
+- Timings.
+
+Car Wash:
+- Packages
+- Vehicle services
+- Booking.
+
+Car Dealer:
+- Vehicle listings
+- Vehicle detail
+- Inquiry CTA.
+
+Dairy:
+- Product catalogue
+- Delivery schedule
+- Subscription/order flow.
+
+Design requirements:
+
+- Different layout for each industry.
+- Different hero and banners.
+- Different category-specific imagery.
+- Different card styles.
+- Relevant icons.
+- Correct typography.
+- Responsive mobile experience.
+- Accessible contrast.
+- Fast image loading.
+- Consistent SB Khush brand identity.
+
+Use existing local assets first.
+
+Inspect categoryImages.ts and the actual image assets.
+
+Create a central, deterministic business-type-to-image mapping.
+
+Do not use one generic fallback image for every category.
+
+Do not reuse the same image across unrelated categories merely because an image is missing.
+
+For genuinely missing assets, create a clearly identifiable category-specific placeholder or use an appropriate existing image.
+
+Never use unrelated stock images.
+
+Merchant-uploaded custom images must take priority over defaults.
+
+Do not overwrite merchant images during redesign.
+
+---
+
+# 9. SIGNUP AND ONBOARDING WORKFLOW REDESIGN
+
+Current problem:
+
+Signup displays too many services and repeated business options.
+
+Merchant and service provider registration look too similar.
+
+Build a clear, short and category-specific workflow.
+
+STEP 1 — Account type
+
+- Customer
+- Business Owner
+- Service Provider
+- Restaurant Owner where a distinct flow is justified.
+
+Avoid duplicate account types that represent the same workflow.
+
+STEP 2 — Main category
+
+Show six main categories with distinctive icons and short descriptions.
+
+STEP 3 — Business type
+
+Show only relevant business types inside the selected main category.
+
+Do not show every service as a separate duplicate category.
+
+STEP 4 — Business details
+
+Ask only relevant fields for the selected business type.
+
+Examples:
+
+Restaurant:
+Restaurant name, address, city, contact, service type.
+
+Real Estate:
+Agency name, city, contact, agency profile.
+
+Retail:
+Shop name, shop type, city, contact.
+
+Home Services:
+Provider name, service types, service area, contact.
+
+Clinic:
+Clinic name, city, services, contact.
+
+STEP 5 — Account credentials
+
+Use existing Firebase Auth registration and verification workflow.
+
+STEP 6 — Business setup
+
+Redirect to the correct business dashboard and display its own onboarding checklist.
+
+Requirements:
+
+- Preserve existing registration compatibility.
+- Preserve referral attribution.
+- Preserve sales attribution.
+- Preserve selected business type.
+- Validate required fields.
+- Show useful validation errors.
+- Prevent duplicate account/shop creation.
+- Do not create duplicate shops on retries.
+- Support mobile screens.
+- Provide Urdu and Roman Urdu labels.
+- Do not send restaurant owners to General Store onboarding.
+- Do not send service providers to merchant-only onboarding.
+
+---
+
+# 10. REMOVE DUPLICATE FEATURES WITHOUT BREAKING SHARED FUNCTIONS
+
+Audit all business modules.
+
+Identify:
+
+- Duplicate menu items.
+- Duplicate registration options.
+- Duplicate features with different labels.
+- Irrelevant features shown to unrelated businesses.
+- Repeated settings.
+- Incorrect shared dashboard components.
+
+Create a shared capability matrix.
+
+Examples:
+
+Products may be shared by retail, pharmacy and dairy where appropriate.
+
+Appointments may be shared by clinic, barber and service providers.
+
+Orders may be shared by retail and restaurant, but their workflows must remain distinct.
+
+Customers can be a shared entity with business-specific information.
+
+Do not duplicate the same functionality in multiple places.
+
+Do not remove a legitimate business-specific feature merely because it resembles another module.
+
+Use reusable components and services with appropriate industry configuration.
+
+---
+
+# 11. ALL BUTTONS AND FUNCTIONS MUST WORK
+
+Audit the entire application, including:
+
+- Public website
+- Main navigation
+- Mobile navigation
+- Registration
+- Login
+- Password reset
+- Email verification
+- Customer account
+- Merchant dashboard
+- Super Admin
+- Restaurant
+- Real Estate
+- Home Services
+- All vertical dashboards
+- Sales Manager
+- Salesman
+- Referral portal
+- Payments
+- Subscriptions
+- Support
+- Reports
+- Settings
+- QR generation
+- Image uploads
+- WhatsApp actions
+- CSV import/export
+- Search and filters.
+
+For every visible interactive element:
+
+1. Identify its intended action.
+2. Implement the action.
+3. Connect it to real application state or backend service.
+4. Add loading state.
+5. Add success feedback.
+6. Add failure feedback.
+7. Validate permissions.
+8. Test its behavior.
+
+Remove dead buttons, fake links and placeholder success messages.
+
+Do not show "Success" unless the backend operation actually succeeds.
+
+Do not use fake data to simulate a successful production workflow.
+
+Do not leave empty onClick handlers.
+
+Do not silently swallow errors.
+
+---
+
+# 12. FIREBASE, DATABASE AND SECURITY
+
+Preserve the existing Firebase project, database, collections and current production data.
+
+Do not migrate to another backend.
+
+Do not move the project to Cloud Run.
+
+Do not introduce paid infrastructure or billing requirements without explicit approval.
+
+Keep the existing hosting and deployment architecture.
+
+Inspect:
+
+- Firebase Auth
+- Firestore
+- Firebase Storage
+- Cloud Functions
+- Express server
+- Firestore rules
+- Storage rules
+- Indexes
+- API endpoints
+- Environment configuration.
+
+Requirements:
+
+- No public access to private merchant data.
+- Correct tenant isolation.
+- Correct owner/staff permissions.
+- Correct Super Admin permissions.
+- Correct payment verification permissions.
+- Secure image uploads.
+- Secure public listing projections.
+- No client-side privilege escalation.
+- No exposed secrets.
+- No insecure API changes.
+- No breaking changes to existing APIs.
+- No destructive database operations.
+- No deletion of existing production records.
+
+If a schema change is necessary, provide a backward-compatible migration plan.
+
+Do not run production migrations or destructive Firebase operations without explicit approval.
+
+Do not weaken security rules just to make a test pass.
+
+---
+
+# 13. MULTILINGUAL EXPERIENCE
+
+Support:
+
+- English
+- Urdu
+- Roman Urdu
+
+Use the existing i18n system.
+
+Preserve existing translation keys and add missing translations.
+
+Requirements:
+
+- All major public pages translated.
+- Signup and onboarding translated.
+- Dashboard navigation translated.
+- Relevant forms and validation messages translated.
+- Restaurant POS translated.
+- Real Estate marketplace translated.
+- Category-specific storefronts translated.
+- Urdu right-to-left layout.
+- Roman Urdu left-to-right layout.
+- Currency formatting in PKR.
+- Correct number and date presentation.
+
+Do not translate business names or user-generated content automatically.
+
+Ensure switching languages does not reset cart, form data or user session.
+
+---
+
+# 14. PREMIUM WEBSITE DESIGN
+
+Redesign the complete public-facing website while preserving the product identity.
+
+The design must feel like a professional Pakistani SaaS platform and multi-category marketplace.
+
+Improve:
+
+- Homepage
+- Navigation
+- Hero
+- Category cards
+- Product/service sections
+- Marketplace discovery
+- Solutions pages
+- Pricing
+- Features
+- About
+- Contact
+- FAQ
+- Footer
+- Mobile navigation
+- CTA placement.
+
+Homepage should clearly explain:
+
+"One platform to manage, grow and showcase your business."
+
+Show the six main categories.
+
+Add clear paths for:
+
+- Explore Marketplace
+- Explore Business Solutions
+- Start Free Trial
+- Register Business
+- Browse Restaurants
+- Browse Properties
+- Find Services.
+
+Use actual available features only.
+
+Do not advertise unimplemented functionality.
+
+Do not fabricate customer testimonials, ratings, business counts, revenue figures or success claims.
+
+Use polished responsive design, clear typography, consistent spacing and premium visuals.
+
+---
+
+# 15. COMPLETE SEO IMPLEMENTATION
+
+After the functional bugs are fixed, perform a fresh technical and content SEO audit.
+
+Do not only add meta tags.
+
+A. Technical SEO
+
+- Unique title per indexable page.
+- Unique meta description.
+- Correct canonical URLs.
+- One clear H1 per page.
+- Correct H2/H3 hierarchy.
+- Open Graph tags.
+- Twitter card metadata.
+- Correct robots directives.
+- XML sitemap.
+- robots.txt.
+- Correct 404 page.
+- Redirect and canonical consistency.
+- No duplicate indexable URLs.
+- No broken internal links.
+- No orphaned landing pages.
+- Correct image alt text.
+- Image dimensions and compression.
+- Lazy loading where appropriate.
+- Core Web Vitals improvements.
+- Mobile usability.
+- Crawlable internal navigation.
+
+B. Structured Data
+
+Implement valid JSON-LD where applicable:
+
+- Organization
+- WebSite
+- SoftwareApplication
+- BreadcrumbList
+- Product
+- LocalBusiness or the most accurate business subtype
+- Restaurant
+- RealEstateAgent where supported
+- Service
+- FAQPage only when visible FAQ content qualifies.
+
+Never add fabricated aggregate ratings, reviews, addresses or prices.
+
+C. Marketing SEO Pages
+
+Create or improve:
+
+/solutions/
+/solutions/restaurant-pos/
+/solutions/general-store/
+/solutions/real-estate/
+/solutions/home-services/
+
+Each page must include:
+
+- Unique hero and H1
+- Clear value proposition
+- Actual feature sections
+- Relevant product screenshots or category visuals
+- Benefits
+- How it works
+- Use cases
+- Relevant FAQs
+- Internal links
+- Strong CTA
+- Category-prefilled registration.
+
+Add relevant links in:
+
+- Main navigation
+- Solutions dropdown
+- Footer
+- Homepage
+- Relevant feature pages
+- Mobile navigation.
+
+D. Category Marketplace SEO
+
+Improve the public category pages and relevant listing/detail pages.
+
+Use clean, meaningful URLs.
+
+Only index pages with genuine useful content.
+
+Do not generate thousands of thin, duplicate city pages.
+
+City pages must contain meaningful location-specific content and real available inventory/services.
+
+E. Merchant SEO
+
+Public merchant pages should have:
+
+- Correct business name
+- Unique title
+- Description
+- Logo
+- Address and contact where public
+- Canonical
+- Relevant schema
+- Social preview.
+
+Private dashboard, login, checkout, account, internal search and sensitive pages must not be indexed.
+
+F. Google Integrations
+
+Preserve existing integrations.
+
+Known configured IDs:
+
+GA4: G-GQQ2HEMF7C
+
+GTM: GTM-NDBR6WDF
+
+Reuse existing initialization.
+
+Do not insert duplicate scripts or duplicate page-view events.
+
+Preserve existing Google Search Console verification method.
+
+Do not overwrite existing verification configuration.
+
+Check the current AdSense integration for:
+
+ca-pub-6594668384590195
+
+Do not duplicate the AdSense script.
+
+Do not place AdSense ads in private dashboards, Super Admin, merchant POS, checkout, payment or order pages.
+
+Respect existing trial and paid-plan ad display rules if implemented.
+
+Do not assume AdSense approval. Keep approval-dependent behavior disabled until the account is approved and policy requirements are satisfied.
+
+---
+
+# 16. ANALYTICS AND CONVERSION TRACKING
+
+Use existing GA4/GTM configuration.
+
+Track meaningful events:
+
+- sign_up
+- login
+- trial_started
+- business_registration_started
+- business_registration_completed
+- category_selected
+- solution_page_view
+- solution_cta_click
+- marketplace_category_view
+- property_inquiry
+- restaurant_order_started
+- restaurant_order_completed
+- demo_request
+- whatsapp_click
+- contact_form_submit.
+
+Only send events when the action genuinely occurs.
+
+Do not send customer names, phone numbers, emails, addresses or other PII to analytics.
+
+Avoid duplicate events.
+
+Ensure SPA page views work correctly.
+
+---
+
+# 17. PERFORMANCE AND MOBILE QUALITY
+
+Optimize:
+
+- Initial bundle
+- Lazy-loaded routes
+- Images
+- Firestore query volume
+- Unnecessary re-renders
+- Large tables
+- Dashboard loading
+- Mobile navigation
+- Form usability
+- Public page loading.
+
+Do not remove necessary functionality to improve speed.
+
+Use loading skeletons and useful error states.
+
+Ensure no horizontal overflow at common mobile widths.
+
+Ensure important actions are usable on touch screens.
+
+---
+
+# 18. AUTOMATED AND MANUAL QA — MANDATORY
+
+Run the existing tests and add new regression tests.
+
+Use the actual scripts defined in package.json.
+
+At minimum verify:
+
+- TypeScript check / lint
+- Existing Vitest tests
+- Production build
+- SEO prerender build
+- Restaurant tests
+- Real Estate tests
+- Tenant routing tests
+- Business type mapping tests
+- Registration tests
+- Security/RBAC tests
+- Localization and RTL tests.
+
+Create new tests for the reported bugs.
+
+## Mandatory regression matrix
+
+Test every existing business type.
+
+For each type verify:
+
+1. Registration.
+2. Business type persistence.
+3. Login.
+4. Dashboard route.
+5. Dashboard navigation.
+6. Correct dashboard layout.
+7. Public storefront route.
+8. Correct category-specific theme.
+9. Correct category-specific image.
+10. Correct tenant identity.
+11. Mobile rendering.
+12. Correct permissions.
+
+## Real Estate tests
+
+- Create property.
+- Upload property image.
+- Submit for review.
+- Approve property.
+- Publish property.
+- Display property in marketplace.
+- Filter by city.
+- Filter by sale/rent.
+- Open property details.
+- Open correct agency link.
+- Display agency listings.
+- Reject property and verify it is hidden.
+- Unpublish property and verify it is hidden.
+
+## Restaurant tests
+
+- Create menu item.
+- Add table.
+- Create table beyond the initial 10.
+- Generate table QR.
+- Open QR menu.
+- Create dine-in order.
+- Create takeaway order.
+- Receive kitchen ticket.
+- Update kitchen status.
+- Complete POS bill.
+- Record cash payment.
+- Submit manual payment receipt.
+- Verify payment.
+- Print receipt.
+- Cancel order.
+- Prevent duplicate order.
+- Verify stock behavior where enabled.
+- Generate sales report.
+
+## Security tests
+
+- Customer cannot access merchant dashboard.
+- Merchant cannot access another tenant.
+- Staff cannot exceed assigned permissions.
+- Salesman cannot access Super Admin.
+- Payment screenshot cannot automatically mark payment paid.
+- Public user cannot read private property or order records.
+- Super Admin actions remain protected.
+
+Never claim tests passed if they were not actually run.
+
+Fix every failure introduced by your changes.
+
+Do not hide or skip failing tests to produce a green result.
+
+---
+
+# 19. RELEASE QUALITY GATES
+
+Do not call the project production-ready until:
+
+- All critical reported bugs are fixed.
+- All business types route correctly.
+- Real Estate listing lifecycle works.
+- Agency links work.
+- Restaurant POS workflows work.
+- No dead buttons remain in the tested scope.
+- No TypeScript errors remain.
+- Production build passes.
+- Relevant automated tests pass.
+- Security tests pass.
+- SEO checks pass.
+- Mobile checks pass.
+
+If an external integration cannot be tested because credentials or approval are unavailable, clearly report it as blocked. Do not simulate a successful integration.
+
+---
+
+# 20. FINAL DELIVERABLES
+
+Prepare the following:
+
+1. Complete updated project ZIP.
+2. Final audit report.
+3. Before/after issue list.
+4. Files changed.
+5. Root cause of every reported bug.
+6. Restaurant POS feature report.
+7. Business type routing test matrix.
+8. Real Estate test report.
+9. SEO implementation report.
+10. Analytics verification report.
+11. Security and Firebase rules report.
+12. Build and test output.
+13. Known limitations / external blockers.
+14. Deployment instructions for the existing hosting setup.
+15. Rollback instructions.
+
+Preserve the existing project architecture and deployment method.
+
+Do not automatically deploy.
+
+Do not change production Firebase data.
+
+Do not run destructive migrations.
+
+Do not introduce new paid services.
+
+Do not require a billing upgrade.
+
+Provide the final ZIP and wait for explicit approval before deployment.
+
+---
+
+# FINAL INSTRUCTION
+
+Work directly on the uploaded project.
+
+First inspect, then implement, then test, then package.
+
+Do not stop at a plan.
+
+Do not return only code snippets.
+
+Do not create a separate demo application.
+
+Do not replace the current platform with a simplified template.
+
+Do not remove existing working features.
+
+The final result must be the existing SB Khush platform, upgraded into a stable, secure, fully functional, premium multi-industry SaaS and marketplace ready for a real marketing launch.
+
+If any requested feature cannot be completed, explain exactly why, what is missing, and what remains blocked.
+
+Start with the source audit and proceed through all implementation phases.

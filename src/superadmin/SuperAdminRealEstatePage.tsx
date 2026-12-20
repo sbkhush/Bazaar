@@ -12,11 +12,16 @@ export const SuperAdminRealEstatePage: React.FC = () => {
   const [items, setItems] = useState<RealEstateProperty[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
+    setError(null);
     try {
       setItems(await listAllRealEstatePropertiesForAdmin());
+    } catch (err: any) {
+      setError(err?.message || 'Unable to load property submissions.');
     } finally {
       setLoading(false);
     }
@@ -28,9 +33,14 @@ export const SuperAdminRealEstatePage: React.FC = () => {
 
   const handleDecision = async (prop: RealEstateProperty, decision: 'approved' | 'rejected' | 'suspended') => {
     setBusyId(prop.id);
+    setError(null);
+    setNotice(null);
     try {
       await moderateRealEstateProperty(prop, decision);
+      setNotice(`Listing "${prop.title}" marked as ${decision}.`);
       await load();
+    } catch (err: any) {
+      setError(err?.message || `Failed to update "${prop.title}".`);
     } finally {
       setBusyId(null);
     }
@@ -38,9 +48,14 @@ export const SuperAdminRealEstatePage: React.FC = () => {
 
   const handleFeatured = async (prop: RealEstateProperty) => {
     setBusyId(prop.id);
+    setError(null);
+    setNotice(null);
     try {
       await toggleFeaturedPublicProperty(prop, !prop.isFeatured);
+      setNotice(`Listing "${prop.title}" ${!prop.isFeatured ? 'featured' : 'unfeatured'}.`);
       await load();
+    } catch (err: any) {
+      setError(err?.message || `Failed to update featured status for "${prop.title}".`);
     } finally {
       setBusyId(null);
     }
@@ -57,6 +72,17 @@ export const SuperAdminRealEstatePage: React.FC = () => {
           Approve, reject, suspend, or feature agency property listings. Only approved items sync to the public marketplace.
         </p>
       </div>
+
+      {error && (
+        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-medium">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-medium">
+          {notice}
+        </div>
+      )}
 
       {loading ? (
         <div className="p-8 text-center text-xs text-slate-500 bg-white border border-slate-200 rounded-2xl">

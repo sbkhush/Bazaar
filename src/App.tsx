@@ -229,6 +229,7 @@ const MilkDeliveriesPage = lazyNamed(() => import('./dashboard/industries/MilkDe
 
 // Layer 3C: Restaurant Digital Ordering Dashboard & Public QR Storefront
 const RestaurantOverviewPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantOverviewPage'), 'RestaurantOverviewPage');
+const RestaurantPosPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantPosPage'), 'RestaurantPosPage');
 const RestaurantTablesPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantTablesAndQrPages'), 'RestaurantTablesPage');
 const RestaurantQrCodesPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantTablesAndQrPages'), 'RestaurantQrCodesPage');
 const RestaurantDigitalMenuPage = lazyNamed(() => import('./dashboard/restaurant/RestaurantMenuPages'), 'RestaurantDigitalMenuPage');
@@ -586,6 +587,10 @@ export default function App() {
               <Route path="/contact" element={<PlatformContactPage />} />
               <Route path="/faq" element={<PlatformFaqPage />} />
               <Route path="/solutions" element={<SeoSolutionsHubPage />} />
+              <Route path="/solutions/restaurant-pos" element={<Navigate to="/solutions/restaurant-pos-qr-ordering" replace />} />
+              <Route path="/solutions/general-store" element={<Navigate to="/solutions/retail-shop-management-software" replace />} />
+              <Route path="/solutions/real-estate" element={<Navigate to="/solutions/real-estate-management-software" replace />} />
+              <Route path="/solutions/home-services" element={<Navigate to="/solutions/services-marketplace-pakistan" replace />} />
               <Route path="/solutions/:slug" element={<SeoSolutionDetailPage />} />
               <Route path="/cities" element={<SeoCitiesHubPage />} />
               <Route path="/cities/:citySlug" element={<SeoCityDetailPage />} />
@@ -763,6 +768,7 @@ export default function App() {
                 <Route path="industry-reports" element={<IndustryReportsPage />} />
                 <Route path="restaurant" element={<RestaurantOverviewPage />} />
                 <Route path="restaurant/overview" element={<RestaurantOverviewPage />} />
+                <Route path="restaurant/pos" element={<RestaurantPosPage />} />
                 <Route path="restaurant/tables" element={<RestaurantTablesPage />} />
                 <Route path="restaurant/qr-codes" element={<RestaurantQrCodesPage />} />
                 <Route path="restaurant/menu" element={<RestaurantDigitalMenuPage />} />

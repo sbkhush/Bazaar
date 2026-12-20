@@ -13,6 +13,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { getShopPublicBySlug } from './platformService';
 import {
   PublicRealEstateProperty,
   RealEstateCategory,
@@ -24,9 +25,16 @@ import {
   RealEstateProperty,
   RealEstatePropertyStatus,
   RealEstatePurpose,
+  ShopPublic,
 } from '../types';
 
 export const PUBLIC_PROPERTIES_COL = 'publicProperties';
+export const PUBLIC_PROPERTY_STATUSES: RealEstatePropertyStatus[] = [
+  'published',
+  'under_offer',
+  'sold',
+  'rented',
+];
 
 export function isPropertyPubliclyVisible(prop: Pick<RealEstateProperty, 'status' | 'moderationStatus'>): boolean {
   const allowedStatuses: RealEstatePropertyStatus[] = ['published', 'under_offer', 'sold', 'rented'];
@@ -191,7 +199,7 @@ export async function listPublicProperties(filters?: {
   agencySlug?: string;
   featuredOnly?: boolean;
 }): Promise<PublicRealEstateProperty[]> {
-  const constraints: any[] = [];
+  const constraints: any[] = [where('status', 'in', PUBLIC_PROPERTY_STATUSES)];
   if (filters?.agencySlug) {
     constraints.push(where('agencySlug', '==', filters.agencySlug));
   }
@@ -237,6 +245,12 @@ export async function getPublicPropertyById(
   const snap = await getDoc(doc(db, PUBLIC_PROPERTIES_COL, propertyId));
   if (!snap.exists()) return null;
   return { id: snap.id, ...(snap.data() as Omit<PublicRealEstateProperty, 'id'>) };
+}
+
+export async function getPublicAgencyProfile(agencySlug: string): Promise<ShopPublic | null> {
+  const clean = agencySlug.trim().toLowerCase();
+  if (!clean) return null;
+  return getShopPublicBySlug(clean);
 }
 
 export async function listShopLeads(shopId: string): Promise<RealEstateLead[]> {

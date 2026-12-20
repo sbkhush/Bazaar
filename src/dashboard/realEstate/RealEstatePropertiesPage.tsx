@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Building2,
   CheckCircle2,
@@ -29,6 +30,7 @@ import {
 import { ImageUploader } from '../../components/common/ImageUploader';
 import { formatPKR } from '../../data/seedData';
 import { CitySelect } from '../../components/common/CitySelect';
+import { buildIndustryPublicPath } from '../../config/industryConfig';
 
 interface FormState {
   id?: string;
@@ -57,6 +59,8 @@ interface FormState {
   privateCommissionPercent: string;
   privateInternalNotes: string;
   submitForApproval: boolean;
+  existingStatus?: RealEstateProperty['status'];
+  existingModerationStatus?: RealEstateProperty['moderationStatus'];
 }
 
 const emptyForm = (defaultCity: string, defaultPhone: string): FormState => ({
@@ -163,6 +167,8 @@ export const RealEstatePropertiesPage: React.FC = () => {
         p.privateCommissionPercent !== undefined ? String(p.privateCommissionPercent) : '2',
       privateInternalNotes: p.privateInternalNotes || '',
       submitForApproval: p.status !== 'draft',
+      existingStatus: p.status,
+      existingModerationStatus: p.moderationStatus,
     });
     setError(null);
     setModalOpen(true);
@@ -201,7 +207,14 @@ export const RealEstatePropertiesPage: React.FC = () => {
           parkingSpaces: form.parkingSpaces ? Number(form.parkingSpaces) : undefined,
           images: form.images,
           amenities: form.amenities,
-          status: form.submitForApproval ? 'pending_approval' : 'draft',
+          status:
+            form.submitForApproval
+              ? form.existingModerationStatus === 'approved' &&
+                form.existingStatus &&
+                ['published', 'under_offer', 'sold', 'rented'].includes(form.existingStatus)
+                ? form.existingStatus
+                : 'pending_approval'
+              : 'draft',
           assignedAgentName: form.assignedAgentName.trim() || undefined,
           contactPhone: form.contactPhone.trim() || undefined,
           whatsappPhone: form.whatsappPhone.trim() || undefined,
@@ -251,17 +264,25 @@ export const RealEstatePropertiesPage: React.FC = () => {
             Only approved listings appear on the public marketplace. Owner phone and commission fields remain private.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setForm(emptyForm(shop.city, shop.ownerPhone));
-            setError(null);
-            setModalOpen(true);
-          }}
-          className="px-4 py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 self-start"
-        >
-          <Plus className="w-4 h-4" /> Add Property
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          <Link
+            to={buildIndustryPublicPath(shop.slug, 'real_estate')}
+            className="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <ExternalLink className="w-3.5 h-3.5" /> View Agency Page
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setForm(emptyForm(shop.city, shop.ownerPhone));
+              setError(null);
+              setModalOpen(true);
+            }}
+            className="px-4 py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            <Plus className="w-4 h-4" /> Add Property
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -380,14 +401,12 @@ export const RealEstatePropertiesPage: React.FC = () => {
                     </button>
                   </div>
                   {approved && (
-                    <a
-                      href={`/property/${prop.id}`}
-                      target="_blank"
-                      rel="noreferrer"
+                    <Link
+                      to={`/property/${prop.id}`}
                       className="text-xs font-semibold text-[#065F46] hover:underline inline-flex items-center gap-1"
                     >
                       View <ExternalLink className="w-3 h-3" />
-                    </a>
+                    </Link>
                   )}
                 </div>
               </div>

@@ -18,6 +18,7 @@ import {
   buildIndustryPublicPath,
   DashboardLayoutMode,
   getIndustryGroup,
+  normalizeBusinessType,
 } from '../config/industryConfig';
 import {
   checkFeatureEntitlement,
@@ -61,6 +62,8 @@ interface DashboardContextType {
   shopId: string;
   shop: Shop | null;
   businessType: BusinessType;
+  rawBusinessType: string | null;
+  businessTypeInvalid: boolean;
   industryGroup: IndustryGroup;
   dashboardLayout: DashboardLayoutMode;
   publicStorePath: string;
@@ -277,7 +280,13 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return checkEntitlement(feat).allowed;
   };
 
-  const businessType: BusinessType = shop?.businessType || 'general_store';
+  const rawBusinessType =
+    shop?.businessType !== undefined && shop?.businessType !== null
+      ? String(shop.businessType).trim()
+      : null;
+  const normalizedBusinessType = normalizeBusinessType(rawBusinessType);
+  const businessTypeInvalid = Boolean(shop && rawBusinessType && !normalizedBusinessType);
+  const businessType: BusinessType = normalizedBusinessType || 'general_store';
   const industryGroup: IndustryGroup = getIndustryGroup(businessType);
   const dashboardLayout: DashboardLayoutMode = getDashboardLayoutMode(businessType);
   const publicStorePath = buildIndustryPublicPath(shop?.slug || resolvedShopId || 'store', businessType);
@@ -295,6 +304,8 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         shopId: resolvedShopId,
         shop,
         businessType,
+        rawBusinessType,
+        businessTypeInvalid,
         industryGroup,
         dashboardLayout,
         publicStorePath,

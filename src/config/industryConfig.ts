@@ -501,15 +501,89 @@ const INDUSTRY_MAP: Record<BusinessType, IndustryMetadata> = ALL_INDUSTRY_META.r
   {} as Record<BusinessType, IndustryMetadata>
 );
 
+const BUSINESS_TYPE_ALIASES: Record<string, BusinessType> = {
+  generalstore: 'general_store',
+  'general-store': 'general_store',
+  'general store': 'general_store',
+  retail: 'general_store',
+  shop: 'general_store',
+  grocery: 'general_store',
+  kirana: 'general_store',
+  restaurant_owner: 'restaurant',
+  'restaurant-owner': 'restaurant',
+  cafe: 'restaurant',
+  bakery: 'restaurant',
+  food: 'restaurant',
+  fast_food: 'restaurant',
+  'fast-food': 'restaurant',
+  'real-estate': 'real_estate',
+  'real estate': 'real_estate',
+  realestate: 'real_estate',
+  property: 'real_estate',
+  property_dealer: 'real_estate',
+  'property-dealer': 'real_estate',
+  agency: 'real_estate',
+  'home-services': 'home_services',
+  'home services': 'home_services',
+  home_service: 'home_services',
+  homeservices: 'home_services',
+  'service-provider': 'service_provider',
+  'service provider': 'service_provider',
+  serviceprovider: 'service_provider',
+  repair: 'repair_service',
+  'repair-service': 'repair_service',
+  'mobile-repair': 'mobile_repair',
+  milk: 'milk_shop',
+  dairy: 'milk_shop',
+  'milk-shop': 'milk_shop',
+  'dairy-shop': 'milk_shop',
+  barber: 'barber_shop',
+  salon: 'barber_shop',
+  'barber-shop': 'barber_shop',
+  car_wash: 'carwash',
+  'car-wash': 'carwash',
+  'car wash': 'carwash',
+  'car-dealer': 'car_dealer',
+  'car dealer': 'car_dealer',
+  auto_dealer: 'car_dealer',
+  pharmacy_store: 'pharmacy',
+  medical_store: 'pharmacy',
+  chemist: 'pharmacy',
+  clinic_medical: 'clinic',
+  fitness_gym: 'gym',
+  fitness: 'gym',
+  'micro-vendor': 'micro_vendor',
+  'home-seller': 'home_seller',
+  wholesale: 'wholesaler',
+  distribution: 'distributor',
+  'other-retail': 'other_retail',
+};
+
+export function normalizeBusinessType(raw?: string | null): BusinessType | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (!trimmed) return null;
+  if (trimmed in INDUSTRY_MAP) return trimmed as BusinessType;
+  const underscored = trimmed.replace(/[\s-]+/g, '_');
+  if (underscored in INDUSTRY_MAP) return underscored as BusinessType;
+  if (trimmed in BUSINESS_TYPE_ALIASES) return BUSINESS_TYPE_ALIASES[trimmed];
+  if (underscored in BUSINESS_TYPE_ALIASES) return BUSINESS_TYPE_ALIASES[underscored];
+  return null;
+}
+
 export function isKnownBusinessType(val?: string | null): val is BusinessType {
   return Boolean(val && val in INDUSTRY_MAP);
 }
 
+export function tryGetIndustryMeta(
+  businessType?: BusinessType | string | null
+): IndustryMetadata | null {
+  const normalized = normalizeBusinessType(businessType);
+  return normalized ? INDUSTRY_MAP[normalized] : null;
+}
+
 export function getIndustryMeta(businessType?: BusinessType | string | null): IndustryMetadata {
-  if (businessType && businessType in INDUSTRY_MAP) {
-    return INDUSTRY_MAP[businessType as BusinessType];
-  }
-  return INDUSTRY_MAP.general_store;
+  return tryGetIndustryMeta(businessType) || INDUSTRY_MAP.general_store;
 }
 
 export function getIndustryGroup(businessType?: BusinessType | string | null): IndustryGroup {
@@ -1095,6 +1169,7 @@ export function getSidebarNavForIndustry(
   if (group === 'restaurant') {
     return [
       { to: '/dashboard', label: 'Restaurant Overview', iconKey: 'overview', perm: 'overview', end: true, feature: 'restaurantModule' },
+      { to: '/dashboard/restaurant/pos', label: 'Restaurant POS', iconKey: 'pos', perm: 'restaurant_orders', feature: 'restaurantModule' },
       { to: '/dashboard/restaurant/tables', label: 'Table Management', iconKey: 'restaurant_tables', perm: 'restaurant_tables', feature: 'restaurantModule' },
       { to: '/dashboard/restaurant/qr-codes', label: 'QR Code Management', iconKey: 'restaurant_qr', perm: 'restaurant_qr', feature: 'restaurantModule' },
       { to: '/dashboard/restaurant/menu', label: 'Digital Menu', iconKey: 'restaurant_menu', perm: 'restaurant_menu', feature: 'restaurantModule' },

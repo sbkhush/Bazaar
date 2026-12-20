@@ -146,6 +146,8 @@ const DashboardShell: React.FC = () => {
     shopId,
     shop,
     businessType,
+    rawBusinessType,
+    businessTypeInvalid,
     dashboardLayout,
     publicStorePath,
     trialInfo,
@@ -255,6 +257,36 @@ const DashboardShell: React.FC = () => {
 
   if (!isSuperAdmin && !activeShopId && shopMemberships.length > 1 && !isReadOnly) {
     return <Navigate to="/select-shop" replace />;
+  }
+
+  if (shop && businessTypeInvalid) {
+    return (
+      <div className="min-h-screen bg-[#FAF9F6] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-amber-200 rounded-2xl p-8 text-center space-y-4">
+          <AlertTriangle className="w-10 h-10 text-amber-600 mx-auto" />
+          <h1 className="text-xl font-extrabold text-slate-900">Business Type Needs Configuration</h1>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Your workspace (<span className="font-semibold text-slate-900">{shop.name}</span>) has an unrecognized business category:{' '}
+            <code className="px-1.5 py-0.5 bg-slate-100 rounded text-slate-800">{rawBusinessType}</code>. To avoid loading the wrong modules, dashboard initialization was paused.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => refreshDashboard()}
+              className="flex-1 py-2.5 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Retry Check
+            </button>
+            <Link
+              to="/contact"
+              className="flex-1 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center justify-center"
+            >
+              Contact Support
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (!shop && shopMemberships.length === 0 && !isSuperAdmin) {

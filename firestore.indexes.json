@@ -206,6 +206,38 @@
         { "fieldPath": "providerVerified", "order": "ASCENDING" },
         { "fieldPath": "emergencyAvailable", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "publicProperties",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "agencySlug", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "publicProperties",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "purpose", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "publicProperties",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "category", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "publicProperties",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "isFeatured", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

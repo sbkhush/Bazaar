@@ -17,26 +17,55 @@ import { DEFAULT_PLATFORM_SETTINGS } from '../data/seedData';
 export const RealEstateMarketplacePage: React.FC = () => {
   const [items, setItems] = useState<PublicRealEstateProperty[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [city, setCity] = useState('');
   const [purpose, setPurpose] = useState<'' | RealEstatePurpose>('');
   const [category, setCategory] = useState<'' | RealEstateCategory>('');
+  const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
 
-  const load = async () => {
+  const load = async (overrides?: {
+    city?: string;
+    purpose?: '' | RealEstatePurpose;
+    category?: '' | RealEstateCategory;
+    minPrice?: string;
+    maxPrice?: string;
+  }) => {
     setLoading(true);
+    setError(null);
+    const activeCity = overrides?.city ?? city;
+    const activePurpose = overrides?.purpose ?? purpose;
+    const activeCategory = overrides?.category ?? category;
+    const activeMin = overrides?.minPrice ?? minPrice;
+    const activeMax = overrides?.maxPrice ?? maxPrice;
     try {
       const list = await listPublicProperties({
-        city,
-        purpose,
-        category,
-        maxPrice: maxPrice ? Number(maxPrice) : undefined,
+        city: activeCity,
+        purpose: activePurpose,
+        category: activeCategory,
+        minPrice: activeMin ? Number(activeMin) : undefined,
+        maxPrice: activeMax ? Number(activeMax) : undefined,
       });
       setItems(list);
-    } catch {
+    } catch (err: any) {
       setItems([]);
+      setError(
+        err?.code === 'permission-denied'
+          ? 'Unable to load public listings right now due to marketplace permissions. Please try again shortly.'
+          : err?.message || 'Unable to load property listings right now. Please try again.'
+      );
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleReset = () => {
+    setCity('');
+    setPurpose('');
+    setCategory('');
+    setMinPrice('');
+    setMaxPrice('');
+    load({ city: '', purpose: '', category: '', minPrice: '', maxPrice: '' });
   };
 
   useEffect(() => {
@@ -80,7 +109,7 @@ export const RealEstateMarketplacePage: React.FC = () => {
             e.preventDefault();
             load();
           }}
-          className="bg-white border border-slate-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs"
+          className="bg-white border border-slate-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs"
         >
           <div className="relative lg:col-span-2">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -111,6 +140,14 @@ export const RealEstateMarketplacePage: React.FC = () => {
               <option key={c.id} value={c.id}>{c.label}</option>
             ))}
           </select>
+          <input
+            type="number"
+            min="0"
+            value={minPrice}
+            onChange={(e) => setMinPrice(e.target.value)}
+            placeholder="Min PKR"
+            className="w-full px-3 py-2.5 border border-slate-200 rounded-xl tabular-nums"
+          />
           <div className="flex gap-2">
             <input
               type="number"
@@ -127,13 +164,37 @@ export const RealEstateMarketplacePage: React.FC = () => {
               Filter
             </button>
           </div>
+          {(city || purpose || category || minPrice || maxPrice) && (
+            <div className="sm:col-span-2 lg:col-span-6 flex justify-end">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="text-[11px] font-semibold text-slate-600 hover:text-[#065F46] underline"
+              >
+                Reset filters
+              </button>
+            </div>
+          )}
         </form>
+
+        {error && (
+          <div className="p-4 bg-red-50 border border-red-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-red-700">
+            <span className="font-medium">{error}</span>
+            <button
+              type="button"
+              onClick={() => load()}
+              className="px-3.5 py-1.5 bg-white border border-red-200 rounded-lg font-bold text-red-700 hover:bg-red-100 self-start sm:self-auto"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {loading ? (
           <div className="p-12 text-center text-sm text-slate-500 bg-white border border-slate-200 rounded-2xl">
             Loading approved properties...
           </div>
-        ) : items.length === 0 ? (
+        ) : error ? null : items.length === 0 ? (
           <div className="p-12 text-center bg-white border border-dashed border-slate-300 rounded-2xl space-y-3">
             <Building2 className="w-10 h-10 text-slate-300 mx-auto" />
             <h2 className="text-base font-extrabold text-slate-900">
