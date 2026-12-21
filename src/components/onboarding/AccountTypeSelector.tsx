@@ -1,225 +1,340 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Briefcase,
   Building2,
+  Car,
   CheckCircle2,
+  Cpu,
+  HeartPulse,
   ShoppingBag,
   Store,
   UtensilsCrossed,
   Wrench,
 } from 'lucide-react';
-import { ACCOUNT_TYPE_OPTIONS, AccountType } from '../../config/registration';
+import { AccountType } from '../../config/registration';
 import { FEATURE_FLAGS } from '../../config/featureFlags';
+import {
+  DEFAULT_DIRECTORY_CATEGORIES,
+  resolveBusinessTypeForDirectorySubcategory,
+} from '../../config/directoryCategories';
+import type { DirectoryCategoryConfig, DirectoryParentCategoryId } from '../../types/directory';
+import type { BusinessType } from '../../types';
 
 interface AccountTypeSelectorProps {
   selected: AccountType;
   selectedBusinessType?: string;
+  selectedMainCategoryId?: string;
+  selectedSubcategoryId?: string;
   onSelect: (accountType: AccountType) => void;
   onSelectRealEstate?: () => void;
+  onSelectBusinessSubcategory?: (payload: {
+    mainCategoryId: DirectoryParentCategoryId;
+    subcategoryId: string;
+    businessType: BusinessType;
+    accountType: AccountType;
+  }) => void;
   disabled?: boolean;
 }
 
-interface VisualCardConfig {
-  key: string;
-  title: string;
-  description: string;
-  examples: string;
-  ctaLabel: string;
-  activeClass: string;
-  iconActiveClass: string;
-  iconIdleClass: string;
-  ctaActiveClass: string;
-  icon: React.FC<{ className?: string }>;
-  isActive: (selected: AccountType, businessType?: string) => boolean;
-  onClick: (
-    onSelect: (t: AccountType) => void,
-    onSelectRealEstate?: () => void
-  ) => void;
+const PARENT_ICONS: Record<DirectoryCategoryConfig['iconKey'], React.FC<{ className?: string }>> = {
+  shopping_bag: ShoppingBag,
+  utensils: UtensilsCrossed,
+  wrench: Wrench,
+  car: Car,
+  building: Building2,
+  heart_pulse: HeartPulse,
+  cpu: Cpu,
+  briefcase: Briefcase,
+};
+
+function resolveAccountTypeFromBusinessType(businessType: BusinessType): AccountType {
+  if (businessType === 'restaurant') return 'restaurant_owner';
+  if (businessType === 'home_services') return 'service_provider';
+  return 'merchant';
 }
 
 export const AccountTypeSelector: React.FC<AccountTypeSelectorProps> = ({
   selected,
   selectedBusinessType,
+  selectedMainCategoryId,
+  selectedSubcategoryId,
   onSelect,
   onSelectRealEstate,
+  onSelectBusinessSubcategory,
   disabled = false,
 }) => {
-  const merchantMeta = ACCOUNT_TYPE_OPTIONS.find((o) => o.id === 'merchant');
-  const restaurantMeta = ACCOUNT_TYPE_OPTIONS.find((o) => o.id === 'restaurant_owner');
-  const serviceMeta = ACCOUNT_TYPE_OPTIONS.find((o) => o.id === 'service_provider');
-  const customerMeta = ACCOUNT_TYPE_OPTIONS.find((o) => o.id === 'customer');
+  const isBusinessSelected = selected !== 'customer';
 
-  const allCards: VisualCardConfig[] = [
-    {
-      key: 'merchant',
-      title: 'Sell Products / Run a Shop',
-      description:
-        merchantMeta?.description ||
-        'Launch an online store with counter POS, inventory, khata ledger, and delivery orders.',
-      examples: 'Retail · Kiryana · Clothing · Electronics · Pharmacy',
-      ctaLabel: 'Start Selling',
-      activeClass:
-        'border-[#0B6B54] dark:border-[#18B88C] bg-[#0B6B54]/6 dark:bg-[#149B78]/12 ring-1 ring-[#0B6B54] dark:ring-[#18B88C]',
-      iconActiveClass: 'bg-[#0B6B54] dark:bg-[#149B78] text-white',
-      iconIdleClass:
-        'bg-[#EFE8DC] dark:bg-[#191F27] text-[#0B6B54] dark:text-[#18B88C] group-hover:bg-[#0B6B54]/12',
-      ctaActiveClass: 'text-[#0B6B54] dark:text-[#18B88C]',
-      icon: Store,
-      isActive: (s, bt) => s === 'merchant' && bt !== 'real_estate',
-      onClick: (sel) => sel('merchant'),
-    },
-    {
-      key: 'restaurant_owner',
-      title: 'Restaurant / Food Business',
-      description:
-        restaurantMeta?.description ||
-        'Run QR digital menus, table ordering, kitchen tickets, pickup, and manual payment checkout.',
-      examples: 'Restaurants · Cafes · Fast Food · Bakeries',
-      ctaLabel: 'Register Restaurant',
-      activeClass:
-        'border-[#A0522D] dark:border-[#D17A4A] bg-[#A0522D]/7 dark:bg-[#D17A4A]/12 ring-1 ring-[#A0522D] dark:ring-[#D17A4A]',
-      iconActiveClass: 'bg-[#A0522D] dark:bg-[#D17A4A] text-white',
-      iconIdleClass:
-        'bg-[#EFE8DC] dark:bg-[#191F27] text-[#A0522D] dark:text-[#D17A4A] group-hover:bg-[#A0522D]/12',
-      ctaActiveClass: 'text-[#A0522D] dark:text-[#D17A4A]',
-      icon: UtensilsCrossed,
-      isActive: (s) => s === 'restaurant_owner',
-      onClick: (sel) => sel('restaurant_owner'),
-    },
-    {
-      key: 'service_provider',
-      title: 'Offer Services / Get Bookings',
-      description:
-        serviceMeta?.description ||
-        'Get listed on Pakistan’s Services Marketplace with booking calendars and job tracking.',
-      examples: 'Plumber · Electrician · AC Tech · Solar · Cleaning',
-      ctaLabel: 'Become a Service Provider',
-      activeClass:
-        'border-[#0E7490] dark:border-[#22B3C8] bg-[#0E7490]/7 dark:bg-[#22B3C8]/12 ring-1 ring-[#0E7490] dark:ring-[#22B3C8]',
-      iconActiveClass: 'bg-[#0E7490] dark:bg-[#1CA2B8] text-white',
-      iconIdleClass:
-        'bg-[#EFE8DC] dark:bg-[#191F27] text-[#0E7490] dark:text-[#22B3C8] group-hover:bg-[#0E7490]/12',
-      ctaActiveClass: 'text-[#0E7490] dark:text-[#22B3C8]',
-      icon: Wrench,
-      isActive: (s) => s === 'service_provider',
-      onClick: (sel) => sel('service_provider'),
-    },
-    ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED
-      ? [
-          {
-            key: 'real_estate',
-            title: 'Real Estate / Property Business',
-            description:
-              'Manage agency listings, buyer leads, site visits, and commission deals with marketplace publishing.',
-            examples: 'Houses · Plots · Flats · Commercial · Rentals',
-            ctaLabel: 'Start Property Business',
-            activeClass:
-              'border-[#9A793E] dark:border-[#C9A76A] bg-[#9A793E]/8 dark:bg-[#C9A76A]/12 ring-1 ring-[#9A793E] dark:ring-[#C9A76A]',
-            iconActiveClass: 'bg-[#9A793E] dark:bg-[#C9A76A] text-white dark:text-[#0B0D10]',
-            iconIdleClass:
-              'bg-[#EFE8DC] dark:bg-[#191F27] text-[#9A793E] dark:text-[#C9A76A]',
-            ctaActiveClass: 'text-[#9A793E] dark:text-[#C9A76A]',
-            icon: Building2,
-            isActive: (s: AccountType, bt?: string) => s === 'merchant' && bt === 'real_estate',
-            onClick: (sel: (t: AccountType) => void, selRE?: () => void) => {
-              if (selRE) selRE();
-              else sel('merchant');
-            },
-          },
-        ]
-      : []),
-    {
-      key: 'customer',
-      title: 'Shop & Book as a Customer',
-      description:
-        customerMeta?.description ||
-        'Order from SB Khush stores, book local professionals, and track orders from one account.',
-      examples: 'Shoppers · Service Bookings · Order Tracking',
-      ctaLabel: 'Create Customer Account',
-      activeClass:
-        'border-[#111317] dark:border-[#C9A76A] bg-[#EFE8DC]/70 dark:bg-[#191F27] ring-1 ring-[#111317] dark:ring-[#C9A76A]',
-      iconActiveClass: 'bg-[#111317] dark:bg-[#C9A76A] text-[#F4EFE6] dark:text-[#0B0D10]',
-      iconIdleClass:
-        'bg-[#EFE8DC] dark:bg-[#191F27] text-[#3A3F47] dark:text-[#D4CEC2] group-hover:bg-[#DFD7C8]',
-      ctaActiveClass: 'text-[#111317] dark:text-[#C9A76A]',
-      icon: ShoppingBag,
-      isActive: (s) => s === 'customer',
-      onClick: (sel) => sel('customer'),
-    },
-  ];
+  const visibleCategories = useMemo(
+    () =>
+      DEFAULT_DIRECTORY_CATEGORIES.filter((cat) => {
+        if (!cat.isActive) return false;
+        if (cat.id === 'property_real_estate' && !FEATURE_FLAGS.REAL_ESTATE_ENABLED) return false;
+        return true;
+      }),
+    []
+  );
+
+  const [activeParentId, setActiveParentId] = useState<string>(() => {
+    if (selectedMainCategoryId && visibleCategories.some((c) => c.id === selectedMainCategoryId)) {
+      return selectedMainCategoryId;
+    }
+    if (selected === 'restaurant_owner') return 'food_restaurants';
+    if (selected === 'service_provider') return 'home_professional_services';
+    if (selectedBusinessType === 'real_estate' && FEATURE_FLAGS.REAL_ESTATE_ENABLED) {
+      return 'property_real_estate';
+    }
+    return 'retail_shopping';
+  });
+
+  const activeParent =
+    visibleCategories.find((c) => c.id === activeParentId) || visibleCategories[0];
+
+  const handleChooseBusinessOwner = () => {
+    if (selected === 'customer') {
+      onSelect('merchant');
+    }
+  };
+
+  const handleSelectSubcategory = (
+    parent: DirectoryCategoryConfig,
+    subcategoryId: string
+  ) => {
+    const resolvedType = resolveBusinessTypeForDirectorySubcategory(
+      subcategoryId,
+      visibleCategories
+    );
+    const resolvedAccountType = resolveAccountTypeFromBusinessType(resolvedType);
+
+    if (onSelectBusinessSubcategory) {
+      onSelectBusinessSubcategory({
+        mainCategoryId: parent.id as DirectoryParentCategoryId,
+        subcategoryId,
+        businessType: resolvedType,
+        accountType: resolvedAccountType,
+      });
+      return;
+    }
+
+    if (resolvedType === 'real_estate' && onSelectRealEstate) {
+      onSelectRealEstate();
+      return;
+    }
+    onSelect(resolvedAccountType);
+  };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div>
-        <h2 className="font-display text-lg font-bold text-[#111317] dark:text-[#F4EFE6]">
-          How do you want to use SB Khush?
+        <h2 className="font-display text-lg font-bold text-[#0B1412] dark:text-[#F3E9D7]">
+          How do you want to join SB Khush?
         </h2>
         <p className="text-xs text-[#545861] dark:text-[#A3A8B2] mt-1">
-          Pick the workspace that matches your business. Sign in once with email or Google and only relevant onboarding fields will load.
+          Choose Customer or Business Owner. One shared login works for both—only the fields relevant to your selection will appear.
         </p>
       </div>
 
+      {/* Two Clear Top-Level Entry Points */}
       <div
         role="radiogroup"
-        aria-label="How do you want to use SB Khush?"
-        className={`grid grid-cols-1 sm:grid-cols-2 ${allCards.length === 4 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'} gap-3.5`}
+        aria-label="Choose account type"
+        className="grid grid-cols-1 sm:grid-cols-2 gap-4"
       >
-        {allCards.map((card) => {
-          const Icon = card.icon;
-          const active = card.isActive(selected, selectedBusinessType);
-          return (
-            <button
-              key={card.key}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              disabled={disabled}
-              onClick={() => card.onClick(onSelect, onSelectRealEstate)}
-              className={`group relative text-left p-5 rounded-xl border transition-colors flex flex-col justify-between gap-3.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-                active
-                  ? card.activeClass
-                  : 'border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] hover:border-[#B89452] dark:hover:border-[#C9A76A]/70'
-              }`}
-            >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div
-                    className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${
-                      active ? card.iconActiveClass : card.iconIdleClass
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  {active && <CheckCircle2 className={`w-5 h-5 shrink-0 ${card.ctaActiveClass}`} />}
-                </div>
-
-                <div className="space-y-1">
-                  <p className="font-display text-sm font-bold text-[#111317] dark:text-[#F4EFE6] leading-snug">
-                    {card.title}
-                  </p>
-                  <p className="text-xs text-[#545861] dark:text-[#A3A8B2] leading-relaxed">
-                    {card.description}
-                  </p>
-                  <p className="text-[11px] text-[#7A7E87] dark:text-[#848B98] pt-0.5">
-                    {card.examples}
-                  </p>
-                </div>
-              </div>
-
+        {/* A. Customer Account */}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={selected === 'customer'}
+          disabled={disabled}
+          onClick={() => onSelect('customer')}
+          className={`group text-left p-5 rounded-xl border transition-colors flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+            selected === 'customer'
+              ? 'border-[#0B1412] dark:border-[#C9A24D] bg-[#F3E9D7]/60 dark:bg-[#192420] ring-1 ring-[#0B1412] dark:ring-[#C9A24D]'
+              : 'border-[#DFD7C8] dark:border-[#243430] bg-[#FFFDFA] dark:bg-[#111C19] hover:border-[#C9A24D]'
+          }`}
+        >
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2">
               <div
-                className={`pt-3 border-t flex items-center justify-between text-xs font-semibold ${
-                  active
-                    ? `border-black/10 dark:border-white/10 ${card.ctaActiveClass}`
-                    : 'border-[#DFD7C8]/80 dark:border-[#252C36] text-[#3A3F47] dark:text-[#D4CEC2] group-hover:text-[#111317] dark:group-hover:text-[#F4EFE6]'
+                className={`w-11 h-11 rounded-lg flex items-center justify-center transition-colors ${
+                  selected === 'customer'
+                    ? 'bg-[#0B1412] dark:bg-[#C9A24D] text-[#F3E9D7] dark:text-[#0B1412]'
+                    : 'bg-[#F3E9D7] dark:bg-[#1B2A26] text-[#0B1412] dark:text-[#C9A24D]'
                 }`}
               >
-                <span>{card.ctaLabel}</span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                <ShoppingBag className="w-5 h-5" />
               </div>
-            </button>
-          );
-        })}
+              {selected === 'customer' && (
+                <CheckCircle2 className="w-5 h-5 text-[#0B1412] dark:text-[#C9A24D] shrink-0" />
+              )}
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#8C6D2B] dark:text-[#C9A24D]">
+                Option A
+              </p>
+              <p className="font-display text-base font-bold text-[#0B1412] dark:text-[#F3E9D7] mt-0.5">
+                Customer Account
+              </p>
+              <p className="text-xs text-[#545861] dark:text-[#A3A8B2] mt-1 leading-relaxed">
+                Browse Pakistan’s unified business directory, contact verified businesses, place orders, and book local services.
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#DFD7C8]/80 dark:border-[#243430] flex items-center justify-between text-xs font-semibold text-[#0B1412] dark:text-[#F3E9D7]">
+            <span>Continue as Customer</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+        </button>
+
+        {/* B. Business Owner Account */}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={isBusinessSelected}
+          disabled={disabled}
+          onClick={handleChooseBusinessOwner}
+          className={`group text-left p-5 rounded-xl border transition-colors flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+            isBusinessSelected
+              ? 'border-[#00A889] dark:border-[#00A889] bg-[#00A889]/8 dark:bg-[#00A889]/12 ring-1 ring-[#00A889]'
+              : 'border-[#DFD7C8] dark:border-[#243430] bg-[#FFFDFA] dark:bg-[#111C19] hover:border-[#00A889]'
+          }`}
+        >
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div
+                className={`w-11 h-11 rounded-lg flex items-center justify-center transition-colors ${
+                  isBusinessSelected
+                    ? 'bg-[#00A889] text-[#0B1412]'
+                    : 'bg-[#F3E9D7] dark:bg-[#1B2A26] text-[#007B64] dark:text-[#00A889]'
+                }`}
+              >
+                <Store className="w-5 h-5" />
+              </div>
+              {isBusinessSelected && (
+                <CheckCircle2 className="w-5 h-5 text-[#007B64] dark:text-[#00A889] shrink-0" />
+              )}
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#007B64] dark:text-[#00A889]">
+                Option B
+              </p>
+              <p className="font-display text-base font-bold text-[#0B1412] dark:text-[#F3E9D7] mt-0.5">
+                Business Owner Account
+              </p>
+              <p className="text-xs text-[#545861] dark:text-[#A3A8B2] mt-1 leading-relaxed">
+                List your shop, restaurant, workshop, clinic, or service business in the SB Khush directory and unlock your dedicated dashboard.
+              </p>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-[#DFD7C8]/80 dark:border-[#243430] flex items-center justify-between text-xs font-semibold text-[#007B64] dark:text-[#00A889]">
+            <span>Choose Category &amp; Business Type</span>
+            <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+        </button>
       </div>
+
+      {/* Unified Business Category -> Subcategory Selector */}
+      {isBusinessSelected && (
+        <div className="rounded-xl border border-[#DFD7C8] dark:border-[#243430] bg-[#FAF6EE] dark:bg-[#0D1715] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0B1412] dark:text-[#F3E9D7]">
+                1. Select Main Category
+              </h3>
+              <p className="text-[11px] text-[#545861] dark:text-[#A3A8B2] mt-0.5">
+                Then pick the exact subcategory or business type that describes your business.
+              </p>
+            </div>
+            {selectedSubcategoryId && (
+              <span className="text-[11px] font-semibold text-[#007B64] dark:text-[#00A889]">
+                Selected: {activeParent.name}
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+            {visibleCategories.map((cat) => {
+              const Icon = PARENT_ICONS[cat.iconKey] || Briefcase;
+              const isParentActive = cat.id === activeParent.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => setActiveParentId(cat.id)}
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-xs font-semibold transition cursor-pointer ${
+                    isParentActive
+                      ? 'border-[#0B1412] dark:border-[#C9A24D] bg-[#0B1412] dark:bg-[#C9A24D] text-[#F3E9D7] dark:text-[#0B1412]'
+                      : 'border-[#DFD7C8] dark:border-[#243430] bg-white dark:bg-[#111C19] text-[#0B1412] dark:text-[#F3E9D7] hover:border-[#C9A24D]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{cat.name}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="pt-2 border-t border-[#DFD7C8]/80 dark:border-[#243430] space-y-2.5">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#0B1412] dark:text-[#F3E9D7]">
+              2. Select Subcategory / Business Type ({activeParent.name})
+            </h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {activeParent.subcategories
+                .filter((sub) => sub.isActive)
+                .map((sub) => {
+                  const subType = resolveBusinessTypeForDirectorySubcategory(
+                    sub.id,
+                    visibleCategories
+                  );
+                  const isSubSelected =
+                    selectedSubcategoryId === sub.id ||
+                    (!selectedSubcategoryId &&
+                      selectedBusinessType &&
+                      sub.businessTypes?.includes(selectedBusinessType as BusinessType));
+
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => handleSelectSubcategory(activeParent, sub.id)}
+                      className={`text-left rounded-lg border p-3 transition cursor-pointer ${
+                        isSubSelected
+                          ? 'border-[#00A889] bg-[#00A889]/10 ring-1 ring-[#00A889]'
+                          : 'border-[#DFD7C8] dark:border-[#243430] bg-white dark:bg-[#111C19] hover:border-[#00A889]'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-bold text-[#0B1412] dark:text-[#F3E9D7]">
+                          {sub.name}
+                        </span>
+                        {isSubSelected && (
+                          <CheckCircle2 className="w-4 h-4 text-[#007B64] dark:text-[#00A889] shrink-0" />
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#545861] dark:text-[#A3A8B2] mt-1 line-clamp-2">
+                        {sub.description}
+                      </p>
+                      <p className="text-[10px] font-medium uppercase tracking-wider text-[#8C6D2B] dark:text-[#C9A24D] mt-2">
+                        {subType === 'home_services'
+                          ? 'Service Booking Profile'
+                          : subType === 'restaurant'
+                            ? 'QR Menu & Orders'
+                            : subType === 'real_estate'
+                              ? 'Property Listings'
+                              : 'Store & POS Dashboard'}
+                      </p>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

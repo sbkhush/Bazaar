@@ -34,6 +34,7 @@ import {
   Globe2,
   UtensilsCrossed,
   Wrench,
+  FolderKanban,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from '../components/common/BrandLogo';
@@ -71,6 +72,7 @@ export const SuperAdminLayout: React.FC = () => {
   const navItems = [
     { to: '/super-admin', label: t('superAdmin.nationalOverview'), icon: LayoutDashboard, end: true },
     { to: '/super-admin/shops', label: t('superAdmin.allShops'), icon: Store },
+    { to: '/super-admin/directory', label: 'Business Directory', icon: FolderKanban },
     { to: '/super-admin/restaurants', label: 'Restaurants', icon: UtensilsCrossed },
     { to: '/super-admin/home-services', label: 'Home Services', icon: Wrench },
     ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED

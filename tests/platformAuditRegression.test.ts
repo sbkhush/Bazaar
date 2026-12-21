@@ -52,21 +52,19 @@ describe('SB Khush Full Platform Audit Regression Guards', () => {
     expect(src).not.toContain('<footer className="mt-12 border-t border-slate-200 bg-white">');
   });
 
-  it('differentiates Shop, Service Provider, Restaurant, and Customer cards and gates Real Estate behind FEATURE_FLAGS', () => {
+  it('simplifies /register into Customer and Business Owner entry points with unified category picker and Real Estate flag gating', () => {
     const selector = read('src/components/onboarding/AccountTypeSelector.tsx');
-    expect(selector).toContain('How do you want to use SB Khush?');
-    expect(selector).toContain('Sell Products / Run a Shop');
-    expect(selector).toContain('Offer Services / Get Bookings');
+    expect(selector).toContain('How do you want to join SB Khush?');
+    expect(selector).toContain('Customer Account');
+    expect(selector).toContain('Business Owner Account');
+    expect(selector).toContain('Continue as Customer');
+    expect(selector).toContain('Choose Category &amp; Business Type');
+    expect(selector).toContain('DEFAULT_DIRECTORY_CATEGORIES');
     expect(selector).toContain('FEATURE_FLAGS.REAL_ESTATE_ENABLED');
-    expect(selector).toContain('Restaurant / Food Business');
-    expect(selector).toContain('Shop & Book as a Customer');
-    expect(selector).toContain('Start Selling');
-    expect(selector).toContain('Become a Service Provider');
-    expect(selector).toContain('Register Restaurant');
-    expect(selector).toContain('Create Customer Account');
 
     const registerPage = read('src/platform/RegisterShopPage.tsx');
     expect(registerPage).toContain('handleSelectRealEstate');
+    expect(registerPage).toContain('handleSelectBusinessSubcategory');
     expect(registerPage).toContain('Real Estate Agency Onboarding');
     expect(registerPage).toContain('FEATURE_FLAGS.REAL_ESTATE_ENABLED');
   });

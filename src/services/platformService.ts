@@ -783,6 +783,8 @@ export async function registerNewShop(input: {
   shopName: string;
   shopSlug: string;
   businessType?: BusinessType;
+  mainCategoryId?: string;
+  subcategoryId?: string;
   configurableBusinessLabel?: string;
   enabledModules?: string[];
   industrySettings?: Record<string, string | number | boolean>;
@@ -1188,7 +1190,15 @@ export async function registerNewShop(input: {
 
       const commitStep2 = async () => {
         const batch2 = writeBatch(db);
-        batch2.set(doc(db, 'shops_public', shopId), cleanPublicShop);
+        const initialDirectoryPublicDoc = stripUndefined({
+          ...cleanPublicShop,
+          mainCategoryId: input.mainCategoryId || undefined,
+          subcategoryId: input.subcategoryId || undefined,
+          directoryStatus: 'pending_review' as const,
+          isFeatured: false,
+          isVerified: false,
+        });
+        batch2.set(doc(db, 'shops_public', shopId), initialDirectoryPublicDoc);
         batch2.set(doc(db, 'shops', shopId, 'staff', input.ownerId), stripUndefined(ownerStaffPayload));
         batch2.set(doc(db, 'users', input.ownerId, 'shopMemberships', shopId), stripUndefined(membershipPayload));
         batch2.set(doc(db, 'shopMembers', `${shopId}_${input.ownerId}`), stripUndefined(shopMemberPayload));

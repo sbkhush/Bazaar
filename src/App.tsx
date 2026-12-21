@@ -158,6 +158,7 @@ const SuperAdminSettingsPage = lazyNamed(() => import('./superadmin/SuperAdminSe
 const SuperAdminSeoLocationsPage = lazyNamed(() => import('./superadmin/SuperAdminSeoLocationsPage'), 'SuperAdminSeoLocationsPage');
 const SuperAdminRestaurantsPage = lazyNamed(() => import('./superadmin/SuperAdminRestaurantsPage'), 'SuperAdminRestaurantsPage');
 const SuperAdminHomeServicesPage = lazyNamed(() => import('./superadmin/SuperAdminHomeServicesPage'), 'SuperAdminHomeServicesPage');
+const SuperAdminDirectoryPage = lazyNamed(() => import('./superadmin/SuperAdminDirectoryPage'), 'SuperAdminDirectoryPage');
 const SalesOverviewPage = lazyNamed(() => import('./superadmin/sales/SalesOverviewPage'), 'SalesOverviewPage');
 const SalesPortalAccessPage = lazyNamed(() => import('./superadmin/sales/SalesPortalAccessPage'), 'SalesPortalAccessPage');
 const SalesMembersPage = lazyNamed<React.ComponentType<{ defaultCreateOpen?: boolean }>>(
@@ -258,8 +259,8 @@ const ServiceJobsPage = lazyNamed(() => import('./dashboard/industries/ServiceRe
 const ServiceQuotationsPage = lazyNamed(() => import('./dashboard/industries/ServiceRepairPages'), 'ServiceQuotationsPage');
 const ServiceCatalogPage = lazyNamed(() => import('./dashboard/industries/ServiceRepairPages'), 'ServiceCatalogPage');
 
-// Layer 3D: Home & Professional Services Marketplace (Public & Provider Dashboard)
-const HomeServicesMarketplacePage = lazyNamed(() => import('./pages/HomeServicesMarketplacePage'), 'HomeServicesMarketplacePage');
+// Layer 3D: Pakistan-Wide Unified Business Directory & Service Provider Storefront
+const UnifiedBusinessDirectoryPage = lazyNamed(() => import('./pages/UnifiedBusinessDirectoryPage'), 'UnifiedBusinessDirectoryPage');
 const ServiceProviderStorefrontPage = lazyNamed<
   React.ComponentType<{ mode?: 'profile' | 'book' | 'service' | 'track' }>
 >(() => import('./pages/ServiceProviderStorefrontPage'), 'ServiceProviderStorefrontPage');
@@ -652,10 +653,10 @@ export default function App() {
               <Route path="/r/:restaurantSlug/menu" element={<RestaurantPublicStorefrontPage />} />
               <Route path="/r/:restaurantSlug/t/:tableSlug" element={<RestaurantPublicStorefrontPage />} />
               <Route path="/r/:restaurantSlug/t/:tableSlug/order/:orderId" element={<RestaurantPublicStorefrontPage />} />
-              {/* Home & Professional Services Marketplace (Public) */}
-              <Route path="/services" element={<HomeServicesMarketplacePage />} />
+              {/* Pakistan-Wide Unified Business Directory (Public) */}
+              <Route path="/services" element={<UnifiedBusinessDirectoryPage />} />
               <Route path="/services/register" element={<ServiceRegisterRedirect />} />
-              <Route path="/services/:categorySlug" element={<HomeServicesMarketplacePage />} />
+              <Route path="/services/:categorySlug" element={<UnifiedBusinessDirectoryPage />} />
               <Route path="/service-provider/:providerSlug" element={<ServiceProviderStorefrontPage mode="profile" />} />
               <Route path="/service-provider/:providerSlug/book" element={<ServiceProviderStorefrontPage mode="book" />} />
               <Route path="/service-provider/:providerSlug/service/:serviceId" element={<ServiceProviderStorefrontPage mode="service" />} />
@@ -742,6 +743,7 @@ export default function App() {
                   <Route path="support" element={<SuperAdminSupportPage />} />
                   <Route path="audit-logs" element={<SuperAdminAuditLogsPage />} />
                   <Route path="seo-locations" element={<SuperAdminSeoLocationsPage />} />
+                  <Route path="directory" element={<SuperAdminDirectoryPage />} />
                   <Route path="restaurants" element={<SuperAdminRestaurantsPage />} />
                   <Route path="home-services" element={<SuperAdminHomeServicesPage />} />
                   <Route path="real-estate" element={<SuperAdminRealEstatePage />} />

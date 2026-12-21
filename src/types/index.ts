@@ -400,6 +400,30 @@ export interface ShopPublic {
   };
   status: ShopStatus;
   theme?: ShopTheme;
+  area?: string;
+  shortDescription?: string;
+  coverImageUrl?: string;
+  mainCategoryId?: string;
+  subcategoryId?: string;
+  directoryStatus?:
+    | 'draft'
+    | 'submitted'
+    | 'pending_review'
+    | 'approved'
+    | 'published'
+    | 'rejected'
+    | 'suspended'
+    | 'archived';
+  isVerified?: boolean;
+  isFeatured?: boolean;
+  featuredStartAt?: string | null;
+  featuredEndAt?: string | null;
+  featuredPriority?: number;
+  featuredSections?: string[];
+  hasProducts?: boolean;
+  hasMenu?: boolean;
+  hasServices?: boolean;
+  hasProperties?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

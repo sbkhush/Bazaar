@@ -248,25 +248,41 @@ service cloud.firestore {
       function isValidShopPublicDoc(data, id) {
         return data.keys().hasAll(['id', 'slug', 'name', 'status']) &&
           data.keys().hasOnly([
-            'id', 'slug', 'name', 'businessType', 'logoUrl', 'city', 'district', 'province',
+            'id', 'slug', 'name', 'businessType', 'logoUrl', 'coverImageUrl',
+            'city', 'area', 'district', 'province', 'shortDescription',
             'publicContactPhone', 'publicSupportEmail', 'storefrontAddress',
             'businessHours', 'seoTitle', 'seoDescription',
             'ogImageUrl', 'websiteUrl', 'socialLinks',
-            'theme', 'status', 'createdAt', 'updatedAt'
+            'theme', 'status', 'createdAt', 'updatedAt',
+            'mainCategoryId', 'subcategoryId', 'directoryStatus',
+            'isVerified', 'isFeatured', 'featuredStartAt', 'featuredEndAt',
+            'featuredPriority', 'featuredSections',
+            'hasProducts', 'hasMenu', 'hasServices', 'hasProperties'
           ]) &&
           data.id == id &&
           data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 60 && data.slug.matches('^[a-z0-9\\-]+$') &&
-          data.status in ['active', 'inactive', 'suspended'];
+          data.status in ['active', 'inactive', 'suspended'] &&
+          (!('directoryStatus' in data) || data.directoryStatus in ['draft', 'submitted', 'pending_review', 'approved', 'published', 'rejected', 'suspended', 'archived']);
       }
 
       allow get: if isValidId(shopId);
-      allow list: if ('status' in resource.data && resource.data.status == 'active') || isSuperAdmin();
+      allow list: if isSuperAdmin() || (
+        'status' in resource.data && resource.data.status == 'active' &&
+        !('directoryStatus' in resource.data && resource.data.directoryStatus in ['draft', 'submitted', 'pending_review', 'rejected', 'suspended', 'archived'])
+      );
       allow create: if isValidId(shopId) && isValidShopPublicDoc(incoming(), shopId) && (
         isSuperAdmin() || (
           isSignedIn() &&
           exists(/databases/$(database)/documents/shops/$(shopId)) &&
           get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid &&
-          incoming().status == 'active'
+          incoming().status == 'active' &&
+          (!('isFeatured' in incoming()) || incoming().isFeatured == false) &&
+          (!('isVerified' in incoming()) || incoming().isVerified == false) &&
+          (!('featuredPriority' in incoming()) || incoming().featuredPriority == 0) &&
+          (!('featuredStartAt' in incoming()) || incoming().featuredStartAt == null) &&
+          (!('featuredEndAt' in incoming()) || incoming().featuredEndAt == null) &&
+          (!('featuredSections' in incoming()) || incoming().featuredSections.size() == 0) &&
+          (!('directoryStatus' in incoming()) || incoming().directoryStatus in ['draft', 'submitted', 'pending_review'])
         )
       );
       allow update: if isValidId(shopId) && isValidShopPublicDoc(incoming(), shopId) && (
@@ -278,7 +294,11 @@ service cloud.firestore {
             get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('permissions', []).hasAny(['settings', 'appearance'])
           )) &&
           incoming().status == existing().status &&
-          incoming().slug == existing().slug
+          incoming().slug == existing().slug &&
+          !incoming().diff(existing()).affectedKeys().hasAny([
+            'isFeatured', 'featuredStartAt', 'featuredEndAt', 'featuredPriority',
+            'featuredSections', 'isVerified', 'directoryStatus'
+          ])
         )
       );
       allow delete: if isValidId(shopId) && isSuperAdmin();
@@ -1912,7 +1932,9 @@ service cloud.firestore {
           incoming().shopId == existing().shopId &&
           incoming().slug == existing().slug &&
           !incoming().diff(existing()).affectedKeys().hasAny([
-            'verificationStatus', 'verificationNote', 'isFeatured', 'customLimits'
+            'verificationStatus', 'verificationNote', 'isFeatured', 'customLimits',
+            'featuredStartAt', 'featuredEndAt', 'featuredPriority', 'featuredSections',
+            'directoryStatus', 'isVerified'
           ])
         ) || (
           // Verified rating recompute after customer submits review
@@ -1927,25 +1949,18 @@ service cloud.firestore {
     }
 
     // Public Service Listings projection for marketplace search & filtering
+    function validSvcParent(d) {
+      return 'shopId' in d &&
+        exists(/databases/$(database)/documents/serviceProviders/$(d.shopId)) &&
+        d.providerIsActive == get(/databases/$(database)/documents/serviceProviders/$(d.shopId)).data.get('isActive', false) &&
+        d.providerVerified == (get(/databases/$(database)/documents/serviceProviders/$(d.shopId)).data.get('verificationStatus', '') == 'approved');
+    }
+
     match /serviceListings/{listingId} {
-      allow get, list: if isSuperAdmin() ||
-        ('isActive' in resource.data && resource.data.isActive == true &&
-         'providerIsActive' in resource.data && resource.data.providerIsActive == true &&
-         'providerVerified' in resource.data && resource.data.providerVerified == true);
-      allow create: if isValidId(listingId) && (
-        isSuperAdmin() ||
-        ('shopId' in incoming() && isShopAdmin(incoming().shopId))
-      );
-      allow update: if isValidId(listingId) && (
-        isSuperAdmin() ||
-        ('shopId' in existing() && 'shopId' in incoming() &&
-         incoming().shopId == existing().shopId &&
-         isShopAdmin(existing().shopId))
-      );
-      allow delete: if isValidId(listingId) && (
-        isSuperAdmin() ||
-        ('shopId' in existing() && isShopAdmin(existing().shopId))
-      );
+      allow get, list: if isSuperAdmin() || ('isActive' in resource.data && resource.data.isActive == true && 'providerIsActive' in resource.data && resource.data.providerIsActive == true && 'providerVerified' in resource.data && resource.data.providerVerified == true);
+      allow create: if isValidId(listingId) && (isSuperAdmin() || ('shopId' in incoming() && isShopAdmin(incoming().shopId) && validSvcParent(incoming())));
+      allow update: if isValidId(listingId) && (isSuperAdmin() || ('shopId' in existing() && 'shopId' in incoming() && incoming().shopId == existing().shopId && isShopAdmin(existing().shopId) && validSvcParent(incoming())));
+      allow delete: if isValidId(listingId) && (isSuperAdmin() || ('shopId' in existing() && isShopAdmin(existing().shopId)));
     }
 
     // Abuse & moderation reports (anyone can submit; strictly Super Admin reads/moderates)
@@ -1957,6 +1972,33 @@ service cloud.firestore {
         incoming().targetType in ['provider', 'service', 'review'] &&
         incoming().reason is string && incoming().reason.size() >= 5 && incoming().reason.size() <= 1000;
       allow update, delete: if isValidId(reportId) && isSuperAdmin();
+    }
+
+    // Centralized Unified Directory Categories (Public read active; Super Admin write)
+    match /directoryCategories/{categoryId} {
+      allow get: if isValidId(categoryId) && (isSuperAdmin() || resource.data.get('isActive', false) == true);
+      allow list: if isSuperAdmin() || resource.data.get('isActive', false) == true;
+      allow create, update, delete: if isValidId(categoryId) && isSuperAdmin();
+    }
+
+    // Unified Directory Abuse / Duplicate / Fraud Reports
+    match /directoryReports/{reportId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(reportId) &&
+        incoming().keys().hasAll(['id', 'shopId', 'businessName', 'businessSlug', 'reason', 'status', 'createdAt']) &&
+        incoming().status == 'open' &&
+        incoming().reason is string && incoming().reason.size() >= 5 && incoming().reason.size() <= 1000 &&
+        incoming().businessName is string && incoming().businessName.size() >= 1 && incoming().businessName.size() <= 120;
+      allow update, delete: if isValidId(reportId) && isSuperAdmin();
+    }
+
+    // Immutable Directory Moderation & Featured Placement Audit Logs
+    match /directoryAuditLogs/{logId} {
+      allow get, list: if isSuperAdmin();
+      allow create: if isValidId(logId) && isSuperAdmin() &&
+        incoming().keys().hasAll(['id', 'action', 'targetType', 'targetId', 'targetName', 'actorUid', 'actorEmail', 'createdAt']) &&
+        incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
     }
 
     // ====================================================

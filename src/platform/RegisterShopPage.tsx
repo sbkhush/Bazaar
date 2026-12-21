@@ -127,12 +127,32 @@ export const RegisterShopPage: React.FC = () => {
   });
   const [shopName, setShopName] = useState('');
   const [configurableBusinessLabel, setConfigurableBusinessLabel] = useState('');
+  const [selectedMainCategoryId, setSelectedMainCategoryId] = useState<string>('');
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string>('');
+
+  const handleSelectBusinessSubcategory = (payload: {
+    mainCategoryId: string;
+    subcategoryId: string;
+    businessType: BusinessType;
+    accountType: AccountType;
+  }) => {
+    setSelectedMainCategoryId(payload.mainCategoryId);
+    setSelectedSubcategoryId(payload.subcategoryId);
+    setAccountType(payload.accountType);
+    setBusinessType(payload.businessType);
+    setError(null);
+    if (payload.accountType === 'merchant' || payload.accountType === 'restaurant_owner') {
+      setStep(2);
+    }
+  };
 
   const handleSelectAccountType = (next: AccountType) => {
     setAccountType(next);
     setError(null);
     if (next === 'restaurant_owner') {
       setBusinessType('restaurant');
+      setSelectedMainCategoryId('food_restaurants');
+      setSelectedSubcategoryId('restaurants');
       setStep(2);
     } else if (next === 'merchant') {
       if (businessType === 'restaurant' || businessType === 'real_estate') {
@@ -464,6 +484,8 @@ export const RegisterShopPage: React.FC = () => {
         shopName: shopName.trim(),
         shopSlug,
         businessType,
+        mainCategoryId: selectedMainCategoryId || undefined,
+        subcategoryId: selectedSubcategoryId || undefined,
         configurableBusinessLabel:
           businessType === 'other_retail' ? configurableBusinessLabel.trim() : undefined,
         enabledModules: selectedIndustryMeta.enabledModules,
@@ -609,8 +631,11 @@ export const RegisterShopPage: React.FC = () => {
           <AccountTypeSelector
             selected={accountType}
             selectedBusinessType={businessType}
+            selectedMainCategoryId={selectedMainCategoryId}
+            selectedSubcategoryId={selectedSubcategoryId}
             onSelect={handleSelectAccountType}
             onSelectRealEstate={handleSelectRealEstate}
+            onSelectBusinessSubcategory={handleSelectBusinessSubcategory}
           />
 
           {/* Step B: Existing Account / Role Shortcuts */}

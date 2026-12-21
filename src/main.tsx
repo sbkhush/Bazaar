@@ -26,11 +26,18 @@ if (rootEl) {
     window.__BAZAARPK_BOOTED__ = true;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    rootEl.innerHTML =
-      '<div style="font-family:sans-serif;padding:24px;max-width:520px;margin:48px auto;border:1px solid #fecdd3;background:#fff1f2;border-radius:12px;color:#881337;">' +
-      '<h2 style="margin:0 0 8px;font-size:18px;">Failed to start application</h2>' +
-      '<p style="margin:0;font-size:13px;line-height:1.5;">' +
-      message.replace(/</g, '&lt;') +
-      '</p></div>';
+    rootEl.textContent = '';
+    const box = document.createElement('div');
+    box.style.cssText =
+      'font-family:sans-serif;padding:24px;max-width:520px;margin:48px auto;border:1px solid #fecdd3;background:#fff1f2;border-radius:12px;color:#881337;';
+    const heading = document.createElement('h2');
+    heading.style.cssText = 'margin:0 0 8px;font-size:18px;';
+    heading.textContent = 'Failed to start application';
+    const body = document.createElement('p');
+    body.style.cssText = 'margin:0;font-size:13px;line-height:1.5;';
+    body.textContent = message;
+    box.appendChild(heading);
+    box.appendChild(body);
+    rootEl.appendChild(box);
   }
 }
