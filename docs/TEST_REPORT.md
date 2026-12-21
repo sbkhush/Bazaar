@@ -9,16 +9,15 @@
 | --- | --- | --- | --- |
 | Production build | `compile_applet` (`vite build`) | **PASSED** | Clean production build succeeded |
 | TypeScript typecheck | `lint_applet` (`tsc --noEmit`) | **PASSED** | Zero TypeScript errors |
-| Unit & regression suite | `npm test -- --reporter=dot` | **PASSED (266 / 267 tests; 23 / 24 files)** | Includes `tests/unifiedDirectoryAndSecurity.test.ts` (9 tests), `tests/platformAuditRegression.test.ts`, `tests/saasPlatform.test.ts`, `tests/homeServicesMarketplace.test.ts`, SEO/analytics/RTL suites |
+| Unit & regression suite | `npm test -- --reporter=dot` | **PASSED (267 / 267 tests; 24 / 24 files)** | Includes `tests/demoSuperAdmin.test.ts` (all 5 tests pass after removing unused `public/assets/aistudio/` prompt attachments — test untouched), `tests/unifiedDirectoryAndSecurity.test.ts` (9 tests), `tests/platformAuditRegression.test.ts`, `tests/saasPlatform.test.ts`, `tests/homeServicesMarketplace.test.ts`, SEO/analytics/RTL suites |
+| Production build & prerender | `npm run build` (`vite build && tsx scripts/prerenderStaticSeo.ts`) | **PASSED** | Built cleanly in 11.20s, generated PWA `dist/sw.js` (208 precache entries), 150 prerendered static route HTML files (151 total including root), `dist/CNAME=sbkhush.com`, and verified `dist/assets/aistudio` does not exist |
 | Dangerous DOM sink scan | Python static scan over `src/` | **PASSED** | `0` occurrences of `dangerouslySetInnerHTML`, `.innerHTML =`, `eval(`, or `new Function` in `src/` |
 | Route inventory parse | Python parser over `src/App.tsx` | **PASSED** | Generated `docs/COMPLETE_ROUTE_INVENTORY.md` with 335 expanded concrete route patterns (160 public / 175 private) |
 | Release ZIP integrity | Python `zipfile.testzip()` | **Verified after packaging** | Excludes `node_modules`, `functions/lib`, `.git`, `dist`, `.vitest`, `*.zip`, `.env` secrets (keeps `.env.example`), and `public/assets/aistudio/` |
 
 ## 2. Failed Checks
 
-| Check | File & Line | Failure Reason | Impact |
-| --- | --- | --- | --- |
-| Clean production assets check | `tests/demoSuperAdmin.test.ts:32` | `Expected public/assets to be deleted` | **Container-only false positive.** `public/assets/aistudio/` stores uploaded user prompt attachments inside the AI Studio workspace. It is preserved locally and excluded from `sb-khush-platform-updated.zip` so clean GitHub checkouts pass. |
+None (**0 failed tests** across all 24 test files).
 
 ## 3. Not Run (Explicitly Out of Scope for This Container)
 

@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+.vitest/
+public/assets/aistudio/
+*.zip

@@ -58,7 +58,7 @@ Restructured into four clear columns:
 2. **Pre-existing low-severity HTML link hardening backlog:** 17 of 51 `<a target="_blank">` links across merchant/industry dashboards and public subpages omit `rel="noopener noreferrer"` (itemized in `docs/SECURITY_AUDIT.md`).
 3. **Cloud Functions workspace packaging:** `functions/` contains source (`src/`), pre-built `lib/`, `package.json`, and `package-lock.json`, but no `functions/node_modules/` in this container, so Functions compilation was not re-executed here.
 4. **Transitive dependency advisories:** `bun audit` reported 18 transitive advisories (itemized in `docs/SECURITY_AUDIT.md`); no destructive major version upgrades were applied automatically.
-5. **Pre-existing container test mismatch:** `tests/demoSuperAdmin.test.ts` test #1 fails solely because `public/assets/aistudio/` exists in the AI Studio workspace (kept intact in workspace and excluded from the release ZIP).
+5. **Resolved CI failure (`public/assets/aistudio/`):** Removed 4 confirmed-unused pasted prompt text files under `public/assets/aistudio/`, ignored `public/assets/aistudio/` in `.gitignore`, and added `test ! -d dist/assets/aistudio` in `.github/workflows/deploy.yml`. `tests/demoSuperAdmin.test.ts` now passes without modifying the test.
 
 ## 6. Verification & Scope Boundaries
 

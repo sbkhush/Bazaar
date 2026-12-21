@@ -73,8 +73,13 @@ jobs:
           fi
           test -f dist/index.html
           test -f dist/404.html
+          test -f dist/CNAME
+          test -f dist/manifest.webmanifest
+          test -f dist/robots.txt
+          test -f dist/llms.txt
           test -f dist/sitemap.xml
           test -f dist/sitemap-services.xml
+          test ! -d dist/assets/aistudio
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
