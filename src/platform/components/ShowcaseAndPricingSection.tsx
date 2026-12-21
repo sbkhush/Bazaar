@@ -161,9 +161,69 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
 
           <div className="md:col-span-2 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F4EFE6]">
-              Platform
+              Discover
             </p>
             <ul className="space-y-2 text-xs sm:text-sm">
+              <li>
+                <Link to="/services" className="hover:text-[#DEC18A] transition-colors font-semibold text-[#C9A76A]">
+                  All Businesses
+                </Link>
+              </li>
+              <li>
+                <Link to="/services/retail-shopping" className="hover:text-[#F4EFE6] transition-colors">
+                  Shops &amp; Retail
+                </Link>
+              </li>
+              <li>
+                <Link to="/services/food-restaurants" className="hover:text-[#F4EFE6] transition-colors">
+                  Restaurants &amp; Food
+                </Link>
+              </li>
+              <li>
+                <Link to="/services/home-professional-services" className="hover:text-[#F4EFE6] transition-colors">
+                  Professional Services
+                </Link>
+              </li>
+              <li>
+                <Link to="/services/automotive" className="hover:text-[#F4EFE6] transition-colors">
+                  Automotive
+                </Link>
+              </li>
+              {FEATURE_FLAGS.REAL_ESTATE_ENABLED && (
+                <li>
+                  <Link to="/properties" className="hover:text-[#F4EFE6] transition-colors">
+                    Property &amp; Real Estate
+                  </Link>
+                </li>
+              )}
+              <li>
+                <Link to="/services/health-beauty" className="hover:text-[#F4EFE6] transition-colors">
+                  Health &amp; Beauty
+                </Link>
+              </li>
+              <li>
+                <Link to="/services/technology-repair" className="hover:text-[#F4EFE6] transition-colors">
+                  Technology &amp; Repair
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div className="md:col-span-2 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F4EFE6]">
+              For Businesses
+            </p>
+            <ul className="space-y-2 text-xs sm:text-sm">
+              <li>
+                <Link to="/register" className="hover:text-[#F4EFE6] transition-colors">
+                  Register Business
+                </Link>
+              </li>
+              <li>
+                <Link to="/register?accountType=service_provider" className="hover:text-[#F4EFE6] transition-colors">
+                  Become a Service Provider
+                </Link>
+              </li>
               <li>
                 <Link to="/features" className="hover:text-[#F4EFE6] transition-colors">
                   Features
@@ -175,58 +235,13 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
                 </Link>
               </li>
               <li>
-                <Link to="/about" className="hover:text-[#F4EFE6] transition-colors">
-                  About SB Khush
-                </Link>
-              </li>
-              <li>
-                <Link to="/faq" className="hover:text-[#F4EFE6] transition-colors">
-                  Frequently Asked Questions
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="hover:text-[#F4EFE6] transition-colors">
-                  Contact Sales &amp; Support
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div className="md:col-span-2 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F4EFE6]">
-              Solutions
-            </p>
-            <ul className="space-y-2 text-xs sm:text-sm">
-              <li>
                 <Link to="/solutions" className="hover:text-[#DEC18A] transition-colors font-semibold text-[#C9A76A]">
                   All {SEO_SOLUTIONS.length} Solutions
                 </Link>
               </li>
               <li>
-                <Link to="/services" className="hover:text-[#F4EFE6] transition-colors">
-                  Services Marketplace
-                </Link>
-              </li>
-              {FEATURE_FLAGS.REAL_ESTATE_ENABLED && (
-                <li>
-                  <Link to="/properties" className="hover:text-[#F4EFE6] transition-colors">
-                    Properties Marketplace
-                  </Link>
-                </li>
-              )}
-              <li>
-                <Link to="/solutions/online-store-builder-pakistan" className="hover:text-[#F4EFE6] transition-colors">
-                  Online Store Builder
-                </Link>
-              </li>
-              <li>
-                <Link to="/solutions/pos-and-sales-management" className="hover:text-[#F4EFE6] transition-colors">
-                  POS &amp; Inventory
-                </Link>
-              </li>
-              <li>
                 <Link to="/guides" className="hover:text-[#F4EFE6] transition-colors">
-                  Merchant Guides
+                  Help &amp; Guides
                 </Link>
               </li>
             </ul>
@@ -267,27 +282,22 @@ export const PlatformFooter: React.FC<{ platformSettings?: Partial<PlatformSetti
 
           <div className="md:col-span-2 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#F4EFE6]">
-              Portals &amp; Legal
+              Company &amp; Legal
             </p>
             <ul className="space-y-2 text-xs sm:text-sm">
               <li>
-                <Link to="/register" className="hover:text-[#F4EFE6] transition-colors">
-                  Get Started Free
+                <Link to="/about" className="hover:text-[#F4EFE6] transition-colors">
+                  About SB Khush
                 </Link>
               </li>
               <li>
-                <Link to="/register?accountType=service_provider" className="hover:text-[#F4EFE6] transition-colors">
-                  Become a Service Provider
+                <Link to="/contact" className="hover:text-[#F4EFE6] transition-colors">
+                  Contact Sales &amp; Support
                 </Link>
               </li>
               <li>
-                <Link to="/#catalog" className="hover:text-[#F4EFE6] transition-colors">
-                  Storefront Blueprints
-                </Link>
-              </li>
-              <li>
-                <Link to="/#stores" className="hover:text-[#F4EFE6] transition-colors">
-                  Stores Directory
+                <Link to="/faq" className="hover:text-[#F4EFE6] transition-colors">
+                  FAQ
                 </Link>
               </li>
               <li>

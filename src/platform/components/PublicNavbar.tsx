@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { PlatformSettings } from '../../types';
 import { BRAND } from '../../config/brand';
 import { FEATURE_FLAGS } from '../../config/featureFlags';
+import { DEFAULT_DIRECTORY_CATEGORIES } from '../../config/directoryCategories';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { SafeImage } from '../../components/common/SafeImage';
 import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
@@ -18,14 +19,21 @@ interface NavLinkItem {
 }
 
 const PRIMARY_NAV_LINKS: NavLinkItem[] = [
+  { to: '/services', fallbackLabel: 'Explore Businesses' },
   { to: '/solutions', fallbackLabel: 'Solutions' },
-  { to: '/services', fallbackLabel: 'Services' },
   ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED
     ? [{ to: '/properties', fallbackLabel: 'Properties' }]
     : []),
   { to: '/pricing', labelKey: 'nav.pricing', fallbackLabel: 'Pricing' },
   { to: '/contact', labelKey: 'nav.contact', fallbackLabel: 'Contact' },
 ];
+
+const CATEGORY_DROPDOWN_LINKS: NavLinkItem[] = DEFAULT_DIRECTORY_CATEGORIES.filter(
+  (c) => c.isActive && (c.id !== 'property_real_estate' || FEATURE_FLAGS.REAL_ESTATE_ENABLED)
+).map((c) => ({
+  to: `/services/${c.slug}`,
+  fallbackLabel: c.name,
+}));
 
 const RESOURCES_DROPDOWN_LINKS: NavLinkItem[] = [
   { to: '/features', labelKey: 'nav.features', fallbackLabel: 'Features' },
@@ -36,7 +44,8 @@ const RESOURCES_DROPDOWN_LINKS: NavLinkItem[] = [
 ];
 
 const MOBILE_NAV_LINKS: NavLinkItem[] = [
-  { to: '/services', fallbackLabel: 'Services Marketplace' },
+  { to: '/services', fallbackLabel: 'Explore Businesses' },
+  ...CATEGORY_DROPDOWN_LINKS,
   ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED
     ? [{ to: '/properties', fallbackLabel: 'Properties Marketplace' }]
     : []),
@@ -61,7 +70,9 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const categoriesRef = useRef<HTMLDivElement>(null);
   const brandName = (platformSettings?.platformName || BRAND.name).trim();
   const brandLogoUrl = platformSettings?.logoUrl || '';
 
@@ -77,17 +88,24 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
   useEffect(() => {
     setMobileOpen(false);
     setResourcesOpen(false);
+    setCategoriesOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!resourcesOpen) return;
+    if (!resourcesOpen && !categoriesOpen) return;
     const onClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setResourcesOpen(false);
       }
+      if (categoriesRef.current && !categoriesRef.current.contains(e.target as Node)) {
+        setCategoriesOpen(false);
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setResourcesOpen(false);
+      if (e.key === 'Escape') {
+        setResourcesOpen(false);
+        setCategoriesOpen(false);
+      }
     };
     document.addEventListener('mousedown', onClickOutside);
     window.addEventListener('keydown', onKeyDown);
@@ -95,7 +113,7 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
       document.removeEventListener('mousedown', onClickOutside);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [resourcesOpen]);
+  }, [resourcesOpen, categoriesOpen]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -113,6 +131,7 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
     };
   }, [mobileOpen]);
 
+  const isCategoryActive = CATEGORY_DROPDOWN_LINKS.some((item) => location.pathname === item.to);
   const isResourceActive = RESOURCES_DROPDOWN_LINKS.some(
     (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
   );
@@ -181,10 +200,68 @@ export const PublicNavbar: React.FC<{ platformSettings?: Partial<PlatformSetting
               );
             })}
 
+            <div className="relative" ref={categoriesRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoriesOpen((v) => !v);
+                  setResourcesOpen(false);
+                }}
+                aria-expanded={categoriesOpen}
+                aria-haspopup="menu"
+                className={`inline-flex items-center gap-1 text-sm font-medium transition-colors py-2 whitespace-nowrap shrink-0 cursor-pointer ${
+                  isCategoryActive || categoriesOpen
+                    ? 'text-[#0B6B54] dark:text-[#18B88C] font-semibold'
+                    : 'text-[#545861] dark:text-[#A3A8B2] hover:text-[#111317] dark:hover:text-[#F4EFE6]'
+                }`}
+              >
+                Categories
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                    categoriesOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              <AnimatePresence>
+                {categoriesOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 4 }}
+                    transition={{ duration: 0.14 }}
+                    role="menu"
+                    className="absolute right-0 mt-2 w-60 rounded-xl border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] p-1.5 shadow-xl z-50"
+                  >
+                    {CATEGORY_DROPDOWN_LINKS.map((item) => {
+                      const active = location.pathname === item.to;
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          role="menuitem"
+                          onClick={() => setCategoriesOpen(false)}
+                          className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
+                            active
+                              ? 'bg-[#0B6B54]/10 dark:bg-[#149B78]/15 text-[#0B6B54] dark:text-[#18B88C] font-semibold'
+                              : 'text-[#545861] dark:text-[#A3A8B2] hover:bg-[#F7F3EC] dark:hover:bg-[#191F27] hover:text-[#111317] dark:hover:text-[#F4EFE6]'
+                          }`}
+                        >
+                          {item.fallbackLabel}
+                        </Link>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
             <div className="relative" ref={dropdownRef}>
               <button
                 type="button"
-                onClick={() => setResourcesOpen((v) => !v)}
+                onClick={() => {
+                  setResourcesOpen((v) => !v);
+                  setCategoriesOpen(false);
+                }}
                 aria-expanded={resourcesOpen}
                 aria-haspopup="menu"
                 className={`inline-flex items-center gap-1 text-sm font-medium transition-colors py-2 whitespace-nowrap shrink-0 cursor-pointer ${

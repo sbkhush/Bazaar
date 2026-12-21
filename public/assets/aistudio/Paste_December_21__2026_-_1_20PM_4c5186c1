@@ -1,0 +1,1134 @@
+# SB KHUSH — COMPLETE WEBSITE AUDIT, ROUTE RESTRUCTURE, BUSINESS DIRECTORY, SIGNUP, ADMIN, SECURITY & PRODUCTION READINESS
+
+## ROLE
+
+Act as a principal SaaS architect, senior React/TypeScript developer, Firebase security engineer, UI/UX designer, SEO specialist and QA automation engineer.
+
+You are working on an EXISTING production SaaS application called SB Khush.
+
+Website: https://sbkhush.com/
+
+Main objective: Transform the existing application into a professionally organized, secure, fully functional, scalable Pakistan-wide business platform.
+
+This is NOT a request to create a new demo website.
+
+You must inspect the supplied ZIP, understand the existing architecture, identify actual problems and implement fixes in the existing codebase.
+
+Do not just generate recommendations, mockups or another prompt. Modify the actual project source code and return the complete updated project ZIP.
+
+---
+
+# PHASE 1 — COMPLETE PROJECT AUDIT
+
+Before modifying anything, inspect the complete project.
+
+Audit:
+
+1. All source folders and components.
+2. All React routes and nested routes.
+3. All public website pages.
+4. All merchant dashboard pages.
+5. All Super Admin pages.
+6. All authentication and signup pages.
+7. All business-specific dashboards.
+8. All Firebase collections and subcollections.
+9. Firestore security rules.
+10. Firebase Storage rules.
+11. Cloud Functions and API endpoints.
+12. Existing business types and category configurations.
+13. All navigation menus and footer links.
+14. All buttons, forms, modals and dropdowns.
+15. SEO metadata, canonical URLs and sitemap.
+16. Existing integrations and third-party scripts.
+17. Existing tests, build configuration and deployment workflow.
+
+Do not assume that every route mentioned in documentation exists.
+
+Read the actual router configuration and discover every route from the source code.
+
+### Create a complete route inventory
+
+Generate a file:
+
+`docs/COMPLETE_ROUTE_INVENTORY.md`
+
+For every route, document:
+
+- Route URL.
+- Page/component name.
+- Page purpose.
+- Public or private access.
+- Required user role.
+- Navigation location.
+- Main actions.
+- Firebase dependencies.
+- SEO status.
+- Whether it is working.
+- Whether it duplicates another page.
+- Recommended action.
+
+Classify routes into:
+
+A. Public marketing pages  
+B. Public business directory pages  
+C. Public shop/storefront pages  
+D. Customer account pages  
+E. Merchant dashboard pages  
+F. Restaurant POS and ordering pages  
+G. Service provider pages  
+H. Real estate pages  
+I. Super Admin pages  
+J. Authentication and signup pages  
+K. Legal and policy pages  
+L. Internal/system pages
+
+Also identify:
+
+- Broken links.
+- Duplicate routes.
+- Routes pointing to incorrect dashboards.
+- Pages with no navigation access.
+- Buttons that do not work.
+- Pages with generic or incorrect content.
+- Pages that should be merged.
+- Pages that should be hidden until fully functional.
+
+Do not invent routes or claim that a page exists without finding it in the source.
+
+---
+
+# PHASE 2 — COMPLETE WEBSITE NAVIGATION RESTRUCTURE
+
+Create a clean, consistent navigation structure.
+
+## Public header
+
+Recommended navigation:
+
+- Home
+- Explore Businesses
+- Categories
+- Solutions
+- Features
+- Pricing
+- About
+- Contact
+
+Header actions:
+
+- Login
+- Register Your Business
+
+Avoid showing too many signup choices.
+
+Mobile navigation must be simple and responsive.
+
+## Footer
+
+Organize footer links into:
+
+**Discover**
+- All Businesses
+- Shops
+- Restaurants
+- Professional Services
+- Automotive
+- Property & Real Estate
+- Health & Beauty
+
+**For Businesses**
+- Register Business
+- Features
+- Pricing
+- Solutions
+- Merchant Login
+- Help & Guides
+
+**Company**
+- About
+- Contact
+- FAQ
+
+**Legal**
+- Privacy Policy
+- Terms & Conditions
+- Cookie Policy, only if implemented
+- Refund Policy, if applicable
+
+All links must point to actual existing pages or newly implemented pages.
+
+Do not leave placeholder links.
+
+Create consistent navigation across desktop, tablet and mobile.
+
+---
+
+# PHASE 3 — UNIFIED BUSINESS DIRECTORY
+
+Transform:
+
+`/services`
+
+into the central SB Khush Business Directory.
+
+Suggested page title:
+
+"Discover Businesses Across Pakistan"
+
+Description:
+
+"Find trusted shops, restaurants, property dealers, professionals and services across Pakistan."
+
+The directory must display ALL eligible businesses registered on SB Khush.
+
+Do not limit this page to plumbers and home service providers.
+
+## Business types to support
+
+### Retail & Shopping
+- Kiryana Stores
+- General Stores
+- Supermarkets
+- Clothing Stores
+- Cosmetics Shops
+- Electronics Shops
+- Mobile Shops
+- Pharmacies
+- Wholesalers
+- Distributors
+- Home-based Sellers
+- Other Retail Businesses
+
+### Food & Restaurants
+- Restaurants
+- Fast Food
+- Cafes
+- Bakeries
+- Food Shops
+- Home Food Businesses
+- Catering
+
+### Property & Real Estate
+- Property Dealers
+- Real Estate Agencies
+- Property Consultants
+- Property Management Businesses
+
+### Automotive
+- Car Mechanics
+- Auto Workshops
+- Denting & Painting
+- Auto Electricians
+- Car Wash
+- Auto Parts Shops
+- Car Dealers
+- Vehicle Repair Services
+
+### Home & Professional Services
+- Plumbers
+- Electricians
+- AC Technicians
+- HVAC Services
+- Solar Technicians
+- Carpenters
+- Painters
+- Cleaning Services
+- Pest Control
+- CCTV Installation
+- Appliance Repair
+- Other Home Services
+
+### Health & Beauty
+- Clinics
+- Pharmacies
+- Salons
+- Barbers
+- Gyms
+- Beauty Services
+
+### Technology & Repair
+- Mobile Repair
+- Computer Repair
+- Laptop Repair
+- Electronics Repair
+- Other Technical Services
+
+### Other Businesses
+- Other legitimate business types supported by Super Admin category configuration.
+
+The directory must be database-driven, not a hardcoded list.
+
+## Directory sections
+
+Build these sections dynamically:
+
+1. Featured Businesses
+2. Explore Categories
+3. Popular Businesses
+4. Shops & Retail
+5. Restaurants & Food
+6. Property & Real Estate
+7. Automotive & Workshops
+8. Home & Professional Services
+9. Health, Beauty & Fitness
+10. Technology & Repair
+11. Recently Added Businesses
+
+Do not render empty sections.
+
+Avoid duplicate business cards across sections where possible.
+
+Use pagination or load-more functionality.
+
+Never fetch the entire database on the initial page load.
+
+## Search and filters
+
+Implement functional search:
+
+- Business name.
+- Category.
+- Subcategory.
+- Business type.
+- City.
+- Area.
+- Product or service keywords where supported.
+
+Filters:
+
+- All businesses.
+- Featured businesses.
+- Recently added.
+- Category.
+- City.
+- Business type.
+
+Allow manual city selection.
+
+Do not depend on location permission.
+
+Support all Pakistan cities using manageable location data and Super Admin controls.
+
+## Business cards
+
+Each card should show:
+
+- Actual business logo or cover image.
+- Business name.
+- Main category.
+- Subcategory.
+- City and area.
+- Accurate approval/verification label.
+- Featured label when authorized.
+- Short description.
+- Relevant action button.
+- View Business button.
+
+Do not create fake ratings, reviews, verification badges or addresses.
+
+Business actions should depend on the actual business type.
+
+Examples:
+
+Retail:
+- View Shop
+- View Products
+
+Restaurant:
+- View Menu
+- Order Now, if ordering is enabled
+
+Service Provider:
+- View Services
+- Send Enquiry
+- Request Booking, if booking is enabled
+
+Property Dealer:
+- View Agency
+- View Approved Properties
+
+Automotive:
+- View Workshop
+- View Products
+- View Services
+- Contact Business
+
+---
+
+# PHASE 4 — BUSINESS PROFILE AND STOREFRONT
+
+Every business must have one correct public profile/storefront URL.
+
+Audit the existing routing architecture and preserve valid URLs.
+
+Do not introduce conflicting routes such as using the same URL for different entity types.
+
+Every business profile should dynamically display:
+
+- Business name.
+- Logo.
+- Cover image.
+- Description.
+- Category.
+- Location.
+- Contact information according to public settings.
+- Products.
+- Services.
+- Menu, where relevant.
+- Properties, where relevant.
+- Opening hours, where configured.
+- Social links, where configured.
+
+Separate Products and Services.
+
+Do not show an automotive workshop's uploaded products only inside a services section.
+
+A business may sell products, offer services, or do both.
+
+Render the appropriate sections based on its actual configuration and database records.
+
+Do not show empty or misleading sections.
+
+Make sure product upload, edit, delete, image upload, publication and public storefront display all work correctly.
+
+Preserve tenant isolation.
+
+---
+
+# PHASE 5 — CATEGORY MANAGEMENT AND DUPLICATE MERGING
+
+Audit all existing business types, service categories, category IDs and signup options.
+
+Create one centralized category configuration.
+
+Suggested parent categories:
+
+1. Retail & Shopping
+2. Food & Restaurants
+3. Property & Real Estate
+4. Automotive
+5. Home & Professional Services
+6. Health & Beauty
+7. Technology & Repair
+8. Other Businesses
+
+Create relevant subcategories.
+
+Examples:
+
+- Home Cleaning and Deep Cleaning → Cleaning.
+- AC Technician and HVAC Technician → AC & HVAC.
+- Mechanic and Car Repair → Automotive Repair.
+- Electronics Repair and Appliance Repair → appropriately organized Repair categories.
+- Property Dealer and Real Estate Agency → Property & Real Estate.
+
+Do not remove useful distinctions between services.
+
+Do not delete existing categories or businesses.
+
+Create legacy category aliases and safe migration mappings.
+
+Do not silently convert unknown business types into General Store.
+
+Unknown types should be flagged for Super Admin review.
+
+Super Admin category controls:
+
+- Create category.
+- Edit category.
+- Add subcategory.
+- Merge duplicate categories.
+- Reorder categories.
+- Disable category.
+- Assign category icon and image.
+- Control public visibility.
+- Review businesses affected by a category change.
+
+All changes must preserve existing business records and IDs.
+
+---
+
+# PHASE 6 — SIMPLIFY SIGNUP AND LOGIN
+
+The current signup experience has too many confusing options.
+
+Redesign it.
+
+There should be only two main signup choices:
+
+## Customer Account
+
+- Create Customer Account.
+- Login.
+- Browse businesses.
+- Place orders where supported.
+- Submit enquiries where supported.
+- Manage customer profile.
+
+## Business Owner Account
+
+One unified business registration flow.
+
+Step 1: Account creation.
+
+Step 2: Select business category.
+
+Step 3: Select business subcategory.
+
+Step 4: Enter business details.
+
+Step 5: Upload logo and cover image.
+
+Step 6: Add city and location.
+
+Step 7: Select relevant business features.
+
+Step 8: Review and submit.
+
+Show only fields relevant to the selected business type.
+
+Examples:
+
+Restaurant:
+- Menu.
+- Tables.
+- QR Ordering.
+- Takeaway.
+- POS features.
+
+Kiryana:
+- Products.
+- Inventory.
+- Stock.
+- Orders.
+
+Mechanic:
+- Automotive services.
+- Pricing.
+- Workshop details.
+- Enquiries.
+
+Property Dealer:
+- Agency profile.
+- Property listings.
+
+Plumber:
+- Service list.
+- Service areas.
+- Enquiry/contact options.
+
+Do not show unrelated fields.
+
+Do not create separate registration buttons for every business type.
+
+Do not break existing merchant accounts or login flows.
+
+Support existing Google authentication.
+
+Do not allow public users to select Super Admin or privileged roles.
+
+---
+
+# PHASE 7 — SUPER ADMIN DIRECTORY CONTROL
+
+Add a dedicated Super Admin section:
+
+"Business Directory Management"
+
+Dashboard should show:
+
+- Total businesses.
+- Pending approvals.
+- Approved businesses.
+- Published businesses.
+- Suspended businesses.
+- Featured businesses.
+- Businesses by category.
+- Businesses by city.
+
+Super Admin actions:
+
+- View business details.
+- Approve listing.
+- Reject listing.
+- Suspend listing.
+- Restore listing.
+- Publish/unpublish listing.
+- Mark Featured.
+- Remove Featured.
+- Set Featured priority.
+- Set Featured start date.
+- Set Featured expiry date.
+- Assign category.
+- Change subcategory.
+- Merge duplicate business listings where safe.
+- Review reported listings.
+
+Featured businesses must be controlled ONLY by Super Admin.
+
+A merchant cannot make their business Featured by changing frontend state, Firestore fields or API requests.
+
+Featured settings must be enforced on the server.
+
+Create audit logs for important administrative changes.
+
+Track:
+
+- Admin ID.
+- Business ID.
+- Action.
+- Previous value.
+- New value.
+- Timestamp.
+
+Never expose Super Admin functionality to merchants or customers.
+
+---
+
+# PHASE 8 — MERCHANT DASHBOARD ORGANIZATION
+
+Audit all merchant dashboard routes.
+
+Remove duplicate menu items and confusing navigation.
+
+Create a consistent dashboard navigation based on business type and permissions.
+
+Common modules:
+
+- Overview
+- Business Profile
+- Products
+- Services
+- Orders
+- Customers
+- Sales
+- Reports
+- Subscription
+- Settings
+- Help
+
+Show business-specific modules only when relevant.
+
+Examples:
+
+Restaurant:
+- Restaurant POS
+- Tables
+- Menu
+- Kitchen Display
+- QR Orders
+
+Retail:
+- Products
+- Inventory
+- Purchases
+- Sales
+- Stock Reports
+
+Service Provider:
+- Services
+- Enquiries
+- Bookings, if enabled
+- Service Reports
+
+Real Estate:
+- Properties
+- Agency Profile
+- Enquiries
+- Listing Status
+
+Automotive:
+- Products
+- Workshop Services
+- Enquiries
+- Customer Records, where implemented
+
+Do not remove working functionality.
+
+Do not display modules that are not implemented.
+
+Every dashboard link must lead to the correct page.
+
+---
+
+# PHASE 9 — DEDICATED RESTAURANT POS
+
+Audit the existing restaurant functionality.
+
+If the existing POS is incomplete, implement and complete the dedicated restaurant workflow using existing project architecture.
+
+Requirements:
+
+- Restaurant menu.
+- Categories.
+- Product variants.
+- Add-ons.
+- Table management.
+- Initial 10 tables with ability to add more.
+- Table QR codes.
+- Dine-in.
+- Takeaway.
+- Pickup.
+- Online orders.
+- Order management.
+- Kitchen Display System.
+- Order status.
+- Receipt generation.
+- Discounts.
+- Tax and service charges.
+- Payment records.
+- Sales reports.
+- Inventory integration.
+
+Support available payment methods accurately.
+
+Cash, bank transfer, JazzCash and Easypaisa can be recorded according to the merchant's configured payment process.
+
+Do not claim a payment gateway is integrated unless it actually works.
+
+Manual payment proof must remain pending until authorized verification.
+
+Use safe stock deduction and reversal logic.
+
+Avoid duplicate orders and duplicate payment processing.
+
+---
+
+# PHASE 10 — REAL ESTATE
+
+Audit the complete existing Real Estate workflow.
+
+Check:
+
+- Agency registration.
+- Agency profile.
+- Property creation.
+- Property images.
+- Property editing.
+- Property moderation.
+- Property publication.
+- Agency public URL.
+- Public property listings.
+- Search and filters.
+- Property enquiry.
+- Dashboard links.
+- Firestore rules.
+- Public/private data separation.
+
+Only approved and published properties should be publicly accessible.
+
+Private CNIC, owner identity documents, internal notes, private contact information and financial records must never be exposed publicly.
+
+If the complete workflow cannot be made reliable, hide Real Estate from public registration, navigation and marketing until ready.
+
+Do not delete existing real estate data.
+
+---
+
+# PHASE 11 — SECURITY HARDENING
+
+Perform a full security audit.
+
+Do not claim that any website is 100% impossible to hack.
+
+Implement defense in depth.
+
+## Firebase Authentication
+
+- Secure login.
+- Secure registration.
+- Password reset.
+- Google authentication.
+- Protected sessions.
+- Account suspension.
+- Role-based access.
+
+## Firestore Security Rules
+
+Review every collection and subcollection.
+
+Implement least-privilege access.
+
+Public users:
+- Read only intentionally public business listings and published public content.
+- Cannot read private customer or merchant data.
+- Cannot modify business ownership, roles or subscription details.
+
+Merchants:
+- Access only their own tenant data.
+- Cannot access other businesses.
+- Cannot assign themselves Super Admin privileges.
+- Cannot alter protected subscription, Featured or verification fields.
+- Cannot change ownership fields.
+
+Customers:
+- Access only their own profiles, orders and related information.
+
+Staff:
+- Access only the permissions granted to them.
+
+Super Admin:
+- Access only through trusted server-side authorization.
+
+Do not rely on frontend checks.
+
+## Firebase Storage
+
+- Secure upload authorization.
+- Validate MIME types and extensions.
+- Restrict file size.
+- Protect private documents.
+- Prevent unauthorized file overwrites.
+- Limit access to tenant-owned folders.
+- Make only intentionally public business images publicly readable.
+
+## Cloud Functions and API security
+
+- Validate inputs.
+- Verify authentication.
+- Verify roles.
+- Verify tenant ownership.
+- Prevent privilege escalation.
+- Prevent unauthorized object access.
+- Add rate limiting to suitable public endpoints.
+- Protect against spam and abuse.
+- Use safe transactions.
+- Prevent duplicate processing.
+- Avoid leaking private information in errors or logs.
+
+## Application security
+
+Audit:
+
+- XSS.
+- Injection risks.
+- Broken access control.
+- CSRF where applicable.
+- Open redirects.
+- Insecure direct object references.
+- Exposed API keys and secrets.
+- Unsafe HTML rendering.
+- Dependency vulnerabilities.
+- CORS configuration.
+- Security headers.
+- Content Security Policy compatibility.
+- Unsafe file uploads.
+
+Do not break existing Firebase authentication or custom-domain hosting.
+
+Never put service account credentials or private secrets into frontend code.
+
+---
+
+# PHASE 12 — SEO AND INDEXING
+
+Audit the SEO of every public route.
+
+Implement:
+
+- Unique title.
+- Unique meta description.
+- Canonical URL.
+- Open Graph title and description.
+- Correct OG image.
+- Twitter metadata.
+- Breadcrumbs.
+- Sitemap.
+- Robots.txt.
+- Structured data where accurate.
+- Correct heading hierarchy.
+- Image alt text.
+- Internal linking.
+- Mobile performance.
+
+Business profile pages must have business-specific metadata.
+
+Category pages must have category-specific metadata.
+
+Do not index:
+
+- Private dashboards.
+- Login pages where inappropriate.
+- Internal admin routes.
+- Unpublished businesses.
+- Draft listings.
+- Private account pages.
+
+Remove generic duplicate metadata.
+
+Do not generate fake reviews, fake ratings or fake LocalBusiness information.
+
+Ensure custom-domain routing and canonical URLs use https://sbkhush.com/ and do not accidentally include a GitHub repository base path.
+
+---
+
+# PHASE 13 — DESIGN AND USER EXPERIENCE
+
+Use a premium, consistent design system.
+
+Brand palette:
+
+- Obsidian: #0B1412
+- Champagne: #F3E9D7
+- Gold: #C9A24D
+- Jade: #00A889
+
+Design requirements:
+
+- Modern professional interface.
+- Responsive desktop, tablet and mobile.
+- Consistent header and footer.
+- Consistent buttons.
+- Clear navigation.
+- Proper typography.
+- Correct spacing.
+- Attractive business cards.
+- Relevant category imagery.
+- Loading skeletons.
+- Empty states.
+- Error states.
+- Confirmation messages.
+- Accessible forms.
+- Keyboard accessibility.
+
+Avoid:
+
+- Duplicate sections.
+- Repeated generic images.
+- Excessive signup buttons.
+- Confusing menus.
+- Fake data.
+- Broken links.
+- Decorative buttons without functionality.
+- Empty placeholder pages.
+
+Support English, Urdu and Roman Urdu where the existing language architecture permits.
+
+Ensure correct RTL for Urdu and LTR for English and Roman Urdu.
+
+---
+
+# PHASE 14 — PERFORMANCE
+
+Optimize:
+
+- React rendering.
+- Lazy loading.
+- Route-level code splitting.
+- Image loading.
+- Firestore queries.
+- Pagination.
+- Search performance.
+- Caching where safe.
+- Bundle size.
+- Mobile page speed.
+
+Do not fetch all tenant data unnecessarily.
+
+Do not use broad public database queries where a dedicated public projection or approved listing query is appropriate.
+
+Create necessary Firestore indexes.
+
+Avoid expensive or repeated reads.
+
+Do not introduce unnecessary paid infrastructure.
+
+Preserve the existing GitHub Pages + Firebase architecture unless a specific technical limitation requires an alternative and is explained.
+
+---
+
+# PHASE 15 — COMPLETE FUNCTIONAL TESTING
+
+Test every major route and user role.
+
+## Public website
+- Homepage loads.
+- Navigation works.
+- All footer links work.
+- Directory loads.
+- Categories load.
+- Search works.
+- Filters work.
+- Business cards open correct profiles.
+- Mobile navigation works.
+
+## Signup
+- Customer signup.
+- Business signup.
+- Google login.
+- Correct category selection.
+- Correct fields by business type.
+- Registration submission.
+- Approval flow.
+
+## Merchant
+- Login.
+- Dashboard access.
+- Product upload.
+- Product edit.
+- Product image upload.
+- Product deletion.
+- Service creation.
+- Order handling.
+- Correct public storefront display.
+
+## Directory
+- Approved business appears.
+- Pending business does not appear.
+- Suspended business disappears.
+- Featured business appears in Featured section.
+- Expired Featured listing stops appearing.
+- Merchant cannot self-promote.
+
+## Security
+- Customer cannot access merchant dashboard.
+- Merchant cannot access another tenant.
+- Merchant cannot assign Super Admin role.
+- Public users cannot read private data.
+- Public users cannot modify protected records.
+- Unauthorized uploads fail.
+- Direct API requests cannot bypass authorization.
+
+## Admin
+- Business approval.
+- Business rejection.
+- Business suspension.
+- Featured controls.
+- Category management.
+- Audit logs.
+- Role permissions.
+
+## Existing functionality
+Test all existing working features before and after changes.
+
+Do not remove a feature just because it is difficult to fix.
+
+---
+
+# PHASE 16 — AUTOMATED QUALITY CHECKS
+
+Run actual commands supported by the project.
+
+At minimum:
+
+- TypeScript check.
+- Production build.
+- Unit tests.
+- Integration tests.
+- Firestore rules tests.
+- Storage rules tests.
+- Cloud Functions build.
+- Route validation.
+- Broken-link validation.
+- Tenant isolation tests.
+- Dependency security audit.
+
+Fix all critical and high-priority errors.
+
+Do not report a test as passed unless it actually ran successfully.
+
+If a test cannot run because of network or environment restrictions, clearly report it as NOT RUN.
+
+Do not fabricate successful test results.
+
+---
+
+# PHASE 17 — DATA SAFETY AND DEPLOYMENT
+
+This is an existing production SaaS.
+
+Mandatory:
+
+- Preserve existing Firebase project.
+- Preserve all existing user accounts.
+- Preserve merchant records.
+- Preserve business IDs and tenant IDs.
+- Preserve existing orders.
+- Preserve subscriptions.
+- Preserve existing storage files.
+- Preserve working APIs.
+- Preserve existing custom domain.
+- Preserve current deployment architecture.
+
+Before data migrations:
+
+1. Document the existing schema.
+2. Create a safe migration plan.
+3. Provide backup instructions.
+4. Make migrations idempotent.
+5. Provide rollback instructions.
+
+Do not automatically run destructive migrations.
+
+Do not change production Firebase rules without explicit approval.
+
+Do not deploy to production automatically.
+
+Do not add paid services or billing requirements without approval.
+
+---
+
+# PHASE 18 — REQUIRED DELIVERABLES
+
+Return the actual updated complete project ZIP.
+
+Also create:
+
+1. `docs/COMPLETE_ROUTE_INVENTORY.md`
+2. `docs/WEBSITE_AUDIT_REPORT.md`
+3. `docs/CATEGORY_MAPPING.md`
+4. `docs/SIGNUP_FLOW.md`
+5. `docs/SECURITY_AUDIT.md`
+6. `docs/FIREBASE_RULES_CHANGES.md`
+7. `docs/SEO_AUDIT.md`
+8. `docs/TEST_REPORT.md`
+9. `docs/DEPLOYMENT_GUIDE.md`
+10. `docs/ROLLBACK_GUIDE.md`
+
+Final report must show:
+
+- Total routes discovered.
+- Total public pages.
+- Total private pages.
+- Broken routes fixed.
+- Duplicate categories merged.
+- Signup options simplified.
+- Security vulnerabilities found.
+- Security fixes implemented.
+- Tests passed.
+- Tests failed.
+- Tests not run.
+- Remaining known issues.
+
+Provide a list of changed files.
+
+Provide instructions to run locally and deploy through the existing architecture.
+
+---
+
+# FINAL ACCEPTANCE CRITERIA
+
+The project is only complete when:
+
+1. All existing routes have been discovered and documented.
+2. Every important navigation link works.
+3. Duplicate and confusing pages have been organized.
+4. The /services page displays all eligible business types.
+5. The business directory is dynamic and searchable.
+6. Featured businesses are controlled only by Super Admin.
+7. Signup has a simple Customer/Business Owner structure.
+8. Business registration shows only relevant fields.
+9. Every business has the correct public profile.
+10. Products and Services are correctly separated.
+11. Merchant dashboards are organized by business type.
+12. Existing restaurant and real estate functionality is preserved and verified.
+13. Firestore and Storage rules enforce tenant isolation.
+14. No user can grant themselves privileged roles.
+15. SEO and custom-domain routing are correct.
+16. Mobile and desktop layouts work.
+17. Production build and applicable tests have actual results.
+18. Complete updated ZIP is delivered.
+
+IMPORTANT: Do not stop after writing an audit report. Implement the changes in the actual source code. If a feature cannot safely be completed, document it and keep it hidden rather than pretending it works.
+
+Do not claim production readiness until the acceptance criteria have been tested.

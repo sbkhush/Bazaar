@@ -451,6 +451,10 @@ export const UnifiedBusinessDirectoryPage: React.FC = () => {
     () => allListings.filter((l) => l.mainCategoryId === 'health_beauty').slice(0, 6),
     [allListings]
   );
+  const techSection = useMemo(
+    () => allListings.filter((l) => l.mainCategoryId === 'technology_repair').slice(0, 6),
+    [allListings]
+  );
   const recentSection = useMemo(
     () =>
       [...allListings]
@@ -925,6 +929,13 @@ export const UnifiedBusinessDirectoryPage: React.FC = () => {
                   title="Health, Beauty & Fitness"
                   items={healthBeautySection}
                   viewAllUrl="/services/health-beauty"
+                  onReport={setReportTarget}
+                />
+                <DirectorySectionBlock
+                  id="technology-repair"
+                  title="Technology & Repair"
+                  items={techSection}
+                  viewAllUrl="/services/technology-repair"
                   onReport={setReportTarget}
                 />
                 <DirectorySectionBlock
