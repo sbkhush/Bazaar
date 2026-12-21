@@ -25,8 +25,8 @@ export interface ShopPosterOptions {
 
 /**
  * Resolves the exact canonical public storefront URL for a specific tenant slug.
- * Never returns the platform root `/`, and always preserves repository subpath `/Bazaar/`
- * when deployed under GitHub Pages or built with VITE_BASE_PATH=/Bazaar/.
+ * Never returns the platform root `/`, and preserves any configured base path
+ * when deployed under a subdirectory preview.
  */
 export function buildShopPublicUrl(
   shopSlug: string,
@@ -39,7 +39,7 @@ export function buildShopPublicUrl(
 
   const origin = (
     options.origin ??
-    (typeof window !== 'undefined' ? window.location.origin : 'https://sbkhush.github.io')
+    (typeof window !== 'undefined' ? window.location.origin : 'https://sbkhush.com')
   ).replace(/\/+$/, '');
 
   let baseSegment = '';

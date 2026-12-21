@@ -427,7 +427,11 @@ export async function getServiceProviderBySlug(slug: string): Promise<HomeServic
   try {
     const direct = await getDoc(doc(db, 'serviceProviders', clean));
     if (direct.exists()) {
-      return { id: direct.id, ...(direct.data() as Omit<HomeServiceProviderPublic, 'id'>) };
+      const data = direct.data() as Omit<HomeServiceProviderPublic, 'id'>;
+      if (data.isActive === true && data.verificationStatus === 'approved') {
+        return { id: direct.id, ...data };
+      }
+      return null;
     }
   } catch {
     // May be unapproved or private; fall back to slug query for approved public profile

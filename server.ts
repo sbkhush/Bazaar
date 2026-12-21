@@ -333,7 +333,7 @@ async function startServer() {
     return res.type('text/plain; charset=utf-8').sendFile(filePath);
   });
 
-  app.get(/^\/sitemap(?:-(?:core|industries|locations|guides|multilingual))?\.xml$/i, (req, res) => {
+  app.get(/^\/sitemap(?:-(?:core|industries|services|locations|guides|multilingual))?\.xml$/i, (req, res) => {
     const filename = req.path.replace(/^\/+/, '').toLowerCase();
     const filePath = resolvePublicFile(filename);
     if (!filePath) return res.status(404).type('text/plain').send('Not found');

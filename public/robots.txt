@@ -18,9 +18,6 @@ Allow: /dealer/
 Allow: /barber/
 Allow: /service/
 Allow: /services
-Allow: /properties
-Allow: /property/
-Allow: /agency/
 Allow: /service-provider/
 Allow: /r/*/menu
 Allow: /solutions

@@ -19,6 +19,7 @@ import {
 } from '../src/utils/pricingDisplay';
 import { getOnboardingTasksForBusinessType } from '../src/config/onboardingChecklist';
 import { isKnownAppRoute, isNoIndexPath } from '../src/utils/seoRoutes';
+import { FEATURE_FLAGS } from '../src/config/featureFlags';
 import { RealEstateProperty, SubscriptionPlan } from '../src/types';
 
 describe('6-Category Business Type Redesign', () => {
@@ -164,12 +165,13 @@ describe('Onboarding Checklist & Public SEO Routes', () => {
     expect(getOnboardingTasksForBusinessType('general_store').some((t) => t.id === 'first_product')).toBe(true);
   });
 
-  it('recognizes /properties, /property/:id, and /agency/:slug as indexable public routes', () => {
+  it('recognizes /properties, /property/:id, and /agency/:slug and gates indexability by feature flag', () => {
     expect(isKnownAppRoute('/properties')).toBe(true);
     expect(isKnownAppRoute('/property/prop-123')).toBe(true);
     expect(isKnownAppRoute('/agency/lahore-estates')).toBe(true);
-    expect(isNoIndexPath('/properties')).toBe(false);
-    expect(isNoIndexPath('/property/prop-123')).toBe(false);
-    expect(isNoIndexPath('/agency/lahore-estates')).toBe(false);
+    const expectedNoIndex = !FEATURE_FLAGS.REAL_ESTATE_ENABLED;
+    expect(isNoIndexPath('/properties')).toBe(expectedNoIndex);
+    expect(isNoIndexPath('/property/prop-123')).toBe(expectedNoIndex);
+    expect(isNoIndexPath('/agency/lahore-estates')).toBe(expectedNoIndex);
   });
 });

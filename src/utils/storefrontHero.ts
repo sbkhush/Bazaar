@@ -57,7 +57,7 @@ export function resolveHeroStoreLink(
   const activeBasename = (routerBasename ?? getRouterBasename()).replace(/\/+$/, '');
   let normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
 
-  // Strip duplicate GitHub Pages basename prefix (e.g. /Bazaar/s/slug -> /s/slug) inside BrowserRouter
+  // Strip duplicate hosting basename prefix (e.g. /repo/s/slug -> /s/slug) inside BrowserRouter
   if (activeBasename && normalizedPath.startsWith(`${activeBasename}/`)) {
     normalizedPath = normalizedPath.slice(activeBasename.length);
   }

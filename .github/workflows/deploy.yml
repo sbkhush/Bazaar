@@ -1,4 +1,4 @@
-name: Deploy Sb Khush to GitHub Pages
+name: Deploy SB Khush to GitHub Pages
 
 on:
   push:
@@ -32,22 +32,49 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
+      - name: Typecheck
+        run: npm run lint
+
+      - name: Run unit tests
+        run: npm test
+
       - name: Build production bundle
         env:
           VITE_FIREBASE_APP_CHECK_SITE_KEY: ${{ secrets.VITE_FIREBASE_APP_CHECK_SITE_KEY }}
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN }}
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           OWNER_PAGES="${GITHUB_REPOSITORY_OWNER}.github.io"
-          if [ "$REPO_NAME" = "$OWNER_PAGES" ]; then
+          if [ -f "public/CNAME" ] && [ -s "public/CNAME" ]; then
+            export VITE_BASE_PATH="/"
+          elif [ -n "$CUSTOM_DOMAIN" ]; then
+            export VITE_BASE_PATH="/"
+          elif [ "$REPO_NAME" = "$OWNER_PAGES" ]; then
             export VITE_BASE_PATH="/"
           else
             export VITE_BASE_PATH="/${REPO_NAME}/"
           fi
+          echo "Building with VITE_BASE_PATH=${VITE_BASE_PATH}"
           npm run build
 
-      - name: Add .nojekyll for GitHub Pages
-        run: touch dist/.nojekyll
+      - name: Preserve .nojekyll and CNAME & verify built asset paths
+        run: |
+          touch dist/.nojekyll
+          if [ -f "public/CNAME" ] && [ -s "public/CNAME" ]; then
+            cp public/CNAME dist/CNAME
+          fi
+          if [ -f "dist/CNAME" ]; then
+            echo "Verifying root-relative asset paths for custom domain $(cat dist/CNAME)"
+            if grep -qE 'src="/[^/]+/assets/' dist/index.html; then
+              echo "ERROR: Built dist/index.html contains a repository subpath prefix under a custom domain!"
+              exit 1
+            fi
+          fi
+          test -f dist/index.html
+          test -f dist/404.html
+          test -f dist/sitemap.xml
+          test -f dist/sitemap-services.xml
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3

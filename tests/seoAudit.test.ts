@@ -63,7 +63,7 @@ describe('SB Khush Technical & On-Page SEO Audit', () => {
     );
     expect(html).toContain('<link rel="canonical" href="https://sbkhush.com/" />');
     expect(html).toContain('<meta name="robots" content="index, follow');
-    expect(html).toContain('property="og:image" content="https://sbkhush.com/pwa-512x512.png"');
+    expect(html).toContain('property="og:image" content="https://sbkhush.com/og-image.png"');
     expect(html).toContain('name="twitter:card" content="summary_large_image"');
     expect(html).toContain('media="print"');
 

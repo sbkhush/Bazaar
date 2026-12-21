@@ -14,6 +14,7 @@ import {
   getSeoBusinessCategoryBySlug,
   resolveCategoryLocationPageData,
 } from '../data/seoCategoryLocationData';
+import { FEATURE_FLAGS } from '../config/featureFlags';
 
 export const PUBLIC_PLATFORM_PATHS = new Set<string>([
   '/',
@@ -51,7 +52,7 @@ export const PUBLIC_PLATFORM_PATHS = new Set<string>([
   '/return-policy',
   '/shop',
   '/services',
-  '/properties',
+  ...(FEATURE_FLAGS.REAL_ESTATE_ENABLED ? ['/properties'] : []),
 ]);
 
 export const PRIVATE_OR_AUTH_PREFIXES = [
@@ -121,6 +122,8 @@ const KNOWN_ROOT_STATIC_PATHS = new Set<string>([
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/maskable-icon-512x512.png',
+  '/og-image.png',
+  '/cname',
   '/manifest.webmanifest',
   '/sw.js',
   '/registerSW.js',
@@ -180,6 +183,13 @@ export function isNoIndexPath(rawPath: string): boolean {
   if (
     p === '/services/register' ||
     (segments[0] === 'service-provider' && (segments[2] === 'track' || segments[2] === 'book'))
+  ) {
+    return true;
+  }
+
+  if (
+    !FEATURE_FLAGS.REAL_ESTATE_ENABLED &&
+    (segments[0] === 'properties' || segments[0] === 'property' || segments[0] === 'agency')
   ) {
     return true;
   }

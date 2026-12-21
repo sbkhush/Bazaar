@@ -34,7 +34,7 @@ import { isNoIndexPath } from './utils/seoRoutes';
 import { trackPageView } from './utils/analytics';
 import { usePublicWebMcpTools } from './utils/webmcp';
 import { DEFAULT_SHOP_ID } from './data/seedData';
-import { getIndustryGroup, getIndustryMeta } from './config/industryConfig';
+import { getIndustryGroup, getIndustryMeta, isKnownBusinessType } from './config/industryConfig';
 import { getStorefrontTheme, resolveThemeColors } from './config/storefrontThemes';
 import { getAccessibleContrastText } from './utils/storefrontHero';
 import { FEATURE_FLAGS } from './config/featureFlags';
@@ -378,6 +378,25 @@ const StorefrontLayout: React.FC = () => {
             Platform Home
           </Link>
         </div>
+      </div>
+    );
+  }
+
+  if (shop?.businessType && !isKnownBusinessType(shop.businessType)) {
+    return (
+      <div className="min-h-screen bg-[#F3E9D7] dark:bg-[#0B1412] flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <h1 className="text-xl font-bold text-[#0B1412] dark:text-[#F3E9D7]">
+          Storefront Configuration Unavailable
+        </h1>
+        <p className="text-sm text-[#545861] dark:text-[#A3A8B2] max-w-md">
+          This store has an unrecognized business module type ({shop.businessType}). Please contact support or update the store profile.
+        </p>
+        <Link
+          to="/"
+          className="px-5 py-2.5 bg-[#0B1412] text-[#F3E9D7] rounded-xl text-xs font-bold hover:opacity-90 transition"
+        >
+          Platform Home
+        </Link>
       </div>
     );
   }

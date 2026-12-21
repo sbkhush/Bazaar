@@ -48,6 +48,11 @@ export const KNOWN_APP_ROOTS = [
   'sales-manager',
   'referral',
   'r',
+  'services',
+  'service-provider',
+  'properties',
+  'property',
+  'agency',
   'admin',
 ];
 

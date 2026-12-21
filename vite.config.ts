@@ -16,12 +16,16 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
+          'favicon.ico',
           'favicon.svg',
           'apple-touch-icon.png',
+          'og-image.png',
+          'CNAME',
           'robots.txt',
           'sitemap.xml',
           'sitemap-core.xml',
           'sitemap-industries.xml',
+          'sitemap-services.xml',
           'sitemap-locations.xml',
           'sitemap-guides.xml',
           'sitemap-multilingual.xml',
@@ -29,12 +33,12 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: normalizedBase,
-          name: 'SB Khush — Multi-Tenant Commerce & Business Cloud',
+          name: 'SB Khush — SHOP • SELL • GROW',
           short_name: 'SB Khush',
           description:
             'Launch your online storefront, manage inventory, POS counter billing, customer Khata, and deliveries on SB Khush.',
-          theme_color: '#065F46',
-          background_color: '#ffffff',
+          theme_color: '#0B1412',
+          background_color: '#F3E9D7',
           display: 'standalone',
           start_url: normalizedBase,
           scope: normalizedBase,
@@ -43,11 +47,13 @@ export default defineConfig(() => {
               src: `${normalizedBase}pwa-192x192.png`,
               sizes: '192x192',
               type: 'image/png',
+              purpose: 'any',
             },
             {
               src: `${normalizedBase}pwa-512x512.png`,
               sizes: '512x512',
               type: 'image/png',
+              purpose: 'any',
             },
             {
               src: `${normalizedBase}maskable-icon-512x512.png`,
