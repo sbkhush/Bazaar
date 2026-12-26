@@ -787,6 +787,87 @@ export function resolveBusinessTypeForDirectorySubcategory(
   return 'general_store';
 }
 
+const DIRECTORY_TO_HOME_SERVICE_CATEGORY_MAP: Record<string, string> = {
+  plumbing: 'plumber',
+  plumber: 'plumber',
+  electrical: 'electrician',
+  electrician: 'electrician',
+  ac_hvac: 'ac-technician',
+  'ac-hvac': 'ac-technician',
+  'ac-technician': 'ac-technician',
+  'hvac-technician': 'hvac-technician',
+  solar_installation: 'solar-installation',
+  'solar-installation': 'solar-installation',
+  carpentry: 'carpenter',
+  carpenter: 'carpenter',
+  painting: 'painter',
+  painter: 'painter',
+  cleaning: 'home-cleaning',
+  'home-cleaning': 'home-cleaning',
+  'deep-cleaning': 'deep-cleaning',
+  pest_control: 'pest-control',
+  'pest-control': 'pest-control',
+  appliance_repair: 'appliance-repair',
+  'appliance-repair': 'appliance-repair',
+  other_home_services: 'other-services',
+  'other-home-services': 'other-services',
+  'other-services': 'other-services',
+};
+
+/**
+ * Maps a directory subcategory ID (underscore style) to the matching
+ * HomeServiceCategory ID (hyphen/singular style) in DEFAULT_HOME_SERVICE_CATEGORIES.
+ */
+export function mapDirectorySubcategoryToHomeServiceCategoryId(subcategoryId?: string | null): string {
+  const key = String(subcategoryId || '').trim().toLowerCase();
+  if (!key) return 'other-services';
+  return DIRECTORY_TO_HOME_SERVICE_CATEGORY_MAP[key] || 'other-services';
+}
+
+const SERVICE_PROFILE_TITLE_MAP: Record<string, string> = {
+  plumbing: 'Plumbing Service Profile',
+  plumber: 'Plumbing Service Profile',
+  electrical: 'Electrical Service Profile',
+  electrician: 'Electrical Service Profile',
+  ac_hvac: 'AC Service Profile',
+  'ac-technician': 'AC Service Profile',
+  'hvac-technician': 'AC & HVAC Service Profile',
+  solar_installation: 'Solar Service Profile',
+  'solar-installation': 'Solar Service Profile',
+  carpentry: 'Carpentry Service Profile',
+  carpenter: 'Carpentry Service Profile',
+  painting: 'Painting Service Profile',
+  painter: 'Painting Service Profile',
+  cleaning: 'Cleaning Service Profile',
+  'home-cleaning': 'Cleaning Service Profile',
+  'deep-cleaning': 'Cleaning Service Profile',
+  pest_control: 'Pest Control Service Profile',
+  'pest-control': 'Pest Control Service Profile',
+  appliance_repair: 'Appliance Repair & Jobs Profile',
+  'appliance-repair': 'Appliance Repair & Jobs Profile',
+  other_home_services: 'Professional Services Profile',
+  'other-services': 'Professional Services Profile',
+  car_mechanics: 'Auto Mechanic & Repair Profile',
+  denting_painting: 'Denting & Painting Profile',
+  auto_electricians: 'Auto Electrician Profile',
+  mobile_repair: 'Mobile Repair & Jobs Profile',
+};
+
+export function getServiceProfileTitle(
+  subcategoryId?: string | null,
+  businessType?: string | null
+): string {
+  const subKey = String(subcategoryId || '').trim().toLowerCase();
+  if (subKey && SERVICE_PROFILE_TITLE_MAP[subKey]) {
+    return SERVICE_PROFILE_TITLE_MAP[subKey];
+  }
+  const typeKey = String(businessType || '').trim().toLowerCase();
+  if (typeKey === 'mobile_repair') return 'Mobile Repair & Jobs Profile';
+  if (typeKey === 'repair_service' || typeKey === 'service_repair') return 'Service & Repair Jobs Profile';
+  if (typeKey === 'home_services') return 'Service Booking Profile';
+  return 'Service Profile';
+}
+
 export function getLifecycleStatusLabel(status: DirectoryLifecycleStatus): string {
   switch (status) {
     case 'draft':

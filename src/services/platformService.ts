@@ -890,7 +890,7 @@ export async function registerNewShop(input: {
 
   const plans = await getSubscriptionPlans();
   const requestedPlan = plans.find((p) => p.id === input.planId) || plans[0] || DEFAULT_SUBSCRIPTION_PLANS[0];
-  const businessType: BusinessType = input.businessType || 'general_store';
+  const businessType: BusinessType = normalizeBusinessType(input.businessType) || 'general_store';
   const industryMeta = getIndustryMeta(businessType);
   const resolvedProvince =
     input.province?.trim() || getPakistanLocation(input.city.trim())?.province || undefined;
@@ -1029,6 +1029,8 @@ export async function registerNewShop(input: {
         slug: cleanSlug,
         name: payload.shopName,
         businessType,
+        mainCategoryId: payload.mainCategoryId,
+        subcategoryId: payload.subcategoryId,
         configurableBusinessLabel: payload.configurableBusinessLabel,
         enabledModules: payload.enabledModules,
         industrySettings: payload.industrySettings,
@@ -3611,7 +3613,7 @@ export async function createShopAsSuperAdmin(input: {
   const payload = {
     shopName: input.shopName.trim(),
     shopSlug: slugCheck.cleanSlug,
-    businessType: input.businessType || 'general_store',
+    businessType: normalizeBusinessType(input.businessType) || 'general_store',
     city: input.city.trim(),
     address: input.address.trim(),
     merchantEmail,
@@ -3710,9 +3712,7 @@ export async function createShopAsSuperAdmin(input: {
   const assignedImmediately = Boolean(assignedUid);
   const ownerDisplayName = payload.ownerName || lookup.displayName || merchantEmail.split('@')[0];
   const ownerPhone = payload.ownerPhone || lookup.phoneNumber || '';
-  const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop', 'milk_shop'].includes(
-    payload.businessType
-  );
+  const isServiceIndustry = getIndustryMeta(payload.businessType).isServiceIndustry || payload.businessType === 'milk_shop';
   const subStatus = isTrialPlan ? 'trial' : 'active';
 
   const newShop = stripUndefined<Shop>({

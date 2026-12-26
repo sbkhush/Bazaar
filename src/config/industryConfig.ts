@@ -532,6 +532,8 @@ const BUSINESS_TYPE_ALIASES: Record<string, BusinessType> = {
   serviceprovider: 'service_provider',
   repair: 'repair_service',
   'repair-service': 'repair_service',
+  service_repair: 'repair_service',
+  'service-repair': 'repair_service',
   'mobile-repair': 'mobile_repair',
   milk: 'milk_shop',
   dairy: 'milk_shop',

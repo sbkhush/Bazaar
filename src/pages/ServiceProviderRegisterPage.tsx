@@ -45,6 +45,7 @@ import {
 import { trackSignUp } from '../utils/analytics';
 import { BillingCycle } from '../types';
 import { BrandLogo } from '../components/common/BrandLogo';
+import { mapDirectorySubcategoryToHomeServiceCategoryId } from '../config/directoryCategories';
 
 export interface ServiceProviderRegisterPageProps {
   embedded?: boolean;
@@ -52,6 +53,8 @@ export interface ServiceProviderRegisterPageProps {
   initialLeadId?: string;
   initialPlanId?: string;
   initialBillingCycle?: BillingCycle;
+  initialMainCategoryId?: string;
+  initialSubcategoryId?: string;
 }
 
 export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPageProps> = ({
@@ -60,6 +63,8 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
   initialLeadId = '',
   initialPlanId,
   initialBillingCycle = 'monthly',
+  initialMainCategoryId,
+  initialSubcategoryId,
 }) => {
   const { currentUser, loginWithGoogle, refreshMemberships, setActiveShopId } = useAuth();
   const navigate = useNavigate();
@@ -80,7 +85,11 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
   const [password, setPassword] = useState('');
 
   const [entityType, setEntityType] = useState<ServiceProviderEntityType>('individual');
-  const [primaryCategoryId, setPrimaryCategoryId] = useState('plumber');
+  const [primaryCategoryId, setPrimaryCategoryId] = useState(() =>
+    initialSubcategoryId
+      ? mapDirectorySubcategoryToHomeServiceCategoryId(initialSubcategoryId)
+      : 'plumber'
+  );
   const [extraCategoryIds, setExtraCategoryIds] = useState<string[]>([]);
   const [province, setProvince] = useState('Punjab');
   const [city, setCity] = useState('Lahore');
@@ -127,6 +136,12 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
       .then((cats) => setCategories(cats))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (initialSubcategoryId) {
+      setPrimaryCategoryId(mapDirectorySubcategoryToHomeServiceCategoryId(initialSubcategoryId));
+    }
+  }, [initialSubcategoryId]);
 
   useEffect(() => {
     if (currentUser) {
@@ -266,6 +281,8 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
         shopName: businessName.trim(),
         shopSlug: cleanSlug,
         businessType: 'home_services',
+        mainCategoryId: initialMainCategoryId || 'home_professional_services',
+        subcategoryId: initialSubcategoryId || primaryCat.id,
         city: city.trim(),
         province,
         address: address.trim() || `${area.trim() || city.trim()}, ${province}`,

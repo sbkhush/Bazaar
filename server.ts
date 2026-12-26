@@ -18,7 +18,7 @@ import {
   wantsMarkdownResponse,
 } from './src/utils/publicMarkdown';
 import { applyStaticSeoHtmlMutations } from './src/utils/seoStaticHtml';
-import type { PlatformSettings, SubscriptionPlan } from './src/types';
+import type { BusinessType, PlatformSettings, SubscriptionPlan } from './src/types';
 import { db } from './src/firebase/config';
 import {
   collection,
@@ -3055,11 +3055,22 @@ Format cleanly in markdown with:
         'service_provider',
         'repair_service',
         'mobile_repair',
+        'home_services',
+        'real_estate',
         'restaurant',
       ]);
-      const businessType = allowedServerBusinessTypes.has(String(body.businessType || ''))
-        ? body.businessType
-        : 'general_store';
+      const rawServerBusinessType = String(body.businessType || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+      const normalizedServerType =
+        rawServerBusinessType === 'service_repair' || rawServerBusinessType === 'repair'
+          ? 'repair_service'
+          : rawServerBusinessType === 'home_service' || rawServerBusinessType === 'homeservices'
+          ? 'home_services'
+          : rawServerBusinessType;
+      const businessType = (allowedServerBusinessTypes.has(normalizedServerType)
+        ? normalizedServerType
+        : 'general_store') as BusinessType;
+      const mainCategoryId = String(body.mainCategoryId || '').trim() || undefined;
+      const subcategoryId = String(body.subcategoryId || '').trim() || undefined;
       const isServiceIndustry = [
         'gym',
         'clinic',
@@ -3069,6 +3080,8 @@ Format cleanly in markdown with:
         'service_provider',
         'repair_service',
         'mobile_repair',
+        'home_services',
+        'real_estate',
       ].includes(businessType);
 
       const newShop = stripUndefined({
@@ -3077,6 +3090,8 @@ Format cleanly in markdown with:
         slug: cleanSlug,
         name: shopName,
         businessType,
+        mainCategoryId,
+        subcategoryId,
         ownerId: verifiedUser.uid,
         ownerUid: verifiedUser.uid,
         merchantUid: verifiedUser.uid,
@@ -3162,6 +3177,8 @@ Format cleanly in markdown with:
         slug: cleanSlug,
         name: shopName,
         businessType,
+        mainCategoryId,
+        subcategoryId,
         logoUrl: '',
         city,
         publicContactPhone: ownerPhone,

@@ -291,6 +291,8 @@ export interface Shop {
   slug: string;
   name: string;
   businessType?: BusinessType;
+  mainCategoryId?: string;
+  subcategoryId?: string;
   configurableBusinessLabel?: string;
   enabledModules?: string[];
   industrySettings?: Record<string, string | number | boolean>;

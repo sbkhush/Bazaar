@@ -751,6 +751,8 @@ export const RegisterShopPage: React.FC = () => {
                 initialLeadId={leadId}
                 initialPlanId={searchParams.get('plan') || undefined}
                 initialBillingCycle={billingCycle}
+                initialMainCategoryId={selectedMainCategoryId}
+                initialSubcategoryId={selectedSubcategoryId}
               />
             </div>
           )}

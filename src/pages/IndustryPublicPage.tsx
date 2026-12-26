@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import {
   CalendarCheck,
   Car,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useTenant } from '../context/TenantContext';
 import { getIndustryGroup, getIndustryMeta } from '../config/industryConfig';
+import { getServiceProfileTitle } from '../config/directoryCategories';
 import { getStorefrontTheme, resolveThemeColors } from '../config/storefrontThemes';
 import { getAccessibleContrastText } from '../utils/storefrontHero';
 import {
@@ -301,6 +303,10 @@ export const IndustryPublicPage: React.FC = () => {
       ? 'w-full px-3.5 py-2.5 bg-[#141210] border border-stone-700 rounded-xl text-white placeholder-stone-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500'
       : 'w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-slate-400';
 
+  if (industryGroup === 'home_services' && (shop?.slug || shopId)) {
+    return <Navigate to={`/service-provider/${shop?.slug || shopId}`} replace />;
+  }
+
   if (loading) {
     return (
       <div className={`py-24 flex justify-center items-center gap-2 text-xs ${theme.mutedTextClass}`}>
@@ -343,7 +349,8 @@ export const IndustryPublicPage: React.FC = () => {
                   }
             }
           >
-            <HeroIcon className="w-3.5 h-3.5" /> {meta.label}
+            <HeroIcon className="w-3.5 h-3.5" />{' '}
+            {isService ? getServiceProfileTitle(shop?.subcategoryId, businessType) : meta.label}
           </div>
 
           <h1

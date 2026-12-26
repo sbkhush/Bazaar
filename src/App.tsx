@@ -499,6 +499,15 @@ const StorefrontIndexPage: React.FC = () => {
   if (group === 'milk_shop') {
     return <MilkPublicHomePage />;
   }
+  if (group === 'home_services' && shop?.slug) {
+    return <Navigate to={`/service-provider/${shop.slug}`} replace />;
+  }
+  if (group === 'restaurant' && shop?.slug) {
+    return <Navigate to={`/r/${shop.slug}/menu`} replace />;
+  }
+  if (group === 'real_estate' && shop?.slug) {
+    return <Navigate to={`/agency/${shop.slug}`} replace />;
+  }
   if (getIndustryMeta(shop?.businessType).isServiceIndustry) {
     return <IndustryPublicPage />;
   }

@@ -99,8 +99,31 @@ const ALLOWED_BUSINESS_TYPES = new Set([
   'service_provider',
   'repair_service',
   'mobile_repair',
+  'home_services',
+  'real_estate',
   'restaurant',
 ]);
+
+function normalizeServerBusinessType(raw: unknown): string {
+  const cleaned = String(raw || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (ALLOWED_BUSINESS_TYPES.has(cleaned)) return cleaned;
+  const aliases: Record<string, string> = {
+    service_repair: 'repair_service',
+    repair: 'repair_service',
+    home_service: 'home_services',
+    homeservices: 'home_services',
+    serviceprovider: 'service_provider',
+    realestate: 'real_estate',
+    property: 'real_estate',
+    property_dealer: 'real_estate',
+    barber: 'barber_shop',
+    salon: 'barber_shop',
+    car_wash: 'carwash',
+    dairy: 'milk_shop',
+    milk: 'milk_shop',
+  };
+  return aliases[cleaned] || 'general_store';
+}
 
 function getDefaultCategoriesForBusinessTypeServer(businessType: string) {
   switch (businessType) {
@@ -161,6 +184,8 @@ function getDefaultCategoriesForBusinessTypeServer(businessType: string) {
     case 'service_provider':
     case 'repair_service':
     case 'mobile_repair':
+    case 'home_services':
+    case 'real_estate':
     case 'restaurant':
       return [];
     case 'other_retail':
@@ -217,12 +242,28 @@ function toCleanShopPublic(
     slug: resolveCleanSlug(shopId, shopData.slug || existingPublic?.slug),
     name: String(shopData.name || existingPublic?.name || shopId).trim() || shopId,
     businessType: shopData.businessType ?? existingPublic?.businessType,
+    mainCategoryId: shopData.mainCategoryId ?? existingPublic?.mainCategoryId,
+    subcategoryId: shopData.subcategoryId ?? existingPublic?.subcategoryId,
+    directoryStatus: shopData.directoryStatus ?? existingPublic?.directoryStatus,
+    isVerified: shopData.isVerified ?? existingPublic?.isVerified,
+    isFeatured: shopData.isFeatured ?? existingPublic?.isFeatured,
+    featuredStartAt: shopData.featuredStartAt ?? existingPublic?.featuredStartAt,
+    featuredEndAt: shopData.featuredEndAt ?? existingPublic?.featuredEndAt,
     logoUrl: shopData.logoUrl ?? existingPublic?.logoUrl ?? '',
+    coverImageUrl: shopData.coverImageUrl ?? existingPublic?.coverImageUrl,
+    shortDescription: shopData.shortDescription ?? existingPublic?.shortDescription,
     city: shopData.city ?? existingPublic?.city ?? '',
+    area: shopData.area ?? existingPublic?.area,
+    district: shopData.district ?? existingPublic?.district,
+    province: shopData.province ?? existingPublic?.province,
     publicContactPhone: shopData.publicContactPhone ?? existingPublic?.publicContactPhone,
     publicSupportEmail: shopData.publicSupportEmail ?? existingPublic?.publicSupportEmail,
     storefrontAddress: shopData.storefrontAddress ?? existingPublic?.storefrontAddress ?? shopData.address,
     businessHours: shopData.businessHours ?? existingPublic?.businessHours,
+    hasProducts: shopData.hasProducts ?? existingPublic?.hasProducts,
+    hasMenu: shopData.hasMenu ?? existingPublic?.hasMenu,
+    hasServices: shopData.hasServices ?? existingPublic?.hasServices,
+    hasProperties: shopData.hasProperties ?? existingPublic?.hasProperties,
     seoTitle: shopData.seoTitle ?? existingPublic?.seoTitle,
     seoDescription: shopData.seoDescription ?? existingPublic?.seoDescription,
     ogImageUrl: shopData.ogImageUrl ?? existingPublic?.ogImageUrl,
@@ -868,9 +909,9 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
   const ownerPhone = String(data.ownerPhone || '').trim();
   const city = String(data.city || '').trim();
   const address = String(data.address || '').trim();
-  const businessType = ALLOWED_BUSINESS_TYPES.has(String(data.businessType || ''))
-    ? String(data.businessType)
-    : 'general_store';
+  const businessType = normalizeServerBusinessType(data.businessType);
+  const mainCategoryId = String(data.mainCategoryId || '').trim() || undefined;
+  const subcategoryId = String(data.subcategoryId || '').trim() || undefined;
   const isServiceIndustry = [
     'gym',
     'clinic',
@@ -880,6 +921,8 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
     'service_provider',
     'repair_service',
     'mobile_repair',
+    'home_services',
+    'real_estate',
   ].includes(businessType);
 
   const normalizedCnic = normalizeCnicServer(data.cnic);
@@ -995,12 +1038,14 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
           isTrialUsed: cnicTrialUsed || ownerAlreadyUsedTrial,
         };
 
-    const shopDoc = {
+    const shopDoc = stripUndefinedFields({
       id: shopId,
       shopId,
       slug: cleanSlug,
       name: shopName,
       businessType,
+      mainCategoryId,
+      subcategoryId,
       ownerId: uid,
       ownerUid: uid,
       merchantUid: uid,
@@ -1051,7 +1096,7 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
       activatedAt: nowIso,
       createdAt: nowIso,
       updatedAt: nowIso,
-    };
+    });
 
     tx.set(cnicRef, stripUndefinedFields({
       hmacKey,
@@ -1293,10 +1338,21 @@ export const createShopAndAssignMerchantAdmin = onCall(
     const ownerPhone = String(data.ownerPhone || '').trim();
     const city = String(data.city || 'Lahore').trim();
     const address = String(data.address || '').trim();
-    const businessType = ALLOWED_BUSINESS_TYPES.has(String(data.businessType || ''))
-      ? String(data.businessType)
-      : 'general_store';
-    const isServiceIndustry = ['gym', 'clinic', 'carwash', 'car_dealer', 'barber_shop'].includes(businessType);
+    const businessType = normalizeServerBusinessType(data.businessType);
+    const mainCategoryId = String(data.mainCategoryId || '').trim() || undefined;
+    const subcategoryId = String(data.subcategoryId || '').trim() || undefined;
+    const isServiceIndustry = [
+      'gym',
+      'clinic',
+      'carwash',
+      'car_dealer',
+      'barber_shop',
+      'service_provider',
+      'repair_service',
+      'mobile_repair',
+      'home_services',
+      'real_estate',
+    ].includes(businessType);
     const requestedPlanId = String(data.planId || 'free-trial').trim();
     const trialDaysOverride = Number(data.trialDays || 14);
     const explicitTargetUid = String(data.targetUid || '').trim();
@@ -1404,6 +1460,8 @@ export const createShopAndAssignMerchantAdmin = onCall(
         slug: cleanSlug,
         name: shopName,
         businessType,
+        mainCategoryId,
+        subcategoryId,
         ownerId: resolvedUid || '',
         ownerUid: resolvedUid || '',
         merchantUid: resolvedUid || '',
