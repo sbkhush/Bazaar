@@ -17,6 +17,7 @@ import {
 import { auth, db } from '../firebase/config';
 import { OperationType, handleFirestoreError } from '../firebase/errorHandler';
 import { ApiClientError, apiFetch } from '../utils/apiClient';
+import { cleanFirestoreData } from '../utils/firestoreSanitizer';
 import { getAllShopsAdmin } from './platformService';
 import { uploadRestaurantPaymentReceipt } from './storageService';
 import {
@@ -68,17 +69,7 @@ import type {
 } from '../types/restaurant';
 
 export function stripUndefinedDeep<T>(value: T): T {
-  if (Array.isArray(value)) {
-    return value.map((v) => stripUndefinedDeep(v)) as unknown as T;
-  }
-  if (value !== null && typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (v !== undefined) out[k] = stripUndefinedDeep(v);
-    }
-    return out as T;
-  }
-  return value;
+  return cleanFirestoreData(value);
 }
 
 export function generateSecureQrToken(byteLength = 24): string {

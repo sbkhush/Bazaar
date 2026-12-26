@@ -13,6 +13,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
+import { cleanFirestoreData } from '../utils/firestoreSanitizer';
 import { getShopPublicBySlug } from './platformService';
 import {
   PublicRealEstateProperty,
@@ -101,11 +102,7 @@ export function calculateDealCommission(
 }
 
 function stripUndefined<T extends Record<string, any>>(obj: T): T {
-  const out: Record<string, any> = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined) out[k] = v;
-  }
-  return out as T;
+  return cleanFirestoreData(obj);
 }
 
 function propertiesCol(shopId: string) {

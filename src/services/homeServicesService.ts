@@ -17,6 +17,7 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db, auth } from '../firebase/config';
+import { cleanFirestoreData } from '../utils/firestoreSanitizer';
 import {
   logFirebasePermissionDiagnostic,
   OperationType,
@@ -65,16 +66,7 @@ import {
 import { uploadHomeServiceProof } from './storageService';
 
 function stripUndefined<T extends Record<string, any>>(obj: T): T {
-  const out: Record<string, any> = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (v === undefined) continue;
-    if (v && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Date)) {
-      out[k] = stripUndefined(v);
-    } else {
-      out[k] = v;
-    }
-  }
-  return out as T;
+  return cleanFirestoreData(obj);
 }
 
 export async function sha256Hex(input: string): Promise<string> {

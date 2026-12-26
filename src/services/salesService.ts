@@ -17,6 +17,7 @@ import { deleteApp, getApp, getApps, initializeApp } from 'firebase/app';
 import { createUserWithEmailAndPassword, getAuth, sendPasswordResetEmail } from 'firebase/auth';
 import app, { auth, db } from '../firebase/config';
 import { handleFirestoreError, OperationType } from '../firebase/errorHandler';
+import { cleanFirestoreData } from '../utils/firestoreSanitizer';
 import { getIndustryMeta, isKnownBusinessType } from '../config/industryConfig';
 import { getPakistanLocation } from '../data/locations';
 import {
@@ -124,17 +125,7 @@ export const ALL_ACTIVITY_TYPES: SalesActivity['activityType'][] = [
 ];
 
 function stripUndef<T>(obj: T): T {
-  if (Array.isArray(obj)) {
-    return obj.map((item) => stripUndef(item)) as unknown as T;
-  }
-  if (obj !== null && typeof obj === 'object') {
-    const out: Record<string, any> = {};
-    for (const [k, v] of Object.entries(obj as Record<string, any>)) {
-      if (v !== undefined) out[k] = stripUndef(v);
-    }
-    return out as T;
-  }
-  return obj;
+  return cleanFirestoreData(obj);
 }
 
 export function normalizePhoneForMatch(raw?: string): string {
@@ -1106,7 +1097,12 @@ export async function updateSalesLead(leadId: string, patch: Partial<SalesLead>)
       cleanPatch.normalizedPhone = normalizePhoneForMatch(patch.phone);
     }
     if (patch.email !== undefined) {
-      cleanPatch.normalizedEmail = patch.email.trim().toLowerCase() || undefined;
+      const normalized = patch.email.trim().toLowerCase();
+      if (normalized) {
+        cleanPatch.normalizedEmail = normalized;
+      } else {
+        delete cleanPatch.normalizedEmail;
+      }
     }
     delete (cleanPatch as any).id;
 

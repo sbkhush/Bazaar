@@ -23,6 +23,7 @@ import {
   resolveDirectoryCategory,
 } from '../config/directoryCategories';
 import { FEATURE_FLAGS } from '../config/featureFlags';
+import { cleanFirestoreData, optionalTrimmedString } from '../utils/firestoreSanitizer';
 import type { ShopPublic } from '../types';
 import type { HomeServiceProviderPublic } from '../types/homeServices';
 import type {
@@ -601,17 +602,19 @@ export async function submitDirectoryReport(input: {
     throw new Error('Please describe the issue (at least 5 characters).');
   }
   const id = `dr_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const record: DirectoryReportRecord = {
+  const reporterName = optionalTrimmedString(input.reporterName, 80);
+  const reporterContact = optionalTrimmedString(input.reporterContact, 100);
+  const record: DirectoryReportRecord = cleanFirestoreData({
     id,
     shopId: String(input.shopId).trim(),
     businessName: String(input.businessName || '').trim().slice(0, 120),
     businessSlug: String(input.businessSlug || '').trim().slice(0, 80),
     reason: cleanReason,
-    reporterName: String(input.reporterName || '').trim().slice(0, 80) || undefined,
-    reporterContact: String(input.reporterContact || '').trim().slice(0, 100) || undefined,
+    ...(reporterName ? { reporterName } : {}),
+    ...(reporterContact ? { reporterContact } : {}),
     status: 'open',
     createdAt: new Date().toISOString(),
-  };
+  });
   await setDoc(doc(db, 'directoryReports', id), record);
   return id;
 }
@@ -629,11 +632,14 @@ async function writeDirectoryAuditLog(
   entry: Omit<DirectoryAuditLogRecord, 'id' | 'createdAt'>
 ): Promise<void> {
   const id = `dal_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const payload: DirectoryAuditLogRecord = {
-    ...entry,
+  const trimmedNote = optionalTrimmedString(entry.note);
+  const { note: _rawNote, ...restEntry } = entry;
+  const payload: DirectoryAuditLogRecord = cleanFirestoreData({
+    ...restEntry,
     id,
+    ...(trimmedNote ? { note: trimmedNote } : {}),
     createdAt: new Date().toISOString(),
-  };
+  });
   await setDoc(doc(db, 'directoryAuditLogs', id), payload);
 }
 
@@ -685,7 +691,7 @@ export async function adminUpdateListingLifecycle(params: {
       updatedAt: now,
     };
     if (typeof isVerified === 'boolean') pubPatch.isVerified = isVerified;
-    batch.update(doc(db, 'shops_public', listing.shopId), pubPatch);
+    batch.update(doc(db, 'shops_public', listing.shopId), cleanFirestoreData(pubPatch));
   }
 
   if (listing.source === 'serviceProviders' || listing.source === 'merged') {
@@ -703,7 +709,7 @@ export async function adminUpdateListingLifecycle(params: {
       updatedAt: now,
     };
     if (typeof isVerified === 'boolean') spPatch.isVerified = isVerified;
-    batch.update(doc(db, 'serviceProviders', listing.shopId), spPatch);
+    batch.update(doc(db, 'serviceProviders', listing.shopId), cleanFirestoreData(spPatch));
   }
 
   await batch.commit();
@@ -719,6 +725,7 @@ export async function adminUpdateListingLifecycle(params: {
     pending_review: 'update_category_mapping',
   };
 
+  const trimmedNote = optionalTrimmedString(note);
   await writeDirectoryAuditLog({
     action: actionMap[nextStatus],
     targetType: 'listing',
@@ -736,7 +743,7 @@ export async function adminUpdateListingLifecycle(params: {
       shopStatus: nextShopStatus,
       isVerified: typeof isVerified === 'boolean' ? isVerified : listing.isVerified,
     },
-    note: note?.trim() || undefined,
+    ...(trimmedNote ? { note: trimmedNote } : {}),
   });
 }
 
@@ -762,14 +769,16 @@ export async function adminUpdateListingFeatured(params: {
   };
 
   const batch = writeBatch(db);
+  const cleanPatch = cleanFirestoreData(patch);
   if (listing.source === 'shops_public' || listing.source === 'merged') {
-    batch.update(doc(db, 'shops_public', listing.shopId), patch);
+    batch.update(doc(db, 'shops_public', listing.shopId), cleanPatch);
   }
   if (listing.source === 'serviceProviders' || listing.source === 'merged') {
-    batch.update(doc(db, 'serviceProviders', listing.shopId), patch);
+    batch.update(doc(db, 'serviceProviders', listing.shopId), cleanPatch);
   }
   await batch.commit();
 
+  const trimmedNote = optionalTrimmedString(note);
   await writeDirectoryAuditLog({
     action: isFeatured ? (listing.isFeatured ? 'update_featured_schedule' : 'set_featured') : 'remove_featured',
     targetType: 'listing',
@@ -784,8 +793,8 @@ export async function adminUpdateListingFeatured(params: {
       featuredPriority: listing.featuredPriority,
       featuredSections: listing.featuredSections,
     },
-    newValue: patch,
-    note: note?.trim() || undefined,
+    newValue: cleanPatch,
+    ...(trimmedNote ? { note: trimmedNote } : {}),
   });
 }
 
@@ -797,11 +806,11 @@ export async function adminUpdateListingCategory(params: {
 }): Promise<void> {
   const { listing, mainCategoryId, subcategoryId, actor } = params;
   const now = new Date().toISOString();
-  const patch = {
+  const patch = cleanFirestoreData({
     mainCategoryId,
     subcategoryId: subcategoryId || null,
     updatedAt: now,
-  };
+  });
   const batch = writeBatch(db);
   if (listing.source === 'shops_public' || listing.source === 'merged') {
     batch.update(doc(db, 'shops_public', listing.shopId), patch);
@@ -826,11 +835,11 @@ export async function adminSaveDirectoryCategory(
   isNew = false
 ): Promise<void> {
   const now = new Date().toISOString();
-  const payload: DirectoryCategoryConfig = {
+  const payload: DirectoryCategoryConfig = cleanFirestoreData({
     ...category,
     updatedAt: now,
     updatedBy: actor.email,
-  };
+  });
   await setDoc(doc(db, 'directoryCategories', category.id), payload, { merge: true });
   await writeDirectoryAuditLog({
     action: isNew ? 'create_category' : 'update_category',
@@ -868,23 +877,23 @@ export async function adminMergeDirectoryCategories(params: {
   const batch = writeBatch(db);
   batch.set(
     doc(db, 'directoryCategories', targetCategory.id),
-    {
+    cleanFirestoreData({
       ...targetCategory,
       subcategories: mergedSubs,
       updatedAt: now,
       updatedBy: actor.email,
-    },
+    }),
     { merge: true }
   );
   batch.set(
     doc(db, 'directoryCategories', sourceCategory.id),
-    {
+    cleanFirestoreData({
       ...sourceCategory,
       isActive: false,
       mergedIntoId: targetCategory.id,
       updatedAt: now,
       updatedBy: actor.email,
-    },
+    }),
     { merge: true }
   );
   await batch.commit();
@@ -928,12 +937,16 @@ export async function adminReviewDirectoryReport(params: {
   actor: AdminActor;
 }): Promise<void> {
   const now = new Date().toISOString();
-  await updateDoc(doc(db, 'directoryReports', params.report.id), {
-    status: params.nextStatus,
-    adminNote: params.adminNote?.trim() || '',
-    updatedAt: now,
-    reviewedBy: params.actor.email,
-  });
+  const trimmedNote = optionalTrimmedString(params.adminNote);
+  await updateDoc(
+    doc(db, 'directoryReports', params.report.id),
+    cleanFirestoreData({
+      status: params.nextStatus,
+      adminNote: trimmedNote || '',
+      updatedAt: now,
+      reviewedBy: params.actor.email,
+    })
+  );
   await writeDirectoryAuditLog({
     action: 'review_report',
     targetType: 'report',
@@ -943,7 +956,7 @@ export async function adminReviewDirectoryReport(params: {
     actorEmail: params.actor.email,
     previousValue: { status: params.report.status },
     newValue: { status: params.nextStatus },
-    note: params.adminNote?.trim() || undefined,
+    ...(trimmedNote ? { note: trimmedNote } : {}),
   });
 }
 
