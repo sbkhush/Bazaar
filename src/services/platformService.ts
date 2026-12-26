@@ -81,7 +81,11 @@ import {
   getIndustryMeta,
   normalizeBusinessType,
 } from '../config/industryConfig';
-import { handleFirestoreError, OperationType } from '../firebase/errorHandler';
+import {
+  handleFirestoreError,
+  logFirebasePermissionDiagnostic,
+  OperationType,
+} from '../firebase/errorHandler';
 import { normalizeAndValidateSocialLinks, normalizeOptionalHttpUrl } from '../utils/socialLinks';
 import {
   recordReferralAttribution,
@@ -1141,11 +1145,26 @@ export async function registerNewShop(input: {
       try {
         await batch1.commit();
       } catch (batchErr: any) {
+        const diag = logFirebasePermissionDiagnostic({
+          error: batchErr,
+          collectionPath: `shops/${shopId}, shop_slugs/${cleanSlug}, cnic_registry/[redacted]`,
+          operationType: OperationType.CREATE,
+          step: 'tier3_batch1_cnic_slug_shop',
+          uid: input.ownerId,
+          businessId: shopId,
+          businessType,
+        });
         const bCode = String(batchErr?.code || '').toLowerCase();
         const bMsg = String(batchErr?.message || '').toLowerCase();
+        if (bCode.includes('already-exists')) {
+          const existingSlug = await getDoc(doc(db, 'shop_slugs', cleanSlug)).catch(() => null);
+          if (existingSlug?.exists()) {
+            throw new Error('This shop URL slug is already taken.');
+          }
+          throw new Error(DUPLICATE_CNIC_ERROR_MESSAGE);
+        }
         if (
           bCode.includes('permission-denied') ||
-          bCode.includes('already-exists') ||
           bMsg.includes('permission') ||
           bMsg.includes('insufficient permissions')
         ) {
@@ -1153,7 +1172,9 @@ export async function registerNewShop(input: {
           if (existingSlug?.exists()) {
             throw new Error('This shop URL slug is already taken.');
           }
-          throw new Error(DUPLICATE_CNIC_ERROR_MESSAGE);
+          throw new Error(
+            `Business registration was blocked by Firestore security rules [step: ${diag.step}, code: ${diag.errorCode}]. If this CNIC is already registered, sign in to your existing business account; otherwise check deployed Firestore rules and retry.`
+          );
         }
         throw batchErr;
       }
@@ -1303,9 +1324,33 @@ export async function registerNewShop(input: {
 
       try {
         await commitStep2();
-      } catch {
+      } catch (firstB2Err: any) {
+        logFirebasePermissionDiagnostic({
+          error: firstB2Err,
+          collectionPath: `shops_public/${shopId}, shops/${shopId}/staff/${input.ownerId}, users/${input.ownerId}/shopMemberships/${shopId}, shopMembers/${shopId}_${input.ownerId}, shops/${shopId}/settings/{public,private}, platform_activity_logs`,
+          operationType: OperationType.WRITE,
+          step: 'tier3_batch2_projection_rbac_settings_attempt1',
+          uid: input.ownerId,
+          businessId: shopId,
+          businessType,
+        });
         // Retry Step 2 once in case Firestore propagation lags slightly after Step 1
-        await commitStep2();
+        try {
+          await commitStep2();
+        } catch (b2Err: any) {
+          const diag = logFirebasePermissionDiagnostic({
+            error: b2Err,
+            collectionPath: `shops_public/${shopId}, shops/${shopId}/staff/${input.ownerId}, users/${input.ownerId}/shopMemberships/${shopId}, shopMembers/${shopId}_${input.ownerId}, shops/${shopId}/settings/{public,private}, platform_activity_logs`,
+            operationType: OperationType.WRITE,
+            step: 'tier3_batch2_projection_rbac_settings',
+            uid: input.ownerId,
+            businessId: shopId,
+            businessType,
+          });
+          throw new Error(
+            `Business profile setup failed due to Firestore permissions or write validation [step: ${diag.step}, code: ${diag.errorCode}].`
+          );
+        }
       }
 
       registeredShop = newShop;
@@ -1313,14 +1358,24 @@ export async function registerNewShop(input: {
       const msg = String(fallbackErr?.message || '');
       if (
         msg === DUPLICATE_CNIC_ERROR_MESSAGE ||
+        msg.includes('[step:') ||
         msg.toLowerCase().includes('slug') ||
         msg.toLowerCase().includes('already taken') ||
         msg.toLowerCase().includes('already associated')
       ) {
         throw fallbackErr;
       }
+      const diag = logFirebasePermissionDiagnostic({
+        error: fallbackErr,
+        collectionPath: `shops/${slugCheck.cleanSlug}`,
+        operationType: OperationType.WRITE,
+        step: 'tier3_registration_fallback',
+        uid: input.ownerId,
+        businessId: slugCheck.cleanSlug,
+        businessType,
+      });
       throw new Error(
-        'Shop registration verification service is temporarily unreachable. Please try again or contact SB Khush Support.'
+        `Shop registration failed [step: ${diag.step}, code: ${diag.errorCode}]. Please try again or contact SB Khush Support.`
       );
     }
   }

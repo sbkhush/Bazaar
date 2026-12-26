@@ -17,6 +17,10 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { db, auth } from '../firebase/config';
+import {
+  logFirebasePermissionDiagnostic,
+  OperationType,
+} from '../firebase/errorHandler';
 import type {
   HomeServiceAdminConfig,
   HomeServiceAreaEntry,
@@ -558,9 +562,21 @@ export async function saveHomeServiceSettings(
     },
     updatedAt: now,
   };
-  await setDoc(doc(db, 'shops', shopId, 'serviceSettings', 'general'), stripUndefined(merged), {
-    merge: true,
-  });
+  try {
+    await setDoc(doc(db, 'shops', shopId, 'serviceSettings', 'general'), stripUndefined(merged), {
+      merge: true,
+    });
+  } catch (err) {
+    logFirebasePermissionDiagnostic({
+      error: err,
+      collectionPath: `shops/${shopId}/serviceSettings/general`,
+      operationType: OperationType.WRITE,
+      step: 'save_service_settings',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
+    throw err;
+  }
 
   // Mirror customer-facing manual transfer accounts (explicitly enabled by provider) to public storefront settings
   const activeAccounts = getActiveServicePaymentAccounts(merged.manualPaymentAccounts);
@@ -579,7 +595,16 @@ export async function saveHomeServiceSettings(
       updatedAt: now,
     }),
     { merge: true }
-  ).catch(() => {});
+  ).catch((err) => {
+    logFirebasePermissionDiagnostic({
+      error: err,
+      collectionPath: `shops/${shopId}/settings/public`,
+      operationType: OperationType.WRITE,
+      step: 'mirror_service_payment_settings',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
+  });
 
   // Sync non-restricted display fields to serviceProviders if profile exists
   try {
@@ -600,7 +625,14 @@ export async function saveHomeServiceSettings(
       );
     }
   } catch (err) {
-    console.warn('[homeServices] sync settings to provider skipped:', err);
+    logFirebasePermissionDiagnostic({
+      error: err,
+      collectionPath: `serviceProviders/${shopId}`,
+      operationType: OperationType.UPDATE,
+      step: 'sync_service_settings_to_provider',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
   }
   return merged;
 }
@@ -622,13 +654,28 @@ export async function createOrUpdateServiceProviderProfile(
   > & {
     verificationStatus?: ServiceProviderVerificationStatus;
   },
-  isInitialCreate = false
+  _isInitialCreate = false
 ): Promise<HomeServiceProviderPublic> {
   const now = new Date().toISOString();
   const ref = doc(db, 'serviceProviders', shopId);
-  const existingSnap = await getDoc(ref).catch(() => null);
+  let existingSnap;
+  try {
+    existingSnap = await getDoc(ref);
+  } catch (err) {
+    logFirebasePermissionDiagnostic({
+      error: err,
+      collectionPath: `serviceProviders/${shopId}`,
+      operationType: OperationType.GET,
+      step: 'read_existing_service_provider',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
+    throw err;
+  }
 
-  if (!existingSnap || !existingSnap.exists() || isInitialCreate) {
+  // Only run initial create payload when the document truly does not exist.
+  // Retrying with setDoc on an existing (or approved) profile would hit immutable verificationStatus/isFeatured rules.
+  if (!existingSnap.exists()) {
     const payload: HomeServiceProviderPublic = {
       id: shopId,
       shopId,
@@ -670,7 +717,19 @@ export async function createOrUpdateServiceProviderProfile(
       createdAt: now,
       updatedAt: now,
     };
-    await setDoc(ref, stripUndefined(payload));
+    try {
+      await setDoc(ref, stripUndefined(payload));
+    } catch (err) {
+      logFirebasePermissionDiagnostic({
+        error: err,
+        collectionPath: `serviceProviders/${shopId}`,
+        operationType: OperationType.CREATE,
+        step: 'create_service_provider',
+        businessId: shopId,
+        businessType: 'home_services',
+      });
+      throw err;
+    }
     return payload;
   }
 
@@ -702,11 +761,30 @@ export async function createOrUpdateServiceProviderProfile(
     branding: input.branding || prev.branding,
     updatedAt: now,
   });
-  await updateDoc(ref, updatePayload);
+  try {
+    await updateDoc(ref, updatePayload);
+  } catch (err) {
+    logFirebasePermissionDiagnostic({
+      error: err,
+      collectionPath: `serviceProviders/${shopId}`,
+      operationType: OperationType.UPDATE,
+      step: 'update_service_provider',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
+    throw err;
+  }
   const updated: HomeServiceProviderPublic = { ...prev, ...updatePayload, id: shopId, shopId };
-  await syncAllProviderServiceListings(shopId, updated).catch((e) =>
-    console.warn('[homeServices] listing resync note:', e)
-  );
+  await syncAllProviderServiceListings(shopId, updated).catch((e) => {
+    logFirebasePermissionDiagnostic({
+      error: e,
+      collectionPath: `serviceListings/${shopId}_*`,
+      operationType: OperationType.WRITE,
+      step: 'resync_provider_service_listings',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
+  });
   return updated;
 }
 
@@ -746,7 +824,19 @@ async function syncSingleServiceListing(
     isActive: service.isActive,
     updatedAt: new Date().toISOString(),
   };
-  await setDoc(doc(db, 'serviceListings', listingId), stripUndefined(listing), { merge: true });
+  try {
+    await setDoc(doc(db, 'serviceListings', listingId), stripUndefined(listing), { merge: true });
+  } catch (err) {
+    logFirebasePermissionDiagnostic({
+      error: err,
+      collectionPath: `serviceListings/${listingId}`,
+      operationType: OperationType.WRITE,
+      step: 'sync_single_service_listing',
+      businessId: service.shopId,
+      businessType: 'home_services',
+    });
+    throw err;
+  }
 }
 
 export async function syncAllProviderServiceListings(
@@ -800,7 +890,19 @@ export async function syncAllProviderServiceListings(
       { merge: true }
     );
   }
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (err) {
+    logFirebasePermissionDiagnostic({
+      error: err,
+      collectionPath: `serviceListings/${shopId}_*`,
+      operationType: OperationType.WRITE,
+      step: 'sync_all_service_listings',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
+    throw err;
+  }
 
   await updateDoc(
     doc(db, 'serviceProviders', shopId),
@@ -809,7 +911,16 @@ export async function syncAllProviderServiceListings(
       minPrice,
       updatedAt: now,
     })
-  ).catch(() => {});
+  ).catch((err) => {
+    logFirebasePermissionDiagnostic({
+      error: err,
+      collectionPath: `serviceProviders/${shopId}`,
+      operationType: OperationType.UPDATE,
+      step: 'update_provider_service_counts',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
+  });
 }
 
 // ============================================================================
@@ -870,11 +981,30 @@ export async function saveProviderService(
     createdAt: input.createdAt || now,
     updatedAt: now,
   };
-  await setDoc(doc(db, 'shops', shopId, 'services', id), stripUndefined(payload), { merge: true });
+  try {
+    await setDoc(doc(db, 'shops', shopId, 'services', id), stripUndefined(payload), { merge: true });
+  } catch (err) {
+    logFirebasePermissionDiagnostic({
+      error: err,
+      collectionPath: `shops/${shopId}/services/${id}`,
+      operationType: OperationType.WRITE,
+      step: 'save_provider_service',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
+    throw err;
+  }
   const provider = await getServiceProviderById(shopId).catch(() => null);
-  await syncSingleServiceListing(payload, provider).catch((e) =>
-    console.warn('[homeServices] sync listing error:', e)
-  );
+  await syncSingleServiceListing(payload, provider).catch((e) => {
+    logFirebasePermissionDiagnostic({
+      error: e,
+      collectionPath: `serviceListings/${shopId}_${id}`,
+      operationType: OperationType.WRITE,
+      step: 'sync_listing_after_service_save',
+      businessId: shopId,
+      businessType: 'home_services',
+    });
+  });
   if (provider) {
     const all = await listProviderServices(shopId, true).catch(() => []);
     const active = all.filter((s) => s.isActive);
@@ -886,7 +1016,16 @@ export async function saveProviderService(
         minPrice: priced.length ? Math.min(...priced.map((s) => s.price)) : undefined,
         updatedAt: now,
       })
-    ).catch(() => {});
+    ).catch((err) => {
+      logFirebasePermissionDiagnostic({
+        error: err,
+        collectionPath: `serviceProviders/${shopId}`,
+        operationType: OperationType.UPDATE,
+        step: 'update_provider_counts_after_service_save',
+        businessId: shopId,
+        businessType: 'home_services',
+      });
+    });
   }
   return payload;
 }

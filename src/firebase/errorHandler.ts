@@ -133,3 +133,45 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
+
+export interface FirebasePermissionDiagnostic {
+  collectionPath: string;
+  operationType: OperationType;
+  uid: string | null;
+  businessId?: string | null;
+  businessType?: string | null;
+  errorCode: string;
+  step: string;
+  message: string;
+  timestamp: string;
+}
+
+/**
+ * Logs structured, PII-free Firebase diagnostics for permission/rule debugging.
+ * Never logs passwords, CNIC numbers, auth tokens, or private customer fields.
+ */
+export function logFirebasePermissionDiagnostic(params: {
+  error: unknown;
+  collectionPath: string;
+  operationType: OperationType;
+  step: string;
+  uid?: string | null;
+  businessId?: string | null;
+  businessType?: string | null;
+}): FirebasePermissionDiagnostic {
+  const errObj = params.error as { code?: string; message?: string } | null | undefined;
+  const diagnostic: FirebasePermissionDiagnostic = {
+    collectionPath: sanitizeSensitiveErrorText(params.collectionPath),
+    operationType: params.operationType,
+    uid: params.uid ?? auth.currentUser?.uid ?? null,
+    businessId: params.businessId ?? null,
+    businessType: params.businessType ?? null,
+    errorCode: String(errObj?.code || 'unknown'),
+    step: params.step,
+    message: sanitizeSensitiveErrorText(errObj?.message || params.error || 'Unknown Firebase error'),
+    timestamp: new Date().toISOString(),
+  };
+  console.error('[SB Khush Firebase Diagnostic]', JSON.stringify(diagnostic));
+  return diagnostic;
+}
+

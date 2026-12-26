@@ -435,9 +435,15 @@ export async function listDirectoryCategories(
   includeInactive = false
 ): Promise<DirectoryCategoryConfig[]> {
   try {
-    const snap = await getDocs(
-      query(collection(db, 'directoryCategories'), orderBy('order', 'asc'), limit(50))
-    );
+    const q = includeInactive
+      ? query(collection(db, 'directoryCategories'), orderBy('order', 'asc'), limit(50))
+      : query(
+          collection(db, 'directoryCategories'),
+          where('isActive', '==', true),
+          orderBy('order', 'asc'),
+          limit(50)
+        );
+    const snap = await getDocs(q);
     if (snap.empty) {
       return includeInactive
         ? DEFAULT_DIRECTORY_CATEGORIES
@@ -448,7 +454,8 @@ export async function listDirectoryCategories(
       id: d.id,
     }));
     return includeInactive ? rows : rows.filter((c) => c.isActive && !c.mergedIntoId);
-  } catch {
+  } catch (err) {
+    console.warn('[Directory] directoryCategories query warning:', (err as { code?: string })?.code || err);
     return includeInactive
       ? DEFAULT_DIRECTORY_CATEGORIES
       : DEFAULT_DIRECTORY_CATEGORIES.filter((c) => c.isActive);

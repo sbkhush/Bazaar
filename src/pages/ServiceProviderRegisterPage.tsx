@@ -12,6 +12,10 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { auth } from '../firebase/config';
 import {
+  logFirebasePermissionDiagnostic,
+  OperationType,
+} from '../firebase/errorHandler';
+import {
   ALL_PAKISTAN_LOCATION_NODES,
   ALL_PAKISTAN_PROVINCES,
 } from '../data/pakistanHierarchy';
@@ -233,6 +237,8 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
     }
 
     setSubmitting(true);
+    let step = 'auth';
+    let createdShopId = cleanSlug;
     try {
       let uid = auth.currentUser?.uid || '';
       let email = auth.currentUser?.email || ownerEmail.trim();
@@ -245,6 +251,7 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
         }
       }
 
+      step = 'load_plans';
       const plans = await getSubscriptionPlans();
       const chosenPlan =
         (initialPlanId ? plans.find((p) => p.id === initialPlanId) : undefined) ||
@@ -272,6 +279,7 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
         referralSource = 'manual_assisted';
       }
 
+      step = 'register_shop';
       const shop = await registerNewShop({
         ownerId: uid,
         ownerName: ownerName.trim(),
@@ -293,6 +301,7 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
         referralCapturedAt,
         leadId: initialLeadId || undefined,
       });
+      createdShopId = shop.id;
 
       const coverageAreas: HomeServiceAreaEntry[] = coverageText
         .split(',')
@@ -308,6 +317,7 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
           isActive: true,
         }));
 
+      step = 'create_service_provider';
       await createOrUpdateServiceProviderProfile(
         shop.id,
         {
@@ -341,6 +351,7 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
         true
       );
 
+      step = 'save_service_settings';
       await saveHomeServiceSettings(shop.id, {
         workingDays: workingDays.length > 0 ? workingDays : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
         workingHours: workingHours.trim() || '09:00 AM - 08:00 PM',
@@ -358,6 +369,7 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
         planId: chosenPlan.id,
       });
 
+      step = 'refresh_memberships';
       await refreshMemberships({
         expectedShopId: shop.id,
         uidOverride: uid,
@@ -366,7 +378,32 @@ export const ServiceProviderRegisterPage: React.FC<ServiceProviderRegisterPagePr
       setActiveShopId(shop.id, uid);
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
-      setError(err?.message || 'Registration failed. Please check all fields and try again.');
+      const collectionPath =
+        step === 'create_service_provider'
+          ? `serviceProviders/${createdShopId}`
+          : step === 'save_service_settings'
+            ? `shops/${createdShopId}/serviceSettings/general`
+            : step === 'load_plans'
+              ? 'platform_plans'
+              : step === 'refresh_memberships'
+                ? `users/${auth.currentUser?.uid || 'unknown'}/shopMemberships/${createdShopId}`
+                : `shops/${createdShopId}`;
+      const diag = logFirebasePermissionDiagnostic({
+        error: err,
+        collectionPath,
+        operationType:
+          step === 'load_plans' || step === 'refresh_memberships'
+            ? OperationType.LIST
+            : OperationType.CREATE,
+        step,
+        uid: auth.currentUser?.uid || null,
+        businessId: createdShopId,
+        businessType: 'home_services',
+      });
+      const baseMsg = err?.message || 'Registration failed. Please check all fields and try again.';
+      const showCodeSuffix =
+        diag.errorCode && diag.errorCode !== 'unknown' && !baseMsg.includes('[step:');
+      setError(showCodeSuffix ? `${baseMsg} [step: ${diag.step}, code: ${diag.errorCode}]` : baseMsg);
     } finally {
       setSubmitting(false);
     }

@@ -337,7 +337,8 @@ describe('Home & Professional Services Marketplace — Security Rules & Privacy 
 
     // serviceListings splits delete rule so request.resource.data is never read on delete
     const listingsStart = fsRules.indexOf('match /serviceListings/{listingId}');
-    const listingsBlock = fsRules.slice(listingsStart, listingsStart + 800);
+    const listingsEnd = fsRules.indexOf('\n    }', listingsStart);
+    const listingsBlock = fsRules.slice(listingsStart, listingsEnd > listingsStart ? listingsEnd : listingsStart + 1600);
     expect(listingsBlock).toContain('allow delete: if isValidId(listingId)');
     const deleteLine = listingsBlock.slice(listingsBlock.indexOf('allow delete:'));
     expect(deleteLine).not.toContain('incoming()');

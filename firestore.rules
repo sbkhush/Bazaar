@@ -50,14 +50,19 @@ service cloud.firestore {
         get(/databases/$(database)/documents/salesMembers/$(memberId)).data.get('assignedManagerUid', '') == request.auth.uid;
     }
 
-    function isShopAdmin(shopId) {
-      return request.auth != null && (
-        isSuperAdmin() ||
-        (exists(/databases/$(database)/documents/shops/$(shopId)) && (
+    function isShopOwnerDoc(shopId) {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/shops/$(shopId)) && (
           get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerId', '') == request.auth.uid ||
           get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerUid', '') == request.auth.uid ||
           get(/databases/$(database)/documents/shops/$(shopId)).data.get('merchantUid', '') == request.auth.uid
-        )) ||
+        );
+    }
+
+    function isShopAdmin(shopId) {
+      return request.auth != null && (
+        isSuperAdmin() ||
+        isShopOwnerDoc(shopId) ||
         (exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)) &&
          get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('status', '') == 'active' &&
          get(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)).data.get('role', '') in ['shop_owner', 'shop_admin'])
@@ -273,8 +278,7 @@ service cloud.firestore {
       allow create: if isValidId(shopId) && isValidShopPublicDoc(incoming(), shopId) && (
         isSuperAdmin() || (
           isSignedIn() &&
-          exists(/databases/$(database)/documents/shops/$(shopId)) &&
-          get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid &&
+          isShopOwnerDoc(shopId) &&
           incoming().status == 'active' &&
           (!('isFeatured' in incoming()) || incoming().isFeatured == false) &&
           (!('isVerified' in incoming()) || incoming().isVerified == false) &&
@@ -692,8 +696,7 @@ service cloud.firestore {
         allow list: if isShopMember(shopId);
         allow create: if isValidId(settingId) && (
           hasShopPermission(shopId, 'settings') ||
-          (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)) &&
-           get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid)
+          isShopOwnerDoc(shopId)
         );
         allow update, delete: if isValidId(settingId) && hasShopPermission(shopId, 'settings');
       }
@@ -1594,8 +1597,7 @@ service cloud.firestore {
         allow list: if isShopMember(shopId);
         allow create: if isValidId(settingId) && (
           hasAnyShopPerm(['hs_settings', 'hs_payments', 'hs_profile']) ||
-          (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)) &&
-           get(/databases/$(database)/documents/shops/$(shopId)).data.ownerId == request.auth.uid)
+          isShopOwnerDoc(shopId)
         );
         allow update, delete: if isValidId(settingId) &&
           isShopOperationalForWrite(shopId) &&
@@ -1905,13 +1907,11 @@ service cloud.firestore {
     match /serviceProviders/{shopId} {
       allow get: if isValidId(shopId) && (
         isSuperAdmin() ||
-        ('isActive' in resource.data && resource.data.isActive == true &&
-         'verificationStatus' in resource.data && resource.data.verificationStatus == 'approved') ||
-        (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)) && (
-          get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerId', '') == request.auth.uid ||
-          get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerUid', '') == request.auth.uid
-        )) ||
-        (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid)))
+        isShopOwnerDoc(shopId) ||
+        (isSignedIn() && exists(/databases/$(database)/documents/shops/$(shopId)/staff/$(request.auth.uid))) ||
+        (resource != null &&
+         'isActive' in resource.data && resource.data.isActive == true &&
+         'verificationStatus' in resource.data && resource.data.verificationStatus == 'approved')
       );
       allow list: if isSuperAdmin() ||
         ('isActive' in resource.data && resource.data.isActive == true &&
@@ -1919,8 +1919,7 @@ service cloud.firestore {
       allow create: if isValidId(shopId) && (
         isSuperAdmin() || (
           isSignedIn() &&
-          exists(/databases/$(database)/documents/shops/$(shopId)) &&
-          get(/databases/$(database)/documents/shops/$(shopId)).data.get('ownerId', '') == request.auth.uid &&
+          isShopOwnerDoc(shopId) &&
           incoming().shopId == shopId &&
           incoming().verificationStatus == 'pending' &&
           incoming().isFeatured == false
@@ -1957,7 +1956,14 @@ service cloud.firestore {
     }
 
     match /serviceListings/{listingId} {
-      allow get, list: if isSuperAdmin() || ('isActive' in resource.data && resource.data.isActive == true && 'providerIsActive' in resource.data && resource.data.providerIsActive == true && 'providerVerified' in resource.data && resource.data.providerVerified == true);
+      allow get: if isValidId(listingId) && (
+        isSuperAdmin() ||
+        (resource != null && 'shopId' in resource.data && isShopAdmin(resource.data.shopId)) ||
+        (resource != null && 'isActive' in resource.data && resource.data.isActive == true && 'providerIsActive' in resource.data && resource.data.providerIsActive == true && 'providerVerified' in resource.data && resource.data.providerVerified == true)
+      );
+      allow list: if isSuperAdmin() ||
+        ('shopId' in resource.data && isShopAdmin(resource.data.shopId)) ||
+        ('isActive' in resource.data && resource.data.isActive == true && 'providerIsActive' in resource.data && resource.data.providerIsActive == true && 'providerVerified' in resource.data && resource.data.providerVerified == true);
       allow create: if isValidId(listingId) && (isSuperAdmin() || ('shopId' in incoming() && isShopAdmin(incoming().shopId) && validSvcParent(incoming())));
       allow update: if isValidId(listingId) && (isSuperAdmin() || ('shopId' in existing() && 'shopId' in incoming() && incoming().shopId == existing().shopId && isShopAdmin(existing().shopId) && validSvcParent(incoming())));
       allow delete: if isValidId(listingId) && (isSuperAdmin() || ('shopId' in existing() && isShopAdmin(existing().shopId)));
