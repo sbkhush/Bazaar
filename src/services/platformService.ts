@@ -75,7 +75,12 @@ import {
   IndustryCategoryConfig,
   SupportTicket,
 } from '../types';
-import { ALL_INDUSTRY_META, getIndustryGroup, getIndustryMeta } from '../config/industryConfig';
+import {
+  ALL_INDUSTRY_META,
+  getIndustryGroup,
+  getIndustryMeta,
+  normalizeBusinessType,
+} from '../config/industryConfig';
 import { handleFirestoreError, OperationType } from '../firebase/errorHandler';
 import { normalizeAndValidateSocialLinks, normalizeOptionalHttpUrl } from '../utils/socialLinks';
 import {
@@ -147,6 +152,47 @@ export function buildValidShopPublicProjection(
       })
     : undefined;
 
+  const coverImageUrl =
+    overrides?.coverImageUrl ?? shopData?.coverImageUrl ?? existingPublic?.coverImageUrl;
+  const area = overrides?.area ?? shopData?.area ?? existingPublic?.area;
+  const district = overrides?.district ?? shopData?.district ?? existingPublic?.district;
+  const province = overrides?.province ?? shopData?.province ?? existingPublic?.province;
+  const shortDescription =
+    overrides?.shortDescription ?? shopData?.shortDescription ?? existingPublic?.shortDescription;
+  const mainCategoryId =
+    overrides?.mainCategoryId ?? shopData?.mainCategoryId ?? existingPublic?.mainCategoryId;
+  const subcategoryId =
+    overrides?.subcategoryId ?? shopData?.subcategoryId ?? existingPublic?.subcategoryId;
+  const directoryStatus =
+    overrides?.directoryStatus ?? shopData?.directoryStatus ?? existingPublic?.directoryStatus;
+  const isVerified =
+    overrides?.isVerified ?? shopData?.isVerified ?? existingPublic?.isVerified;
+  const isFeatured =
+    overrides?.isFeatured ?? shopData?.isFeatured ?? existingPublic?.isFeatured;
+  const featuredStartAt =
+    overrides?.featuredStartAt !== undefined
+      ? overrides.featuredStartAt
+      : shopData?.featuredStartAt !== undefined
+        ? shopData.featuredStartAt
+        : existingPublic?.featuredStartAt;
+  const featuredEndAt =
+    overrides?.featuredEndAt !== undefined
+      ? overrides.featuredEndAt
+      : shopData?.featuredEndAt !== undefined
+        ? shopData.featuredEndAt
+        : existingPublic?.featuredEndAt;
+  const featuredPriority =
+    overrides?.featuredPriority ?? shopData?.featuredPriority ?? existingPublic?.featuredPriority;
+  const featuredSections =
+    overrides?.featuredSections ?? shopData?.featuredSections ?? existingPublic?.featuredSections;
+  const hasProducts =
+    overrides?.hasProducts ?? shopData?.hasProducts ?? existingPublic?.hasProducts;
+  const hasMenu = overrides?.hasMenu ?? shopData?.hasMenu ?? existingPublic?.hasMenu;
+  const hasServices =
+    overrides?.hasServices ?? shopData?.hasServices ?? existingPublic?.hasServices;
+  const hasProperties =
+    overrides?.hasProperties ?? shopData?.hasProperties ?? existingPublic?.hasProperties;
+
   return stripUndefined<ShopPublic>({
     id: shopId,
     slug,
@@ -158,12 +204,17 @@ export function buildValidShopPublicProjection(
       shopData?.logoUrl ??
       existingPublic?.logoUrl ??
       '',
+    coverImageUrl,
     city:
       overrides?.city ??
       publicSettings?.city ??
       shopData?.city ??
       existingPublic?.city ??
       '',
+    area,
+    district,
+    province,
+    shortDescription,
     publicContactPhone:
       overrides?.publicContactPhone ??
       publicSettings?.contactPhone ??
@@ -212,6 +263,19 @@ export function buildValidShopPublicProjection(
       existingPublic?.socialLinks,
     theme,
     status,
+    mainCategoryId,
+    subcategoryId,
+    directoryStatus,
+    isVerified,
+    isFeatured,
+    featuredStartAt,
+    featuredEndAt,
+    featuredPriority,
+    featuredSections,
+    hasProducts,
+    hasMenu,
+    hasServices,
+    hasProperties,
     createdAt: overrides?.createdAt ?? shopData?.createdAt ?? existingPublic?.createdAt,
     updatedAt: overrides?.updatedAt || new Date().toISOString(),
   });
@@ -643,12 +707,17 @@ export async function getShopPublicById(shopId: string): Promise<ShopPublic | nu
 
 export async function getActiveDirectoryShopsPublic(): Promise<ShopPublic[]> {
   try {
-    const q = query(collection(db, 'shops_public'), where('status', '==', 'active'));
+    const q = query(
+      collection(db, 'shops_public'),
+      where('status', '==', 'active'),
+      where('directoryStatus', 'in', ['approved', 'published'])
+    );
     const snap = await getDocs(q);
     const list: ShopPublic[] = [];
     snap.forEach((d) => list.push({ ...(d.data() as ShopPublic), id: d.id }));
     return list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-  } catch {
+  } catch (err: any) {
+    console.warn('[shops_public] getActiveDirectoryShopsPublic query error:', err?.message || err);
     return [];
   }
 }
@@ -841,6 +910,8 @@ export async function registerNewShop(input: {
     shopName: input.shopName.trim(),
     shopSlug: slugCheck.cleanSlug,
     businessType,
+    mainCategoryId: input.mainCategoryId || undefined,
+    subcategoryId: input.subcategoryId || undefined,
     configurableBusinessLabel: input.configurableBusinessLabel?.trim() || undefined,
     enabledModules: input.enabledModules || industryMeta.enabledModules,
     industrySettings: input.industrySettings,
@@ -2353,6 +2424,229 @@ export interface PlatformAnalyticsFilter {
   status?: 'all' | 'active' | 'inactive' | 'suspended' | 'trial' | 'expired';
 }
 
+export type VerticalCategoryKey =
+  | 'retail'
+  | 'wholesale'
+  | 'micro_vendor'
+  | 'home_seller'
+  | 'service_provider'
+  | 'gym'
+  | 'clinic'
+  | 'carwash'
+  | 'car_dealer'
+  | 'barber'
+  | 'milk_shop';
+
+export interface VerticalCategoryCount {
+  key: VerticalCategoryKey;
+  label: string;
+  total: number;
+  active: number;
+  filterParam: string;
+}
+
+export interface VerticalCategoryCountsResult {
+  totalRetailShops: number;
+  totalWholesaleShops: number;
+  totalMicroVendors: number;
+  totalHomeSellers: number;
+  totalServiceProviders: number;
+  totalGyms: number;
+  totalClinics: number;
+  totalCarWashes: number;
+  totalCarDealers: number;
+  totalBarberShops: number;
+  totalDairyShops: number;
+  totalRestaurants: number;
+  totalRealEstate: number;
+  totalUnmappedShops: number;
+  activeByKey: Record<VerticalCategoryKey, number>;
+  standaloneServiceProvidersAdded: number;
+  industryCounts: Map<BusinessType, number>;
+  activeIndustryCounts: Map<BusinessType, number>;
+  unmappedShopIds: string[];
+  verticalSummary: VerticalCategoryCount[];
+}
+
+export interface ServiceProviderCountInput {
+  id?: string;
+  shopId?: string;
+  isActive?: boolean;
+  verificationStatus?: string;
+  status?: string;
+}
+
+/**
+ * Pure, unit-testable aggregator computing accurate Total vs Active counts across
+ * all 11 SB Khush business category cards plus Restaurants, Real Estate, and unmapped records.
+ * - Normalizes legacy businessType aliases via normalizeBusinessType()
+ * - Includes home_services inside Service & Repair (never Retail!)
+ * - Deduplicates standalone serviceProviders records against shops by shopId
+ * - Excludes deleted/customer/employee stray records
+ * - Flags unknown/missing business types in unmappedShopIds instead of guessing general_store
+ */
+export function computeVerticalCategoryCounts(
+  shops: Array<Partial<Shop> & { id: string; role?: string }>,
+  serviceProviders: ServiceProviderCountInput[] = []
+): VerticalCategoryCountsResult {
+  const counts: Record<VerticalCategoryKey, number> = {
+    retail: 0,
+    wholesale: 0,
+    micro_vendor: 0,
+    home_seller: 0,
+    service_provider: 0,
+    gym: 0,
+    clinic: 0,
+    carwash: 0,
+    car_dealer: 0,
+    barber: 0,
+    milk_shop: 0,
+  };
+  const activeByKey: Record<VerticalCategoryKey, number> = {
+    retail: 0,
+    wholesale: 0,
+    micro_vendor: 0,
+    home_seller: 0,
+    service_provider: 0,
+    gym: 0,
+    clinic: 0,
+    carwash: 0,
+    car_dealer: 0,
+    barber: 0,
+    milk_shop: 0,
+  };
+
+  let totalRestaurants = 0;
+  let totalRealEstate = 0;
+  let totalUnmappedShops = 0;
+  let standaloneServiceProvidersAdded = 0;
+  const industryCounts = new Map<BusinessType, number>();
+  const activeIndustryCounts = new Map<BusinessType, number>();
+  const unmappedShopIds: string[] = [];
+  const countedShopIds = new Set<string>();
+
+  for (const s of shops) {
+    const rawStatus = String(s.status || '').trim().toLowerCase();
+    const rawRole = String(s.role || '').trim().toLowerCase();
+    if (rawStatus === 'deleted' || rawStatus === 'archived') continue;
+    if (rawRole === 'customer' || rawRole === 'employee' || rawRole === 'staff') continue;
+
+    if (s.id) countedShopIds.add(s.id);
+    const isActive = rawStatus === 'active';
+    const normalized = normalizeBusinessType(s.businessType);
+
+    if (!normalized) {
+      totalUnmappedShops++;
+      if (s.id) unmappedShopIds.push(s.id);
+      continue;
+    }
+
+    industryCounts.set(normalized, (industryCounts.get(normalized) || 0) + 1);
+    if (isActive) {
+      activeIndustryCounts.set(normalized, (activeIndustryCounts.get(normalized) || 0) + 1);
+    }
+
+    const group = getIndustryGroup(normalized);
+    if (group === 'gym') {
+      counts.gym++;
+      if (isActive) activeByKey.gym++;
+    } else if (group === 'clinic') {
+      counts.clinic++;
+      if (isActive) activeByKey.clinic++;
+    } else if (group === 'carwash') {
+      counts.carwash++;
+      if (isActive) activeByKey.carwash++;
+    } else if (group === 'car_dealer') {
+      counts.car_dealer++;
+      if (isActive) activeByKey.car_dealer++;
+    } else if (group === 'barber') {
+      counts.barber++;
+      if (isActive) activeByKey.barber++;
+    } else if (group === 'milk_shop') {
+      counts.milk_shop++;
+      if (isActive) activeByKey.milk_shop++;
+    } else if (group === 'wholesale') {
+      counts.wholesale++;
+      if (isActive) activeByKey.wholesale++;
+    } else if (group === 'micro_vendor') {
+      counts.micro_vendor++;
+      if (isActive) activeByKey.micro_vendor++;
+    } else if (group === 'home_seller') {
+      counts.home_seller++;
+      if (isActive) activeByKey.home_seller++;
+    } else if (group === 'service_provider' || group === 'home_services') {
+      counts.service_provider++;
+      if (isActive) activeByKey.service_provider++;
+    } else if (group === 'restaurant') {
+      totalRestaurants++;
+    } else if (group === 'real_estate') {
+      totalRealEstate++;
+    } else if (group === 'retail') {
+      counts.retail++;
+      if (isActive) activeByKey.retail++;
+    } else {
+      totalUnmappedShops++;
+      if (s.id) unmappedShopIds.push(s.id);
+    }
+  }
+
+  // Merge standalone serviceProviders records (deduplicated against shops by shopId / id)
+  const seenSpIds = new Set<string>();
+  for (const sp of serviceProviders) {
+    const spStatus = String(sp.status || sp.verificationStatus || '').trim().toLowerCase();
+    if (spStatus === 'deleted' || spStatus === 'archived') continue;
+    const key = String(sp.shopId || sp.id || '').trim();
+    if (!key || countedShopIds.has(key) || seenSpIds.has(key)) continue;
+    seenSpIds.add(key);
+
+    counts.service_provider++;
+    standaloneServiceProvidersAdded++;
+    industryCounts.set('home_services', (industryCounts.get('home_services') || 0) + 1);
+    const spActive = sp.isActive === true && sp.verificationStatus === 'approved';
+    if (spActive) {
+      activeByKey.service_provider++;
+      activeIndustryCounts.set('home_services', (activeIndustryCounts.get('home_services') || 0) + 1);
+    }
+  }
+
+  const verticalSummary: VerticalCategoryCount[] = [
+    { key: 'retail', label: 'Retail & Kiryana', total: counts.retail, active: activeByKey.retail, filterParam: 'retail' },
+    { key: 'wholesale', label: 'Wholesale / Distributor', total: counts.wholesale, active: activeByKey.wholesale, filterParam: 'wholesale' },
+    { key: 'micro_vendor', label: 'Micro-Vendors', total: counts.micro_vendor, active: activeByKey.micro_vendor, filterParam: 'micro_vendor' },
+    { key: 'home_seller', label: 'Home Sellers', total: counts.home_seller, active: activeByKey.home_seller, filterParam: 'home_seller' },
+    { key: 'service_provider', label: 'Service & Repair', total: counts.service_provider, active: activeByKey.service_provider, filterParam: 'service_provider' },
+    { key: 'gym', label: 'Gyms & Fitness', total: counts.gym, active: activeByKey.gym, filterParam: 'gym' },
+    { key: 'clinic', label: 'Clinics & Medical', total: counts.clinic, active: activeByKey.clinic, filterParam: 'clinic' },
+    { key: 'carwash', label: 'Car Wash', total: counts.carwash, active: activeByKey.carwash, filterParam: 'carwash' },
+    { key: 'car_dealer', label: 'Car Showrooms', total: counts.car_dealer, active: activeByKey.car_dealer, filterParam: 'car_dealer' },
+    { key: 'barber', label: 'Barber & Salons', total: counts.barber, active: activeByKey.barber, filterParam: 'barber' },
+    { key: 'milk_shop', label: 'Dairy & Milk', total: counts.milk_shop, active: activeByKey.milk_shop, filterParam: 'milk_shop' },
+  ];
+
+  return {
+    totalRetailShops: counts.retail,
+    totalWholesaleShops: counts.wholesale,
+    totalMicroVendors: counts.micro_vendor,
+    totalHomeSellers: counts.home_seller,
+    totalServiceProviders: counts.service_provider,
+    totalGyms: counts.gym,
+    totalClinics: counts.clinic,
+    totalCarWashes: counts.carwash,
+    totalCarDealers: counts.car_dealer,
+    totalBarberShops: counts.barber,
+    totalDairyShops: counts.milk_shop,
+    totalRestaurants,
+    totalRealEstate,
+    totalUnmappedShops,
+    activeByKey,
+    standaloneServiceProvidersAdded,
+    industryCounts,
+    activeIndustryCounts,
+    unmappedShopIds,
+    verticalSummary,
+  };
+}
+
 export interface PlatformAnalyticsSummary {
   totalShops: number;
   activeShops: number;
@@ -2385,7 +2679,11 @@ export interface PlatformAnalyticsSummary {
   totalMicroVendors: number;
   totalHomeSellers: number;
   totalServiceProviders: number;
-  industryBreakdown: { id: BusinessType; label: string; count: number }[];
+  totalRestaurants: number;
+  totalRealEstate: number;
+  totalUnmappedShops: number;
+  verticalSummary: VerticalCategoryCount[];
+  industryBreakdown: { id: BusinessType; label: string; count: number; activeCount: number }[];
   provinceBreakdown: { province: string; count: number }[];
   cityBreakdown: { city: string; count: number }[];
   availableProvinces: string[];
@@ -2399,12 +2697,13 @@ export interface PlatformAnalyticsSummary {
 export async function getPlatformAnalytics(
   filter: PlatformAnalyticsFilter = {}
 ): Promise<PlatformAnalyticsSummary> {
-  const [allShops, payments, plans, ticketsSnap, salesSnap] = await Promise.all([
+  const [allShops, payments, plans, ticketsSnap, salesSnap, serviceProvidersSnap] = await Promise.all([
     getAllShopsAdmin(),
     getAllPlatformPayments(),
     getSubscriptionPlans(),
     getDocs(collection(db, 'support_tickets')).catch(() => null),
     getDocs(collection(db, 'sales_members')).catch(() => null),
+    getDocs(collection(db, 'serviceProviders')).catch(() => null),
   ]);
 
   const now = new Date();
@@ -2434,6 +2733,11 @@ export async function getPlatformAnalytics(
     dateCutoffMs = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   }
 
+  const normalizedFilterType =
+    filter.businessType && filter.businessType !== 'all'
+      ? normalizeBusinessType(filter.businessType) || filter.businessType
+      : null;
+
   const shops = allShops.filter((s) => {
     if (dateCutoffMs > 0) {
       const createdMs = s.createdAt ? new Date(s.createdAt).getTime() : 0;
@@ -2445,8 +2749,9 @@ export async function getPlatformAnalytics(
     if (filter.city && filter.city !== 'all') {
       if ((s.city || '').trim().toLowerCase() !== filter.city.trim().toLowerCase()) return false;
     }
-    if (filter.businessType && filter.businessType !== 'all') {
-      if ((s.businessType || 'general_store') !== filter.businessType) return false;
+    if (normalizedFilterType) {
+      const shopNorm = normalizeBusinessType(s.businessType);
+      if (shopNorm !== normalizedFilterType) return false;
     }
     if (filter.planId && filter.planId !== 'all') {
       if ((s.subscription?.planId || '') !== filter.planId) return false;
@@ -2473,6 +2778,50 @@ export async function getPlatformAnalytics(
     Boolean(filter.planId && filter.planId !== 'all') ||
     Boolean(filter.status && filter.status !== 'all');
 
+  const rawServiceProviders: Array<ServiceProviderCountInput & { city?: string; province?: string; createdAt?: string }> = [];
+  if (serviceProvidersSnap) {
+    serviceProvidersSnap.forEach((d) => {
+      const data = d.data() as Record<string, any>;
+      rawServiceProviders.push({
+        id: d.id,
+        shopId: data.shopId || d.id,
+        isActive: data.isActive === true,
+        verificationStatus: data.verificationStatus,
+        status: data.status,
+        city: data.city,
+        province: data.province,
+        createdAt: data.createdAt,
+      });
+    });
+  }
+
+  const scopedServiceProviders = hasAnyShopFilter
+    ? rawServiceProviders.filter((sp) => {
+        if (dateCutoffMs > 0) {
+          const createdMs = sp.createdAt ? new Date(sp.createdAt).getTime() : 0;
+          if (!createdMs || createdMs < dateCutoffMs) return false;
+        }
+        if (filter.province && filter.province !== 'all') {
+          const prov = (sp.province || getPakistanLocation(sp.city || '')?.province || 'Other').toLowerCase();
+          if (prov !== filter.province.toLowerCase()) return false;
+        }
+        if (filter.city && filter.city !== 'all') {
+          if ((sp.city || '').trim().toLowerCase() !== filter.city.trim().toLowerCase()) return false;
+        }
+        if (normalizedFilterType && normalizedFilterType !== 'home_services') {
+          return false;
+        }
+        if (filter.status && filter.status !== 'all') {
+          const spActive = sp.isActive === true && sp.verificationStatus === 'approved';
+          if (filter.status === 'active' && !spActive) return false;
+          if (filter.status !== 'active' && spActive) return false;
+        }
+        return true;
+      })
+    : rawServiceProviders;
+
+  const verticalCounts = computeVerticalCategoryCounts(shops, scopedServiceProviders);
+
   let activeShops = 0;
   let inactiveShops = 0;
   let suspendedShops = 0;
@@ -2487,20 +2836,8 @@ export async function getPlatformAnalytics(
   let shopsRegisteredThisMonth = 0;
   let totalProductsAcrossShops = 0;
   let totalOrdersAcrossShops = 0;
-  let totalRetailShops = 0;
-  let totalGyms = 0;
-  let totalClinics = 0;
-  let totalCarWashes = 0;
-  let totalCarDealers = 0;
-  let totalBarberShops = 0;
-  let totalDairyShops = 0;
-  let totalWholesaleShops = 0;
-  let totalMicroVendors = 0;
-  let totalHomeSellers = 0;
-  let totalServiceProviders = 0;
   const uniqueOwners = new Set<string>();
   const planCounts = new Map<string, number>();
-  const industryCounts = new Map<BusinessType, number>();
   const provinceCounts = new Map<string, number>();
   const cityCounts = new Map<string, number>();
 
@@ -2514,21 +2851,6 @@ export async function getPlatformAnalytics(
     provinceCounts.set(prov, (provinceCounts.get(prov) || 0) + 1);
     const cityName = (s.city || 'Unspecified').trim() || 'Unspecified';
     cityCounts.set(cityName, (cityCounts.get(cityName) || 0) + 1);
-
-    const bType = (s.businessType || 'general_store') as BusinessType;
-    industryCounts.set(bType, (industryCounts.get(bType) || 0) + 1);
-    const group = getIndustryGroup(bType);
-    if (group === 'gym') totalGyms++;
-    else if (group === 'clinic') totalClinics++;
-    else if (group === 'carwash') totalCarWashes++;
-    else if (group === 'car_dealer') totalCarDealers++;
-    else if (group === 'barber') totalBarberShops++;
-    else if (group === 'milk_shop') totalDairyShops++;
-    else if (group === 'wholesale') totalWholesaleShops++;
-    else if (group === 'micro_vendor') totalMicroVendors++;
-    else if (group === 'home_seller') totalHomeSellers++;
-    else if (group === 'service_provider') totalServiceProviders++;
-    else totalRetailShops++;
 
     const sub = s.subscription;
     const plan = planMap.get(sub?.planId || '');
@@ -2634,7 +2956,8 @@ export async function getPlatformAnalytics(
   const industryBreakdown = ALL_INDUSTRY_META.map((m) => ({
     id: m.id,
     label: m.label,
-    count: industryCounts.get(m.id) || 0,
+    count: verticalCounts.industryCounts.get(m.id) || 0,
+    activeCount: verticalCounts.activeIndustryCounts.get(m.id) || 0,
   }));
 
   const provinceBreakdown = Array.from(provinceCounts.entries())
@@ -2667,17 +2990,21 @@ export async function getPlatformAnalytics(
     totalProductsAcrossShops,
     totalOrdersAcrossShops,
     totalRegisteredOwners: uniqueOwners.size,
-    totalRetailShops,
-    totalGyms,
-    totalClinics,
-    totalCarWashes,
-    totalCarDealers,
-    totalBarberShops,
-    totalDairyShops,
-    totalWholesaleShops,
-    totalMicroVendors,
-    totalHomeSellers,
-    totalServiceProviders,
+    totalRetailShops: verticalCounts.totalRetailShops,
+    totalGyms: verticalCounts.totalGyms,
+    totalClinics: verticalCounts.totalClinics,
+    totalCarWashes: verticalCounts.totalCarWashes,
+    totalCarDealers: verticalCounts.totalCarDealers,
+    totalBarberShops: verticalCounts.totalBarberShops,
+    totalDairyShops: verticalCounts.totalDairyShops,
+    totalWholesaleShops: verticalCounts.totalWholesaleShops,
+    totalMicroVendors: verticalCounts.totalMicroVendors,
+    totalHomeSellers: verticalCounts.totalHomeSellers,
+    totalServiceProviders: verticalCounts.totalServiceProviders,
+    totalRestaurants: verticalCounts.totalRestaurants,
+    totalRealEstate: verticalCounts.totalRealEstate,
+    totalUnmappedShops: verticalCounts.totalUnmappedShops,
+    verticalSummary: verticalCounts.verticalSummary,
     industryBreakdown,
     provinceBreakdown,
     cityBreakdown,

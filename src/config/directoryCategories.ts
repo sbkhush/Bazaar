@@ -774,9 +774,13 @@ export function resolveBusinessTypeForDirectorySubcategory(
       if (parent.id === 'food_restaurants') return 'restaurant';
       if (parent.id === 'property_real_estate') return 'real_estate';
       if (parent.id === 'home_professional_services') return 'home_services';
-      if (parent.id === 'automotive') return 'home_services';
+      if (parent.id === 'automotive') {
+        return sub.id === 'auto_parts' ? 'other_retail' : 'repair_service';
+      }
       if (parent.id === 'technology_repair') return 'repair_service';
-      if (parent.id === 'health_beauty') return 'service_provider';
+      if (parent.id === 'health_beauty') {
+        return sub.id === 'salons' ? 'barber_shop' : 'service_provider';
+      }
       return 'general_store';
     }
   }

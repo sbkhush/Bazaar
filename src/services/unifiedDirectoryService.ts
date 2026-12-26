@@ -460,6 +460,9 @@ export interface UnifiedDirectoryPageResult {
   shopsCursor: QueryDocumentSnapshot<DocumentData> | null;
   servicesCursor: QueryDocumentSnapshot<DocumentData> | null;
   hasMore: boolean;
+  shopsError?: string | null;
+  servicesError?: string | null;
+  partialError?: string | null;
 }
 
 export async function fetchUnifiedPublicDirectoryPage(opts?: {
@@ -475,6 +478,7 @@ export async function fetchUnifiedPublicDirectoryPage(opts?: {
     ? query(
         collection(db, 'shops_public'),
         where('status', '==', 'active'),
+        where('directoryStatus', 'in', ['approved', 'published']),
         orderBy(documentId()),
         startAfter(opts.shopsCursor),
         limit(pageSize)
@@ -482,6 +486,7 @@ export async function fetchUnifiedPublicDirectoryPage(opts?: {
     : query(
         collection(db, 'shops_public'),
         where('status', '==', 'active'),
+        where('directoryStatus', 'in', ['approved', 'published']),
         orderBy(documentId()),
         limit(pageSize)
       );
@@ -503,16 +508,34 @@ export async function fetchUnifiedPublicDirectoryPage(opts?: {
         limit(pageSize)
       );
 
+  let shopsError: string | null = null;
+  let servicesError: string | null = null;
+
   const [shopsSnap, servicesSnap] = await Promise.all([
     getDocs(shopsQuery).catch((err) => {
-      console.warn('[Directory] shops_public query warning:', err?.message || err);
+      shopsError = err?.message || 'Unable to load businesses right now.';
+      console.warn('[Directory] shops_public query warning:', shopsError);
       return null;
     }),
     getDocs(servicesQuery).catch((err) => {
-      console.warn('[Directory] serviceProviders query warning:', err?.message || err);
+      servicesError = err?.message || 'Unable to load home service providers right now.';
+      console.warn('[Directory] serviceProviders query warning:', servicesError);
       return null;
     }),
   ]);
+
+  if (!shopsSnap && !servicesSnap && (shopsError || servicesError)) {
+    throw new Error(shopsError || servicesError || 'Unable to load the business directory right now.');
+  }
+
+  const partialError =
+    shopsError && servicesError
+      ? 'Some directory sources could not be loaded. Please try again.'
+      : shopsError
+        ? 'Business storefronts could not be loaded completely. Showing available service providers.'
+        : servicesError
+          ? 'Home service providers could not be loaded completely. Showing available businesses.'
+          : null;
 
   const shopListings = shopsSnap
     ? shopsSnap.docs
@@ -548,6 +571,9 @@ export async function fetchUnifiedPublicDirectoryPage(opts?: {
         ? servicesSnap.docs[servicesSnap.docs.length - 1]
         : null,
     hasMore: shopsHasMore || servicesHasMore,
+    shopsError,
+    servicesError,
+    partialError,
   };
 }
 

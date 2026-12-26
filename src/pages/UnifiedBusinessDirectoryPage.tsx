@@ -240,10 +240,12 @@ export const UnifiedBusinessDirectoryPage: React.FC = () => {
   const [categories, setCategories] = useState<DirectoryCategoryConfig[]>(
     DEFAULT_DIRECTORY_CATEGORIES
   );
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
   const [allListings, setAllListings] = useState<UnifiedDirectoryListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [partialError, setPartialError] = useState<string | null>(null);
   const [shopsCursor, setShopsCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
   const [servicesCursor, setServicesCursor] = useState<QueryDocumentSnapshot<DocumentData> | null>(null);
   const [hasMore, setHasMore] = useState(false);
@@ -277,8 +279,11 @@ export const UnifiedBusinessDirectoryPage: React.FC = () => {
           ? rows
           : rows.filter((c) => c.id !== 'property_real_estate');
         setCategories(visible);
+        setCategoriesLoaded(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setCategoriesLoaded(true);
+      });
     return () => {
       active = false;
     };
@@ -318,6 +323,7 @@ export const UnifiedBusinessDirectoryPage: React.FC = () => {
       if (reset) {
         setLoading(true);
         setError(null);
+        setPartialError(null);
       } else {
         setLoadingMore(true);
       }
@@ -336,6 +342,7 @@ export const UnifiedBusinessDirectoryPage: React.FC = () => {
             return [...prev, ...res.listings.filter((x) => !seen.has(x.shopId))];
           });
         }
+        setPartialError(res.partialError || null);
         setShopsCursor(res.shopsCursor);
         setServicesCursor(res.servicesCursor);
         setHasMore(res.hasMore);
@@ -351,9 +358,10 @@ export const UnifiedBusinessDirectoryPage: React.FC = () => {
   );
 
   useEffect(() => {
+    if (!categoriesLoaded) return;
     loadDirectory(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [categoriesLoaded]);
 
   const cityOptions = useMemo(() => {
     const set = new Set<string>();
@@ -764,7 +772,7 @@ export const UnifiedBusinessDirectoryPage: React.FC = () => {
                         isSelected ? 'text-[#F3E9D7]/70' : 'text-[#525E5B] dark:text-[#8E9D98]'
                       }`}
                     >
-                      {count > 0 ? `${count} listed` : cat.subcategories.length + ' subcategories'}
+                      {count > 0 ? `${count} active` : cat.subcategories.length + ' subcategories'}
                     </p>
                   </div>
                 </button>
@@ -793,6 +801,23 @@ export const UnifiedBusinessDirectoryPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1412] px-4 py-2 text-xs font-bold text-[#F3E9D7] cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && partialError && (
+          <div className="rounded-xl border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{partialError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadDirectory(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-400 px-3 py-1 text-xs font-bold text-amber-900 dark:text-amber-100 cursor-pointer"
+            >
+              <RefreshCw className="h-3 w-3" aria-hidden="true" />
               Retry
             </button>
           </div>

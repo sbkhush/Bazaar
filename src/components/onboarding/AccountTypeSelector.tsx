@@ -54,6 +54,42 @@ function resolveAccountTypeFromBusinessType(businessType: BusinessType): Account
   return 'merchant';
 }
 
+function getDashboardPreviewLabel(businessType: BusinessType): string {
+  switch (businessType) {
+    case 'clinic':
+      return 'Clinic Management';
+    case 'gym':
+      return 'Gym Management';
+    case 'barber_shop':
+      return 'Barber & Appointments';
+    case 'carwash':
+      return 'Car Wash Queue & Jobs';
+    case 'car_dealer':
+      return 'Vehicle Showroom Dashboard';
+    case 'milk_shop':
+      return 'Dairy & Deliveries';
+    case 'wholesaler':
+    case 'distributor':
+      return 'Wholesale B2B Dashboard';
+    case 'micro_vendor':
+      return 'Quick Cash & Udhaar';
+    case 'home_seller':
+      return 'Catalog & WhatsApp Orders';
+    case 'repair_service':
+    case 'mobile_repair':
+    case 'service_provider':
+      return 'Service & Repair Jobs';
+    case 'restaurant':
+      return 'QR Menu & Restaurant POS';
+    case 'home_services':
+      return 'Service Booking Profile';
+    case 'real_estate':
+      return 'Property Listings';
+    default:
+      return 'Store & POS Dashboard';
+  }
+}
+
 export const AccountTypeSelector: React.FC<AccountTypeSelectorProps> = ({
   selected,
   selectedBusinessType,
@@ -320,13 +356,7 @@ export const AccountTypeSelector: React.FC<AccountTypeSelectorProps> = ({
                         {sub.description}
                       </p>
                       <p className="text-[10px] font-medium uppercase tracking-wider text-[#8C6D2B] dark:text-[#C9A24D] mt-2">
-                        {subType === 'home_services'
-                          ? 'Service Booking Profile'
-                          : subType === 'restaurant'
-                            ? 'QR Menu & Orders'
-                            : subType === 'real_estate'
-                              ? 'Property Listings'
-                              : 'Store & POS Dashboard'}
+                        {getDashboardPreviewLabel(subType)}
                       </p>
                     </button>
                   );

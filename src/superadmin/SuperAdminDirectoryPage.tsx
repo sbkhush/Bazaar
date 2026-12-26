@@ -200,6 +200,16 @@ export const SuperAdminDirectoryPage: React.FC = () => {
     return map;
   }, [listings]);
 
+  const activeCountByCategory = useMemo(() => {
+    const map: Record<string, number> = {};
+    listings.forEach((l) => {
+      if (l.shopStatus === 'active' && (l.directoryStatus === 'published' || l.directoryStatus === 'approved')) {
+        map[l.mainCategoryId] = (map[l.mainCategoryId] || 0) + 1;
+      }
+    });
+    return map;
+  }, [listings]);
+
   const handleLifecycleAction = async (
     listing: UnifiedDirectoryListing,
     nextStatus: DirectoryLifecycleStatus,
@@ -494,6 +504,37 @@ export const SuperAdminDirectoryPage: React.FC = () => {
       {/* TAB 1: LISTINGS & FEATURED */}
       {activeTab === 'listings' && (
         <div className="space-y-4">
+          {/* Category-wise Total vs Active Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+            {categories.map((cat) => {
+              const total = dependentCountByCategory[cat.id] || 0;
+              const active = activeCountByCategory[cat.id] || 0;
+              const isSelected = categoryFilter === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(isSelected ? 'all' : cat.id)}
+                  className={`rounded-lg border px-2.5 py-2 text-left transition cursor-pointer ${
+                    isSelected
+                      ? 'border-[#00A889] bg-[#00A889]/10 text-[#0B1412] dark:text-[#F3E9D7]'
+                      : 'border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] hover:border-[#C9A24D]'
+                  }`}
+                >
+                  <p className="text-[10px] font-semibold text-[#545861] dark:text-[#A3A8B2] truncate">
+                    {cat.name}
+                  </p>
+                  <p className="mt-0.5 text-sm font-extrabold tabular-nums text-[#0B1412] dark:text-[#F3E9D7]">
+                    {loading ? '—' : total}{' '}
+                    <span className="text-[10px] font-medium text-[#007B64] dark:text-[#00A889]">
+                      ({loading ? '—' : active} live)
+                    </span>
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
           <div className="rounded-xl border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div className="relative lg:col-span-2">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#7A7E87]" />

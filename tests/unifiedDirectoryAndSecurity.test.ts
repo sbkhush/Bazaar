@@ -61,7 +61,11 @@ describe('SB Khush Unified Business Directory & Security Upgrade', () => {
     expect(resolveBusinessTypeForDirectorySubcategory('restaurants')).toBe('restaurant');
     expect(resolveBusinessTypeForDirectorySubcategory('property_dealers')).toBe('real_estate');
     expect(resolveBusinessTypeForDirectorySubcategory('plumbing')).toBe('home_services');
-    expect(resolveBusinessTypeForDirectorySubcategory('car_mechanics')).toBe('home_services');
+    expect(resolveBusinessTypeForDirectorySubcategory('car_mechanics')).toBe('repair_service');
+    expect(resolveBusinessTypeForDirectorySubcategory('denting_painting')).toBe('repair_service');
+    expect(resolveBusinessTypeForDirectorySubcategory('auto_electricians')).toBe('repair_service');
+    expect(resolveBusinessTypeForDirectorySubcategory('auto_parts')).toBe('other_retail');
+    expect(resolveBusinessTypeForDirectorySubcategory('salons')).toBe('barber_shop');
     expect(resolveBusinessTypeForDirectorySubcategory('car_dealers')).toBe('car_dealer');
     expect(resolveBusinessTypeForDirectorySubcategory('mobile_repair')).toBe('mobile_repair');
   });

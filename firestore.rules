@@ -268,7 +268,7 @@ service cloud.firestore {
       allow get: if isValidId(shopId);
       allow list: if isSuperAdmin() || (
         'status' in resource.data && resource.data.status == 'active' &&
-        !('directoryStatus' in resource.data && resource.data.directoryStatus in ['draft', 'submitted', 'pending_review', 'rejected', 'suspended', 'archived'])
+        'directoryStatus' in resource.data && resource.data.directoryStatus in ['approved', 'published']
       );
       allow create: if isValidId(shopId) && isValidShopPublicDoc(incoming(), shopId) && (
         isSuperAdmin() || (

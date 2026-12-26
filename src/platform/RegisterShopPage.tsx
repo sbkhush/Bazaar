@@ -232,6 +232,12 @@ export const RegisterShopPage: React.FC = () => {
         if (typeof draft.configurableBusinessLabel === 'string') {
           setConfigurableBusinessLabel(draft.configurableBusinessLabel);
         }
+        if (typeof draft.selectedMainCategoryId === 'string' && draft.selectedMainCategoryId) {
+          setSelectedMainCategoryId(draft.selectedMainCategoryId);
+        }
+        if (typeof draft.selectedSubcategoryId === 'string' && draft.selectedSubcategoryId) {
+          setSelectedSubcategoryId(draft.selectedSubcategoryId);
+        }
         setDraftRestored(true);
       }
     } catch {
@@ -247,6 +253,8 @@ export const RegisterShopPage: React.FC = () => {
         DRAFT_STORAGE_KEY,
         JSON.stringify({
           businessType,
+          selectedMainCategoryId,
+          selectedSubcategoryId,
           shopName,
           city,
           address,
@@ -256,7 +264,7 @@ export const RegisterShopPage: React.FC = () => {
     } catch {
       // Ignore storage quota errors
     }
-  }, [businessType, shopName, city, address, configurableBusinessLabel]);
+  }, [businessType, selectedMainCategoryId, selectedSubcategoryId, shopName, city, address, configurableBusinessLabel]);
 
   // Step 6: URL Slug & Preview
   const [shopSlug, setShopSlug] = useState('');

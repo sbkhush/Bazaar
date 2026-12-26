@@ -12,6 +12,8 @@ import {
   ArrowRight,
   Database,
   Loader2,
+  AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import {
   getPlatformAnalytics,
@@ -32,12 +34,14 @@ export const SuperAdminDashboardPage: React.FC = () => {
   const [recentShops, setRecentShops] = useState<Shop[]>([]);
   const [pendingPayments, setPendingPayments] = useState<PlatformPayment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [migrating, setMigrating] = useState(false);
   const [migrateConfirmOpen, setMigrateConfirmOpen] = useState(false);
   const [migrationBanner, setMigrationBanner] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [analytics, shops, payments] = await Promise.all([
         getPlatformAnalytics(),
@@ -47,8 +51,10 @@ export const SuperAdminDashboardPage: React.FC = () => {
       setStats(analytics);
       setRecentShops(shops.slice(0, 6));
       setPendingPayments(payments.filter((p) => p.status === 'pending').slice(0, 5));
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err?.message || 'Unable to load platform analytics right now. Please try again.';
       console.warn('Super Admin analytics load note:', err);
+      setLoadError(msg);
     } finally {
       setLoading(false);
     }
@@ -82,11 +88,33 @@ export const SuperAdminDashboardPage: React.FC = () => {
     }
   };
 
-  if (loading || !stats) {
+  if (loading) {
     return (
       <div className="py-20 flex items-center justify-center text-xs text-slate-500 gap-2">
         <Loader2 className="w-5 h-5 animate-spin text-[#065F46]" />
         Loading real-time Firestore platform metrics...
+      </div>
+    );
+  }
+
+  if (loadError || !stats) {
+    return (
+      <div className="py-16 px-4 flex flex-col items-center justify-center text-center space-y-3 bg-white border border-rose-200 rounded-2xl">
+        <AlertTriangle className="w-7 h-7 text-rose-600" />
+        <div className="space-y-1">
+          <h3 className="text-sm font-bold text-slate-900">Unable to load platform metrics</h3>
+          <p className="text-xs text-slate-500 max-w-md">
+            {loadError || 'No analytics response was returned from Firestore.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={loadData}
+          className="px-4 py-2 bg-[#065F46] hover:bg-emerald-900 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition"
+        >
+          <RefreshCw className="w-3.5 h-3.5" />
+          Retry
+        </button>
       </div>
     );
   }
@@ -199,27 +227,66 @@ export const SuperAdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Multi-Industry Vertical Breakdown */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-        {[
-          { label: 'Retail & Kiryana', count: stats.totalRetailShops },
-          { label: 'Wholesale / Dist.', count: stats.totalWholesaleShops },
-          { label: 'Micro-Vendors', count: stats.totalMicroVendors },
-          { label: 'Home Sellers', count: stats.totalHomeSellers },
-          { label: 'Service & Repair', count: stats.totalServiceProviders },
-          { label: 'Gyms & Fitness', count: stats.totalGyms },
-          { label: 'Clinics & Medical', count: stats.totalClinics },
-          { label: 'Car Wash', count: stats.totalCarWashes },
-          { label: 'Car Showrooms', count: stats.totalCarDealers },
-          { label: 'Barber & Salons', count: stats.totalBarberShops },
-          { label: 'Dairy & Milk', count: stats.totalDairyShops },
-          { label: 'Renewals / Tickets', count: `${stats.renewalsCount} / ${stats.supportTicketsStats.open}` },
-        ].map((item) => (
-          <div key={item.label} className="bg-white border border-slate-200 rounded-xl p-3.5">
-            <p className="text-[11px] font-semibold text-slate-500">{item.label}</p>
-            <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">{item.count}</p>
+      {/* Multi-Industry Vertical Breakdown (11 Canonical Cards + Renewals/Tickets) */}
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+          {stats.verticalSummary.map((item) => (
+            <Link
+              key={item.key}
+              to={`/super-admin/shops?group=${encodeURIComponent(item.filterParam)}`}
+              className="bg-white border border-slate-200 hover:border-[#065F46] rounded-xl p-3.5 transition group"
+            >
+              <p className="text-[11px] font-semibold text-slate-500 group-hover:text-[#065F46] truncate">
+                {item.label}
+              </p>
+              <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">{item.total}</p>
+              <p className="text-[10px] font-medium text-emerald-700 mt-0.5 tabular-nums">
+                {item.active} active
+              </p>
+            </Link>
+          ))}
+          <Link
+            to="/super-admin/tickets"
+            className="bg-white border border-slate-200 hover:border-[#065F46] rounded-xl p-3.5 transition group"
+          >
+            <p className="text-[11px] font-semibold text-slate-500 group-hover:text-[#065F46]">
+              Renewals / Tickets
+            </p>
+            <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">
+              {stats.renewalsCount} / {stats.supportTicketsStats.open}
+            </p>
+            <p className="text-[10px] font-medium text-slate-500 mt-0.5">Open support queue</p>
+          </Link>
+        </div>
+
+        {(stats.totalRestaurants > 0 || stats.totalRealEstate > 0 || stats.totalUnmappedShops > 0) && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+            {stats.totalRestaurants > 0 && (
+              <Link
+                to="/super-admin/shops?group=restaurant"
+                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-[#065F46] font-semibold"
+              >
+                Restaurants &amp; Food: <strong className="text-slate-900">{stats.totalRestaurants}</strong>
+              </Link>
+            )}
+            {stats.totalRealEstate > 0 && (
+              <Link
+                to="/super-admin/shops?group=real_estate"
+                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-[#065F46] font-semibold"
+              >
+                Real Estate Agencies: <strong className="text-slate-900">{stats.totalRealEstate}</strong>
+              </Link>
+            )}
+            {stats.totalUnmappedShops > 0 && (
+              <Link
+                to="/super-admin/directory"
+                className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold"
+              >
+                Needs Category Review: <strong>{stats.totalUnmappedShops}</strong>
+              </Link>
+            )}
           </div>
-        ))}
+        )}
       </div>
 
       {/* Top Provinces & National Reach */}

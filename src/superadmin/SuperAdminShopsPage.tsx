@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Search,
   ExternalLink,
@@ -38,13 +38,14 @@ import { useAuth } from '../context/AuthContext';
 import { SafeImage } from '../components/common/SafeImage';
 import { CitySelect } from '../components/common/CitySelect';
 import { PAKISTAN_LOCATIONS, getPakistanLocation } from '../data/locations';
-import { buildIndustryPublicPath, getIndustryGroup } from '../config/industryConfig';
+import { buildIndustryPublicPath, getIndustryGroup, normalizeBusinessType } from '../config/industryConfig';
 import { formatCnicInput } from '../utils/cnic';
 import { useToast } from '../components/common/Toast';
 
 export const SuperAdminShopsPage: React.FC = () => {
   const { currentUser } = useAuth();
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [shops, setShops] = useState<Shop[]>([]);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,11 +55,28 @@ export const SuperAdminShopsPage: React.FC = () => {
   const [provinceFilter, setProvinceFilter] = useState<string>('all');
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [businessTypeFilter, setBusinessTypeFilter] = useState<'all' | BusinessType>('all');
+  const [groupFilter, setGroupFilter] = useState<string>(() => searchParams.get('group') || 'all');
   const [planFilter, setPlanFilter] = useState<string>('all');
   const [subFilter, setSubFilter] = useState<'all' | 'free' | 'paid' | 'trial' | 'expired' | 'active_sub'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'name' | 'products' | 'orders'>('newest');
   const [page, setPage] = useState(1);
   const pageSize = 10;
+
+  useEffect(() => {
+    const paramGroup = searchParams.get('group') || 'all';
+    setGroupFilter(paramGroup);
+    setPage(1);
+  }, [searchParams]);
+
+  const matchesGroup = (shop: Shop, targetGroup: string): boolean => {
+    const norm = normalizeBusinessType(shop.businessType);
+    if (!norm) return false;
+    const g = getIndustryGroup(norm);
+    if (targetGroup === 'service_provider') {
+      return g === 'service_provider' || g === 'home_services';
+    }
+    return g === targetGroup;
+  };
 
   // Migration state
   const [migrateModalOpen, setMigrateModalOpen] = useState(false);
@@ -146,8 +164,11 @@ export const SuperAdminShopsPage: React.FC = () => {
     if (cityFilter !== 'all') {
       res = res.filter((s) => (s.city || '').toLowerCase() === cityFilter.toLowerCase());
     }
+    if (groupFilter !== 'all') {
+      res = res.filter((s) => matchesGroup(s, groupFilter));
+    }
     if (businessTypeFilter !== 'all') {
-      res = res.filter((s) => (s.businessType || 'general_store') === businessTypeFilter);
+      res = res.filter((s) => normalizeBusinessType(s.businessType) === businessTypeFilter);
     }
     if (planFilter !== 'all') {
       res = res.filter((s) => s.subscription?.planId === planFilter);
@@ -173,7 +194,7 @@ export const SuperAdminShopsPage: React.FC = () => {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
     return res;
-  }, [shops, plans, searchQuery, statusFilter, provinceFilter, cityFilter, businessTypeFilter, planFilter, subFilter, sortBy]);
+  }, [shops, plans, searchQuery, statusFilter, provinceFilter, cityFilter, groupFilter, businessTypeFilter, planFilter, subFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -522,26 +543,59 @@ export const SuperAdminShopsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Industry Totals Banner */}
+      {/* Industry Totals Banner (Clickable Vertical Filters) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">
         {[
-          { label: 'Retail', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'retail').length },
-          { label: 'Wholesale', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'wholesale').length },
-          { label: 'Vendors', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'micro_vendor').length },
-          { label: 'Home Sellers', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'home_seller').length },
-          { label: 'Services', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'service_provider').length },
-          { label: 'Gyms', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'gym').length },
-          { label: 'Clinics', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'clinic').length },
-          { label: 'Car Wash', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'carwash').length },
-          { label: 'Car Dealers', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'car_dealer').length },
-          { label: 'Barber', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'barber').length },
-          { label: 'Dairy', count: shops.filter((s) => getIndustryGroup(s.businessType) === 'milk_shop').length },
-        ].map((v) => (
-          <div key={v.label} className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
-            <span className="font-semibold text-slate-600">{v.label}</span>
-            <span className="font-extrabold text-slate-900 tabular-nums">{v.count}</span>
-          </div>
-        ))}
+          { key: 'retail', label: 'Retail & Kiryana' },
+          { key: 'wholesale', label: 'Wholesale / Dist.' },
+          { key: 'micro_vendor', label: 'Micro-Vendors' },
+          { key: 'home_seller', label: 'Home Sellers' },
+          { key: 'service_provider', label: 'Service & Repair' },
+          { key: 'gym', label: 'Gyms & Fitness' },
+          { key: 'clinic', label: 'Clinics & Medical' },
+          { key: 'carwash', label: 'Car Wash' },
+          { key: 'car_dealer', label: 'Car Showrooms' },
+          { key: 'barber', label: 'Barber & Salons' },
+          { key: 'milk_shop', label: 'Dairy & Milk' },
+        ].map((v) => {
+          const matching = shops.filter((s) => matchesGroup(s, v.key));
+          const activeCount = matching.filter((s) => s.status === 'active').length;
+          const isSelected = groupFilter === v.key;
+          return (
+            <button
+              key={v.key}
+              type="button"
+              onClick={() => {
+                const next = isSelected ? 'all' : v.key;
+                setGroupFilter(next);
+                setBusinessTypeFilter('all');
+                setPage(1);
+                if (next === 'all') {
+                  const copy = new URLSearchParams(searchParams);
+                  copy.delete('group');
+                  setSearchParams(copy, { replace: true });
+                } else {
+                  const copy = new URLSearchParams(searchParams);
+                  copy.set('group', next);
+                  setSearchParams(copy, { replace: true });
+                }
+              }}
+              className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between text-left transition cursor-pointer ${
+                isSelected
+                  ? 'bg-[#065F46] border-[#065F46] text-white'
+                  : 'bg-white border-slate-200 hover:border-[#065F46] text-slate-900'
+              }`}
+            >
+              <div className="min-w-0 pr-2">
+                <p className={`font-semibold truncate ${isSelected ? 'text-white' : 'text-slate-600'}`}>{v.label}</p>
+                <p className={`text-[10px] tabular-nums ${isSelected ? 'text-emerald-100' : 'text-emerald-700'}`}>
+                  {activeCount} active
+                </p>
+              </div>
+              <span className="font-extrabold tabular-nums text-sm">{matching.length}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Search & Filters */}
