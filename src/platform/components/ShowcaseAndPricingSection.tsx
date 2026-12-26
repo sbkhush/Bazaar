@@ -30,6 +30,7 @@ import { buildIndustryPublicPath, getIndustryMeta } from '../../config/industryC
 import { SEO_SOLUTIONS } from '../../data/seoSolutionsData';
 import { trackSubscriptionSelection } from '../../utils/analytics';
 import { formatPublicPlanPriceLabel, sanitizePublicPlanDescription } from '../../utils/pricingDisplay';
+import { PRICING_COMPARISON_ROWS } from '../../config/pricing';
 
 function renderPlatformSocialIcon(platform: SocialPlatformKey) {
   switch (platform) {
@@ -60,7 +61,7 @@ interface ShowcaseAndPricingSectionProps {
 export const PLATFORM_FAQ_ITEMS = [
   {
     q: 'How do I get started with SB Khush?',
-    a: 'Register your business, choose your industry category, and set up your storefront, catalog, POS billing, or service listings. Contact us for current onboarding and pricing details.',
+    a: 'Start with our 90-day Free Trial (100 products, 1 team member, 1000 MB storage). When your business grows, upgrade monthly to Growth Business (Rs. 1,000/month) or Enterprise Pro (Rs. 2,500/month) in PKR.',
   },
   {
     q: 'What happens to my store data if my plan changes?',
@@ -737,13 +738,57 @@ export const ShowcaseAndPricingSection: React.FC<ShowcaseAndPricingSectionProps>
                         ? plan.id === 'free-trial' || plan.slug === 'free-trial'
                           ? 'Start Free Trial'
                           : 'Get Started Free'
-                        : `Choose ${plan.name}`}
+                        : 'Upgrade Plan'}
                     </Link>
                   </div>
                 );
               })
             )}
           </div>
+
+          {plans.length > 0 && (
+            <div className="mt-12 overflow-x-auto rounded-2xl border border-[#DFD7C8] dark:border-[#252C36] bg-[#FFFDFA] dark:bg-[#12161C]">
+              <table className="w-full min-w-[600px] text-left text-xs">
+                <thead className="border-b border-[#DFD7C8] dark:border-[#252C36] bg-[#F7F3EC] dark:bg-[#0B0D10]">
+                  <tr>
+                    <th className="py-3.5 px-5 font-bold text-[#111317] dark:text-[#F4EFE6]">
+                      Feature Comparison
+                    </th>
+                    {plans.map((p) => (
+                      <th key={p.id} className="py-3.5 px-4 font-bold text-[#111317] dark:text-[#F4EFE6]">
+                        {p.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DFD7C8]/60 dark:divide-[#252C36]">
+                  {PRICING_COMPARISON_ROWS.map((row) => (
+                    <tr key={row.key}>
+                      <td className="py-3 px-5 font-medium text-[#545861] dark:text-[#A3A8B2]">
+                        {row.label}
+                      </td>
+                      {plans.map((p) => {
+                        const val = row.getValue(p);
+                        return (
+                          <td key={`${row.key}-${p.id}`} className="py-3 px-4 font-semibold text-[#111317] dark:text-[#F4EFE6] tabular-nums">
+                            {typeof val === 'boolean' ? (
+                              val ? (
+                                <Check className="w-4 h-4 text-[#0B6B54] dark:text-[#18B88C]" aria-label="Included" />
+                              ) : (
+                                <span className="text-[#94A3B8]">—</span>
+                              )
+                            ) : (
+                              val
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </section>
 

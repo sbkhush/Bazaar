@@ -290,19 +290,25 @@ describe('SaaS Slug, Currency & Plan Invariants', () => {
     expect(cleaned).toEqual({ name: 'Karachi Store', nested: { city: 'Karachi' } });
   });
 
-  it('defines progressive Stage 1 plan quotas, Unlimited (-1) Professional tier, and isolated localStorage keys', () => {
-    const freeStarter = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'free-starter');
-    const starter = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'starter');
-    const business = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'business');
-    const professional = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'professional');
+  it('defines approved authoritative plan quotas and isolated localStorage keys', () => {
+    const freeTrial = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'free-trial');
+    const growth = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'growth-business');
+    const enterprise = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'enterprise-pro');
 
-    expect(freeStarter?.maxProducts).toBe(1);
-    expect(starter?.maxProducts).toBe(50);
-    expect(business?.maxProducts).toBe(500);
-    expect(professional?.maxProducts).toBe(-1);
-    expect(business?.features.pos).toBe(true);
-    expect(business?.features.khata).toBe(true);
-    expect(starter?.features.pos).toBe(false);
+    expect(freeTrial?.durationDays).toBe(90);
+    expect(freeTrial?.maxProducts).toBe(100);
+    expect(freeTrial?.maxStaff).toBe(1);
+    expect(freeTrial?.maxStorageMB).toBe(1000);
+    expect(growth?.monthlyPrice).toBe(1000);
+    expect(growth?.maxProducts).toBe(250);
+    expect(growth?.maxStaff).toBe(5);
+    expect(growth?.maxStorageMB).toBe(500);
+    expect(enterprise?.monthlyPrice).toBe(2500);
+    expect(enterprise?.maxProducts).toBe(2500);
+    expect(enterprise?.maxStaff).toBe(20);
+    expect(enterprise?.maxStorageMB).toBe(2048);
+    expect(growth?.features.pos).toBe(true);
+    expect(growth?.features.khata).toBe(true);
     expect(`bazaarpk_cart_a`).not.toBe(`bazaarpk_cart_b`);
   });
 });

@@ -254,7 +254,7 @@ export function renderPublicPageMarkdown(
       return [
         `# ${brandName} Pricing – Business Management Plans`,
         '',
-        'Explore plan tiers and capacities. Contact us for finalized subscription pricing.',
+        'Start with a 90-day Free Trial (100 products, 1 team member, 1000 MB storage). Upgrade monthly in PKR to Growth Business (Rs. 1,000/month) or Enterprise Pro (Rs. 2,500/month).',
         '',
         '## Active Subscription Plans',
         ...planLines,

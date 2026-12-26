@@ -218,6 +218,16 @@ export const RegisterShopPage: React.FC = () => {
       if (!raw) return;
       const draft = JSON.parse(raw);
       if (draft && typeof draft === 'object') {
+        if (
+          !searchParams.get('accountType') &&
+          !searchParams.get('type') &&
+          (draft.accountType === 'merchant' ||
+            draft.accountType === 'restaurant_owner' ||
+            draft.accountType === 'service_provider' ||
+            draft.accountType === 'customer')
+        ) {
+          setAccountType(draft.accountType);
+        }
         const initAcct = resolveInitialAccountType(searchParams);
         if (
           initAcct === 'merchant' &&
@@ -252,6 +262,7 @@ export const RegisterShopPage: React.FC = () => {
       localStorage.setItem(
         DRAFT_STORAGE_KEY,
         JSON.stringify({
+          accountType,
           businessType,
           selectedMainCategoryId,
           selectedSubcategoryId,
@@ -264,7 +275,7 @@ export const RegisterShopPage: React.FC = () => {
     } catch {
       // Ignore storage quota errors
     }
-  }, [businessType, selectedMainCategoryId, selectedSubcategoryId, shopName, city, address, configurableBusinessLabel]);
+  }, [accountType, businessType, selectedMainCategoryId, selectedSubcategoryId, shopName, city, address, configurableBusinessLabel]);
 
   // Step 6: URL Slug & Preview
   const [shopSlug, setShopSlug] = useState('');

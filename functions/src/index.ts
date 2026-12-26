@@ -753,7 +753,7 @@ export const manageShopTrialAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request
   );
   const shopId = String(request.data?.shopId || '').trim();
   const action = String(request.data?.action || '').trim() as 'extend' | 'activate' | 'terminate';
-  const days = Math.max(1, Math.min(90, Number(request.data?.days || 14)));
+  const days = Math.max(1, Math.min(90, Number(request.data?.days || 90)));
   const allowOverrideDuplicateCnic = Boolean(request.data?.allowOverrideDuplicateCnic);
 
   if (!shopId || !['extend', 'activate', 'terminate'].includes(action)) {
@@ -794,7 +794,7 @@ export const manageShopTrialAdmin = onCall(CALLABLE_CORS_OPTIONS, async (request
         );
       }
       const trialCfg = settingsSnap.exists ? settingsSnap.data()?.freeTrialConfig || {} : {};
-      const trialDays = Math.max(1, Math.min(90, Number(request.data?.days || trialCfg.durationDays || 14)));
+      const trialDays = Math.max(1, Math.min(90, Number(request.data?.days || trialCfg.durationDays || 90)));
       const trialEndIso = new Date(now.getTime() + trialDays * 86400000).toISOString();
       const trialPlanName = trialPlanSnap.exists ? String(trialPlanSnap.data()?.name || `${trialDays}-Day Free Trial`) : `${trialDays}-Day Free Trial`;
 
@@ -1000,7 +1000,7 @@ export const registerShopWithCnic = onCall(withCallableCors({ secrets: [cnicHmac
 
     const trialDurationDays = Math.max(
       1,
-      Math.min(90, Number(freeTrialCfg.durationDays) || Number(trialPlanData?.durationDays) || 14)
+      Math.min(90, Number(freeTrialCfg.durationDays) || Number(trialPlanData?.durationDays) || 90)
     );
     const trialExpiryIso = new Date(now.getTime() + trialDurationDays * 86400000).toISOString();
     const freeExpiryIso = new Date(
@@ -1432,7 +1432,7 @@ export const createShopAndAssignMerchantAdmin = onCall(
       const freeTrialCfg = settingsSnap.exists ? settingsSnap.data()?.freeTrialConfig || {} : {};
       const isTrial = requestedPlanId === 'free-trial';
       const durationDays = isTrial
-        ? Math.max(1, Math.min(90, trialDaysOverride || Number(freeTrialCfg.durationDays) || 14))
+        ? Math.max(1, Math.min(90, trialDaysOverride || Number(freeTrialCfg.durationDays) || 90))
         : Number(planData?.durationDays || (requestedPlanId === 'free-starter' ? 36500 : 30));
       const expiryIso = new Date(now.getTime() + durationDays * 86400000).toISOString();
       const subStatus = isTrial ? 'trial' : requestedPlanId === 'free-starter' ? 'free' : 'active';

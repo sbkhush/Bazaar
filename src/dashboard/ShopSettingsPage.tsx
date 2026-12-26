@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Save, CheckCircle2, AlertCircle, FileText, ExternalLink, Sparkles, MapPin, Clock, Plus, Trash2, RotateCcw } from 'lucide-react';
+import { Save, CheckCircle2, AlertCircle, FileText, ExternalLink, Sparkles, MapPin, Clock, Plus, Trash2, RotateCcw, Download } from 'lucide-react';
 import { useDashboard } from './DashboardContext';
 import {
   updateShopSettings,
@@ -12,6 +12,12 @@ import { StoreSettings, PickupSlotConfig } from '../types';
 import { BRAND, buildShopLegalStarterTemplates } from '../config/brand';
 import { getDefaultPickupSlots } from '../data/seedData';
 import { CitySelect } from '../components/common/CitySelect';
+import {
+  downloadMerchantCsv,
+  downloadMerchantJsonBackup,
+  fetchMerchantBackupBundle,
+  type MerchantExportDataset,
+} from '../utils/merchantExport';
 
 export const ShopSettingsPage: React.FC = () => {
   const { shopId, shop, settings, refreshDashboard, isReadOnly } = useDashboard();
@@ -26,6 +32,28 @@ export const ShopSettingsPage: React.FC = () => {
   const [savingLegal, setSavingLegal] = useState(false);
   const [legalNotice, setLegalNotice] = useState<string | null>(null);
   const [templateConfirmTarget, setTemplateConfirmTarget] = useState<'privacy' | 'terms' | null>(null);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  const handleExportDataset = async (dataset: MerchantExportDataset | 'full_json') => {
+    if (!shopId || exportingKey) return;
+    setExportingKey(dataset);
+    setExportNotice(null);
+    try {
+      const bundle = await fetchMerchantBackupBundle(shopId);
+      if (dataset === 'full_json') {
+        downloadMerchantJsonBackup(bundle);
+        setExportNotice('Full JSON workspace backup downloaded for your store.');
+      } else {
+        downloadMerchantCsv(bundle, dataset);
+        setExportNotice(`CSV export (${dataset.replace('_', ' ')}) downloaded for your store.`);
+      }
+    } catch (err: any) {
+      setExportNotice(err?.message || 'Unable to export store data right now.');
+    } finally {
+      setExportingKey(null);
+    }
+  };
 
   useEffect(() => {
     setForm(settings);
@@ -885,6 +913,59 @@ export const ShopSettingsPage: React.FC = () => {
         <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl p-3">
           Starter templates are general operational drafts for Pakistani eCommerce stores (not formal legal advice). Review and tailor them to match your store&apos;s refund, courier, and payment terms.
         </p>
+      </div>
+
+      {/* Data Ownership & Export (Strictly Scoped to Active Store) */}
+      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">Data Export &amp; Backup</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Download CSV spreadsheets or a full JSON snapshot strictly belonging to your store workspace.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={Boolean(exportingKey)}
+            onClick={() => handleExportDataset('full_json')}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#065F46] hover:bg-emerald-900 disabled:opacity-50 text-white text-xs font-bold"
+          >
+            <Download className="w-3.5 h-3.5" />
+            {exportingKey === 'full_json' ? 'Preparing Backup...' : 'Full JSON Backup'}
+          </button>
+        </div>
+
+        {exportNotice && (
+          <div className="text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5">
+            {exportNotice}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {(
+            [
+              ['business_info', 'Business Info'],
+              ['products', 'Products CSV'],
+              ['inventory', 'Inventory CSV'],
+              ['customers', 'Customers CSV'],
+              ['orders', 'Orders CSV'],
+              ['sales', 'Sales CSV'],
+              ['purchases', 'Purchases CSV'],
+              ['khata', 'Khata CSV'],
+            ] as Array<[MerchantExportDataset, string]>
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              disabled={Boolean(exportingKey)}
+              onClick={() => handleExportDataset(key)}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-50 text-xs font-semibold text-slate-800"
+            >
+              <Download className="w-3.5 h-3.5 text-[#065F46]" />
+              {exportingKey === key ? 'Exporting...' : label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {templateConfirmTarget && (

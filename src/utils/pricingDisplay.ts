@@ -1,4 +1,5 @@
 import { BillingCycle, SubscriptionPlan } from '../types';
+import { APPROVED_PUBLIC_PLAN_PRICES } from '../config/pricing';
 
 /**
  * Unapproved legacy default prices that MUST NOT be published as confirmed
@@ -11,14 +12,16 @@ export const PUBLIC_PRICING_COMING_SOON_LABEL = 'Pricing information coming soon
 
 export function isApprovedPublicPlanPrice(price: number | undefined | null): boolean {
   if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) return false;
-  if (price === 0) return true;
-  return !UNAPPROVED_LEGACY_PRICES.has(Math.round(price));
+  const rounded = Math.round(price);
+  if (UNAPPROVED_LEGACY_PRICES.has(rounded)) return false;
+  if (APPROVED_PUBLIC_PLAN_PRICES.has(rounded)) return true;
+  return rounded > 0;
 }
 
 export function sanitizePublicPlanDescription(description: string | undefined): string {
   if (!description) return '';
   return description
-    .replace(/\b14[-\s]?day\b/gi, 'onboarding')
+    .replace(/\b14[-\s]?day\b/gi, '90-day')
     .replace(/\(Rs\.\s*0,\s*one per verified CNIC\)/gi, '')
     .replace(/\bone per verified CNIC\b/gi, '')
     .replace(/\bRs\.\s*(?:799|1,?499|2,?499)(?:\/mo|\/month)?\b/gi, PUBLIC_PRICING_FALLBACK_LABEL)
@@ -32,16 +35,17 @@ export function formatPublicPlanPriceLabel(
 ): { main: string; sub: string; isApproved: boolean } {
   const price = billingCycle === 'yearly' ? plan.yearlyPrice : plan.monthlyPrice;
   if (plan.id === 'free-trial' || plan.slug === 'free-trial') {
+    const days = Number(plan.durationDays) > 0 ? Number(plan.durationDays) : 90;
     return {
-      main: 'Trial Available',
-      sub: 'Contact us for current trial terms',
-      isApproved: false,
+      main: 'PKR 0',
+      sub: `${days}-day Free Trial • ${plan.maxProducts} products, ${plan.maxStaff} user, ${plan.maxStorageMB} MB`,
+      isApproved: true,
     };
   }
   if (price === 0) {
     return {
-      main: 'Free Starter',
-      sub: 'Contact us for full plan details',
+      main: 'PKR 0',
+      sub: 'Free Starter Plan',
       isApproved: true,
     };
   }
@@ -54,7 +58,7 @@ export function formatPublicPlanPriceLabel(
   }
   return {
     main: `Rs. ${price.toLocaleString('en-PK')}`,
-    sub: `/${billingCycle === 'yearly' ? 'year' : 'month'}`,
+    sub: billingCycle === 'yearly' ? 'PKR /year (billed annually)' : 'PKR /month (monthly billing)',
     isApproved: true,
   };
 }

@@ -22,6 +22,7 @@ import {
 import { BRAND } from '../config/brand';
 import { DEFAULT_PLATFORM_SETTINGS, DEFAULT_SUBSCRIPTION_PLANS, formatPKR } from '../data/seedData';
 import { formatPublicPlanPriceLabel, sanitizePublicPlanDescription } from '../utils/pricingDisplay';
+import { PRICING_COMPARISON_ROWS } from '../config/pricing';
 import {
   getCachedActiveSubscriptionPlans,
   getPlatformSettings,
@@ -478,16 +479,56 @@ export const PlatformPricingPage: React.FC = () => {
                     }`}
                   >
                     {plan.id === 'free-trial' || plan.slug === 'free-trial'
-                      ? 'Contact Us / Get Started'
+                      ? 'Start Free Trial'
                       : price === 0
                         ? 'Get Started Free'
-                        : `Inquire About ${plan.name}`}
+                        : 'Upgrade Plan'}
                   </Link>
                 </section>
               );
               })
             )}
           </div>
+
+          {plans.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white">
+              <table className="w-full min-w-[600px] text-left text-xs">
+                <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                  <tr>
+                    <th className="py-3.5 px-5 font-bold text-[#0F172A]">Feature Comparison (PKR)</th>
+                    {plans.map((p) => (
+                      <th key={p.id} className="py-3.5 px-4 font-bold text-[#0F172A]">
+                        {p.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0]">
+                  {PRICING_COMPARISON_ROWS.map((row) => (
+                    <tr key={row.key}>
+                      <td className="py-3 px-5 font-medium text-[#475569]">{row.label}</td>
+                      {plans.map((p) => {
+                        const val = row.getValue(p);
+                        return (
+                          <td key={`${row.key}-${p.id}`} className="py-3 px-4 font-semibold text-[#0F172A] tabular-nums">
+                            {typeof val === 'boolean' ? (
+                              val ? (
+                                <Check className="w-4 h-4 text-[#065F46]" aria-label="Included" />
+                              ) : (
+                                <span className="text-[#94A3B8]">—</span>
+                              )
+                            ) : (
+                              val
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </main>
 

@@ -25,8 +25,8 @@ function readWorkspaceFile(relPath: string): string {
 
 describe('National Multi-Industry Platform Upgrades & Security Audit', () => {
   it('enforces subscription entitlements across trial, free, paid, suspended, and expired states', () => {
-    const freePlan = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'free-starter')!;
-    const businessPlan = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'business')!;
+    const freePlan = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'free-trial')!;
+    const businessPlan = DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === 'growth-business')!;
 
     expect(checkFeatureEntitlement({ plan: freePlan, isSuspended: true }, 'pos')).toMatchObject({
       allowed: false,
@@ -36,7 +36,7 @@ describe('National Multi-Industry Platform Upgrades & Security Audit', () => {
       allowed: false,
       reason: 'expired',
     });
-    expect(checkFeatureEntitlement({ plan: freePlan }, 'customBranding')).toMatchObject({
+    expect(checkFeatureEntitlement({ plan: freePlan }, 'advancedReports')).toMatchObject({
       allowed: false,
       reason: 'plan_locked',
     });

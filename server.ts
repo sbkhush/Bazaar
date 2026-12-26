@@ -3028,7 +3028,7 @@ Format cleanly in markdown with:
       const eligibleForFreeTrial = trialEnabled && !ownerUsedTrialBefore;
       const trialDurationDays = Math.max(
         1,
-        Math.min(90, Number(trialCfg.durationDays) || Number(freeTrialPlan.durationDays) || 14)
+        Math.min(90, Number(trialCfg.durationDays) || Number(freeTrialPlan.durationDays) || 90)
       );
       const freeExpiryDate = new Date(
         now.getTime() + (freeStarterPlan.durationDays || 36500) * 24 * 60 * 60 * 1000
@@ -3630,7 +3630,7 @@ Format cleanly in markdown with:
     }
     const shopId = sanitizeShopId(req.params.shopId);
     const action = String(req.body?.action || '').trim();
-    const days = Math.max(1, Math.min(90, Number(req.body?.days || 14)));
+    const days = Math.max(1, Math.min(90, Number(req.body?.days || 90)));
     const allowOverrideDuplicateCnic = Boolean(req.body?.allowOverrideDuplicateCnic);
 
     if (!shopId || !['activate', 'extend', 'terminate'].includes(action)) {
@@ -3665,7 +3665,7 @@ Format cleanly in markdown with:
         }
         const trialDays = Math.max(
           1,
-          Math.min(90, Number(req.body?.days || settingsDoc?.freeTrialConfig?.durationDays || 14))
+          Math.min(90, Number(req.body?.days || settingsDoc?.freeTrialConfig?.durationDays || 90))
         );
         const endIso = new Date(now.getTime() + trialDays * 86400000).toISOString();
         nextSubscription = stripUndefined({
@@ -3847,7 +3847,7 @@ Format cleanly in markdown with:
       const address = String(body.address || city).trim();
       const businessType = String(body.businessType || 'general_store').trim();
       const requestedPlanId = String(body.planId || 'free-trial').trim();
-      const trialDays = Math.max(1, Math.min(90, Number(body.trialDays || 14)));
+      const trialDays = Math.max(1, Math.min(90, Number(body.trialDays || 90)));
 
       if (!shopName || !merchantEmail || !merchantEmail.includes('@') || !isValidShopSlug(cleanSlug)) {
         return res.status(400).json({ error: 'Valid shop name, slug, and merchant email are required.' });

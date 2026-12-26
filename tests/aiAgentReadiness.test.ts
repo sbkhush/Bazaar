@@ -88,15 +88,15 @@ describe('SB Khush AI Agent Readiness (WebMCP, Organization Schema & Pricing Con
       expect(biz.telephone).toBeUndefined();
       expect(biz.address).toBeUndefined();
 
-      // 2. Pricing — must NEVER leak unapproved legacy prices
+      // 2. Pricing — must expose approved PKR pricing and NEVER leak unapproved legacy prices
       const pricingTool = registered.find((t) => t.name === 'get_sbkhush_pricing');
       const pricing = await pricingTool.execute({ billingCycle: 'monthly' });
       const pricingJson = JSON.stringify(pricing);
       expect(pricingJson).not.toMatch(/\b799\b|1,?499|2,?499|7,?990|14,?990|24,?990/);
       expect(pricingJson).not.toMatch(/14[-\s]?day|per verified CNIC/i);
-      const starter = pricing.plans.find((p: any) => p.id === 'starter');
-      expect(starter?.monthlyPricePkr).toBeNull();
-      expect(starter?.displayPrice).toBe('Contact Us for Pricing');
+      const growth = pricing.plans.find((p: any) => p.id === 'growth-business');
+      expect(growth?.monthlyPricePkr).toBe(1000);
+      expect(growth?.displayPrice).toBe('Rs. 1,000');
 
       // 3. Business categories search
       const catTool = registered.find((t) => t.name === 'search_sbkhush_business_categories');
@@ -244,7 +244,9 @@ describe('SB Khush AI Agent Readiness (WebMCP, Organization Schema & Pricing Con
   it('keeps publicMarkdown pricing and solutions counts consistent and never publishes a fake MCP server card', () => {
     const pricingMd = renderPublicPageMarkdown('/pricing') || '';
     expect(pricingMd).not.toMatch(/\b799\b|1,?499|2,?499|14[-\s]?day|per verified CNIC/i);
-    expect(pricingMd).toContain('Contact Us for Pricing');
+    expect(pricingMd).toContain('90-day Free Trial');
+    expect(pricingMd).toContain('Rs. 1,000');
+    expect(pricingMd).toContain('Rs. 2,500');
 
     const solutionsMd = renderPublicPageMarkdown('/solutions') || '';
     expect(solutionsMd).toContain(`All ${SEO_SOLUTIONS.length} Solution Pages`);
