@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
+import { cleanFirestoreData } from './src/utils/firestoreSanitizer';
 import firebaseConfig from './firebase-applet-config.json';
 import { isKnownAppRoute, isNoIndexPath, normalizePathname } from './src/utils/seoRoutes';
 import { getSeoCityBySlug } from './src/data/seoCitiesData';
@@ -82,19 +83,7 @@ function checkRateLimit(ip: string, bucket: string, maxRequests: number, windowM
 }
 
 function stripUndefined<T>(obj: T): T {
-  if (Array.isArray(obj)) {
-    return obj.map((item) => stripUndefined(item)) as unknown as T;
-  }
-  if (obj !== null && typeof obj === 'object') {
-    const cleaned: Record<string, any> = {};
-    for (const [key, value] of Object.entries(obj as Record<string, any>)) {
-      if (value !== undefined) {
-        cleaned[key] = stripUndefined(value);
-      }
-    }
-    return cleaned as T;
-  }
-  return obj;
+  return cleanFirestoreData(obj);
 }
 
 function sanitizeShopId(raw: unknown): string {

@@ -9,6 +9,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
+import { assertFirestorePayloadValid, cleanFirestoreData } from '../utils/firestoreSanitizer';
 import {
   SeoLocationDoc,
   SeoLocationPageDoc,
@@ -108,7 +109,9 @@ export async function fetchAllSeoLocationsAdmin(): Promise<SeoLocationDoc[]> {
 export async function upsertSeoLocationAdmin(docData: SeoLocationDoc): Promise<void> {
   const path = `seo_locations/${docData.id}`;
   try {
-    await setDoc(doc(db, 'seo_locations', docData.id), docData);
+    const cleanPayload = cleanFirestoreData(docData);
+    assertFirestorePayloadValid(cleanPayload, path);
+    await setDoc(doc(db, 'seo_locations', docData.id), cleanPayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -136,7 +139,9 @@ export async function fetchAllSeoLocationPagesAdmin(): Promise<SeoLocationPageDo
 export async function upsertSeoLocationPageAdmin(docData: SeoLocationPageDoc): Promise<void> {
   const path = `seo_location_pages/${docData.id}`;
   try {
-    await setDoc(doc(db, 'seo_location_pages', docData.id), docData);
+    const cleanPayload = cleanFirestoreData(docData);
+    assertFirestorePayloadValid(cleanPayload, path);
+    await setDoc(doc(db, 'seo_location_pages', docData.id), cleanPayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -164,7 +169,9 @@ export async function fetchOffpageCampaignsAdmin(): Promise<SeoOffpageCampaignDo
 export async function upsertOffpageCampaignAdmin(docData: SeoOffpageCampaignDoc): Promise<void> {
   const path = `seo_offpage_campaigns/${docData.id}`;
   try {
-    await setDoc(doc(db, 'seo_offpage_campaigns', docData.id), docData);
+    const cleanPayload = cleanFirestoreData(docData);
+    assertFirestorePayloadValid(cleanPayload, path);
+    await setDoc(doc(db, 'seo_offpage_campaigns', docData.id), cleanPayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

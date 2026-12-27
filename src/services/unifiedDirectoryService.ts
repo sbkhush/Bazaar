@@ -23,7 +23,11 @@ import {
   resolveDirectoryCategory,
 } from '../config/directoryCategories';
 import { FEATURE_FLAGS } from '../config/featureFlags';
-import { cleanFirestoreData, optionalTrimmedString } from '../utils/firestoreSanitizer';
+import {
+  assertFirestorePayloadValid,
+  cleanFirestoreData,
+  optionalTrimmedString,
+} from '../utils/firestoreSanitizer';
 import type { ShopPublic } from '../types';
 import type { HomeServiceProviderPublic } from '../types/homeServices';
 import type {
@@ -615,6 +619,7 @@ export async function submitDirectoryReport(input: {
     status: 'open',
     createdAt: new Date().toISOString(),
   });
+  assertFirestorePayloadValid(record, `directoryReports/${id}`);
   await setDoc(doc(db, 'directoryReports', id), record);
   return id;
 }
@@ -628,19 +633,30 @@ export interface AdminActor {
   email: string;
 }
 
-async function writeDirectoryAuditLog(
-  entry: Omit<DirectoryAuditLogRecord, 'id' | 'createdAt'>
-): Promise<void> {
-  const id = `dal_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+export function buildDirectoryAuditLogPayload(
+  entry: Omit<DirectoryAuditLogRecord, 'id' | 'createdAt'>,
+  options?: { id?: string; createdAt?: string }
+): DirectoryAuditLogRecord {
+  const id = options?.id || `dal_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const createdAt = options?.createdAt || new Date().toISOString();
   const trimmedNote = optionalTrimmedString(entry.note);
   const { note: _rawNote, ...restEntry } = entry;
-  const payload: DirectoryAuditLogRecord = cleanFirestoreData({
+  const payload = cleanFirestoreData<DirectoryAuditLogRecord>({
     ...restEntry,
     id,
     ...(trimmedNote ? { note: trimmedNote } : {}),
-    createdAt: new Date().toISOString(),
+    createdAt,
   });
-  await setDoc(doc(db, 'directoryAuditLogs', id), payload);
+  assertFirestorePayloadValid(payload, `directoryAuditLogs/${id}`);
+  return payload;
+}
+
+async function writeDirectoryAuditLog(
+  entry: Omit<DirectoryAuditLogRecord, 'id' | 'createdAt'>
+): Promise<void> {
+  const payload = buildDirectoryAuditLogPayload(entry);
+  assertFirestorePayloadValid(payload, `directoryAuditLogs/${payload.id}`);
+  await setDoc(doc(db, 'directoryAuditLogs', payload.id), payload);
 }
 
 export async function fetchAllListingsForAdmin(
@@ -840,6 +856,7 @@ export async function adminSaveDirectoryCategory(
     updatedAt: now,
     updatedBy: actor.email,
   });
+  assertFirestorePayloadValid(payload, `directoryCategories/${category.id}`);
   await setDoc(doc(db, 'directoryCategories', category.id), payload, { merge: true });
   await writeDirectoryAuditLog({
     action: isNew ? 'create_category' : 'update_category',

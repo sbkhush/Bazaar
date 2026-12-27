@@ -265,6 +265,7 @@ export const SuperAdminDirectoryPage: React.FC = () => {
     setBusyId(featuredTarget.shopId);
     setError(null);
     try {
+      const trimmedFeatNote = featNote.trim();
       await adminUpdateListingFeatured({
         listing: featuredTarget,
         isFeatured: featEnabled,
@@ -272,7 +273,7 @@ export const SuperAdminDirectoryPage: React.FC = () => {
         featuredEndAt: featEnabled ? dateInputToIso(featEnd, true) : null,
         featuredPriority: featEnabled ? Number(featPriority) || 0 : 0,
         featuredSections: featEnabled ? (featSections.length ? featSections : ['featured']) : [],
-        note: featNote,
+        ...(trimmedFeatNote ? { note: trimmedFeatNote } : {}),
         actor,
       });
       showToast(

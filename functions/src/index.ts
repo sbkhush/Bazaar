@@ -220,14 +220,41 @@ function resolveCleanSlug(shopId: string, candidate?: unknown): string {
   return `store-${shopId.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`.slice(0, 50);
 }
 
-function stripUndefinedFields(obj: Record<string, any>): Record<string, any> {
+function isPlainObject(value: unknown): value is Record<string, any> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value) || value instanceof Date) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function stripUndefinedFields<T>(value: T, seen: WeakMap<object, unknown> = new WeakMap()): T {
+  if (value === undefined || value === null || typeof value !== 'object' || value instanceof Date) {
+    return value;
+  }
+  if (seen.has(value)) {
+    return seen.get(value) as T;
+  }
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    seen.set(value, out);
+    for (const item of value) {
+      if (item === undefined) continue;
+      out.push(stripUndefinedFields(item, seen));
+    }
+    return out as unknown as T;
+  }
+  if (!isPlainObject(value)) {
+    return value;
+  }
   const out: Record<string, any> = {};
-  for (const [k, v] of Object.entries(obj)) {
+  seen.set(value, out);
+  for (const [k, v] of Object.entries(value)) {
     if (v !== undefined) {
-      out[k] = v;
+      out[k] = stripUndefinedFields(v, seen);
     }
   }
-  return out;
+  return out as T;
 }
 
 function toCleanShopPublic(
